@@ -54,6 +54,11 @@ export async function openWatchHistory(watch,earth,api,{region,playAll=false}={}
      <details class="pair-log"><summary>Daily observations</summary><ol></ol></details>
      <p>Retrospective comparisons only. These counts cannot establish earthquake probabilities.</p>`;
    const select=get('select'),play=get('.pair-play'),slider=get('[type=range]'),tilt=get('.pair-tilt');
+   const compare=document.createElement('button');
+   compare.type='button';compare.className='secondary pair-compare';
+   compare.textContent='Compare with source B';compare.setAttribute('aria-pressed','false');
+   get('.pair-tools').after(compare);
+   const comparing=()=>compare.getAttribute('aria-pressed')==='true';
    const all=get('[type=checkbox]');
    all.checked=playAll;
    const scenes=[...dialog.querySelectorAll('article')];
@@ -64,12 +69,14 @@ export async function openWatchHistory(watch,earth,api,{region,playAll=false}={}
      const day=Math.min(windowDays,+slider.value),row=matches[select.selectedIndex];
      const days=row.days.slice(0,+slider.value),sum=key=>days.reduce((n,d)=>n+d[key],0);
      get('output').textContent='Day '+day+' / '+windowDays;
-     get('.pair-days').textContent=sum('count')+' recorded within '+km(radiusKm)+' · '+sum('inBand')+' in '+band+' · through '+stamp(row.cutoff+day*86400000);
+     get('.pair-days').textContent=sum('count')+' recorded within '+km(radiusKm)+' of midpoint · '+sum('inBand')+' in '+band+
+       (comparing()?' · '+sum('sourceCount')+' in band near B (amber). One quake can count in both circles.':'')+' · through '+stamp(row.cutoff+day*86400000);
      const log=get('ol');
      log.replaceChildren();
-     for(const {count,inBand,example:e} of days){
+     for(const {count,inBand,example:e,sourceCount,sourceExample:b} of days){
        const item=document.createElement('li');
-       item.textContent=e?count+' recorded · '+inBand+' in band · M'+e.mag+' at '+km(e.km)+' · '+(e.place||coords(e))+' · '+stamp(e.time)+' · '+e.id:'No local record';
+       item.textContent=e?count+' recorded · '+inBand+' in band · M'+e.mag+' at '+km(e.km)+' · '+(e.place||coords(e))+' · '+stamp(e.time)+' · '+e.id:'No midpoint record';
+       if(comparing())item.textContent+=' · '+sourceCount+' in band near B'+(b?' · M'+b.mag+' at '+km(b.km)+' · '+stamp(b.time)+' · '+b.id:'');
        log.append(item);
      }
      overlay?.(days);
@@ -94,7 +101,7 @@ export async function openWatchHistory(watch,earth,api,{region,playAll=false}={}
      });
      overlay=null;
      try{
-       overlay=pairView(earth,canvases,rows,radiusKm,tilt.getAttribute('aria-pressed')==='true');
+       overlay=pairView(earth,canvases,rows,radiusKm,tilt.getAttribute('aria-pressed')==='true',comparing());
        canvases.forEach(c=>c.hidden=false);
      }catch(error){
        canvases.forEach(c=>c.hidden=true);
@@ -106,6 +113,7 @@ export async function openWatchHistory(watch,earth,api,{region,playAll=false}={}
    get('.pair-prev').onclick=()=>{select.selectedIndex--;select.onchange();};
    get('.pair-next').onclick=()=>{select.selectedIndex++;select.onchange();};
    tilt.onclick=()=>{tilt.setAttribute('aria-pressed',String(tilt.getAttribute('aria-pressed')!=='true'));drawPair();};
+   compare.onclick=()=>{compare.setAttribute('aria-pressed',String(!comparing()));drawPair();};
    slider.oninput=()=>{stop();drawDay();};
    play.onclick=()=>{
      if(timer){stop();return;}

@@ -68,6 +68,7 @@ for(const phone of [false,true]){
   if(!phone){
    await page.fill('#command-input','Explain.');
    await page.press('#command-input','Enter');
+   await page.locator('#watch-film .film-rules').click();
    await tree.locator('.rule-row[aria-expanded=true]').first().waitFor();
    assert.match(await tree.locator('.rule-row[aria-expanded=true]').textContent(),/Source activity/);
    await panel.locator('.close-selection').click();
@@ -90,6 +91,19 @@ for(const phone of [false,true]){
   assert.ok(data.km<=frozen.radiusKm);
   await checkFit();
   await page.screenshot({path:'artifacts/frozen-score-'+name+'.png',scale:'css'});
+  await panel.locator('#watch-film-open').click();
+  const film=page.locator('#watch-film');
+  await film.locator('.film-next:enabled').waitFor();
+  assert.equal(await film.getAttribute('data-watch'),frozen.key);
+  assert.equal(await film.getAttribute('data-cutoff'),String(frozen.asOf));
+  await film.locator('input').press('End');
+  assert.equal(await film.getAttribute('data-stage'),'target');
+  await film.locator('.film-counter').click();
+  await film.locator('.film-against button').click();
+  const challenge=page.locator('#watch-challenge-view');
+  await challenge.locator('.review-lead h3').waitFor();
+  assert.ok((await challenge.locator('.review-status').textContent()).includes(frozen.id));
+  await challenge.locator('.review-close').click();
   assert.deepEqual(errors,[]);
   console.log(name,'verified draft PB2002 sample and frozen local observation',data);
  }catch(error){

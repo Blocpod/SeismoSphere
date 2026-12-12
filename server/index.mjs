@@ -28,6 +28,7 @@ import {volcanoHistory} from './volcano-history.mjs';
 import {volcanoQuestion} from './volcano-question.mjs';
 import {watchEvidence} from './watch-evidence.mjs';
 import {watchAnalogues} from './watch-analogues.mjs';
+import {watchChallenge,challengeQuestion} from './watch-challenge.mjs';
 import {slabSurfaces,slabSource,slabSample} from './slab-surfaces.mjs';
 import {crustSample,crustProfile} from './crust.mjs';
 import http from 'node:http';
@@ -259,6 +260,8 @@ const handler=async(req,res)=>{
       const draft=drafts.get(q.get('analysisId'));
       return send(res,200,earlierField(draft,numberParam(q,'hours',null),{store,routeHistory,boundaries}));
     }
+    if(p==='/api/watch-challenge'&&req.method==='GET')
+      return send(res,200,watchChallenge(Object.fromEntries(q),{store,drafts,boundaries}));
     if(p==='/api/watch-analogues'&&req.method==='GET')
       return send(res,200,watchAnalogues(Object.fromEntries(q),{store,drafts}));
     if(p==='/api/watch-evidence'&&req.method==='GET')
@@ -500,7 +503,7 @@ const handler=async(req,res)=>{
         return send(res,200,await neuralAnalogues(source,events,asOf,store,{...config,network:routeHistory.at(asOf),boundaries:boundaryReference()}));
       }
       if(p==='/api/chat'){
-        if(!Object.hasOwn(b,'branchKeys')&&!Object.hasOwn(b,'volcanoReceipt'))b=forecastExplanationRequest(b);
+        if(!Object.hasOwn(b,'branchKeys')&&!Object.hasOwn(b,'volcanoReceipt')&&!Object.hasOwn(b,'watchChallenge'))b=forecastExplanationRequest(b);
         if(aiBusy)return send(res,409,{error:'The AI is answering another question'});if(typeof b.message!=='string'||b.message.length>6000)throw new Error('Question must be at most 6000 characters');
         aiBusy=true;
         try{
@@ -521,7 +524,11 @@ const handler=async(req,res)=>{
           const frozen=b.forecastId?store.ledger().find(f=>f.id.toLowerCase()===String(b.forecastId).toLowerCase()):null;
           if(b.forecastId&&!frozen)throw new Error('Frozen forecast not found');
           let context;
-          if(Object.hasOwn(b,'volcanoReceipt'))context=await volcanoQuestion(b,{store,volcanoStatus,weeklyVolcanoes,eonet,provider:config.catalogProvider});
+          if(Object.hasOwn(b,'watchChallenge')){
+            context=challengeQuestion(b,{store,drafts,boundaries});
+            asOf=context.asOf;
+          }
+          else if(Object.hasOwn(b,'volcanoReceipt'))context=await volcanoQuestion(b,{store,volcanoStatus,weeklyVolcanoes,eonet,provider:config.catalogProvider});
           else if(Object.hasOwn(b,'branchKeys'))context=branchQuestion(b,drafts.get(b.analysisId));
           else if(b.spatialQuestion){const spatial=spatialQuestion(b,drafts.get(b.analysisId));context=spatial.context;b.message=spatial.message;}else if(b.countPlanId||b.detectionReviewId||b.stressRecordId||b.calibrationId||b.protocolId||b.resolutionReviewId||b.weeklyVolcanoId||b.volcanoStatusId||b.slabPoint||b.reliefPoint||b.gnssRecordId||b.cratonId||b.randomizationRunId||b.diagnosticRunId||b.instrumentRecordId||b.mechanismRecordId||b.volcanoId){context={asOf,mode:b.mode??'catalog-replay'};}else if(frozen){
             asOf=frozen.asOf;
@@ -584,7 +591,7 @@ const handler=async(req,res)=>{
           if(b.calibrationId){if(Object.keys(b).some(k=>!['calibrationId','message','asOf','mode'].includes(k)))throw new Error('Choose the calibration alone to explain');context={asOf,mode:b.mode??'catalog-replay',calibrationEvidence:calibrationContext(store,b.calibrationId,asOf),candidates:[],selected:null};}
           if(b.countPlanId){if(Object.keys(b).some(k=>!['countPlanId','message','asOf','mode'].includes(k)))throw new Error('Choose the count experiment alone to explain');const plan=countSchedules.get(b.countPlanId);context={asOf,mode:b.mode??'catalog-replay',countExperiment:countScheduleContext(plan,countForecasts.list().filter(f=>f.planId===plan.id),asOf),candidates:[],selected:null};}
           if(b.protocolId){if(Object.keys(b).some(k=>!['protocolId','message','asOf','mode'].includes(k)))throw new Error('Choose the prospective protocol alone to explain');context={asOf,mode:b.mode??'catalog-replay',prospectiveExperiment:prospectiveContext(prospective.view(b.protocolId),asOf),candidates:[],selected:null};}
-          const override=(b.spatialQuestion||context.branchComparison||context.volcanoReplay)&&b.brain;
+          const override=(b.spatialQuestion||context.branchComparison||context.volcanoReplay||context.watchChallenge)&&b.brain;
           const result=await chat(b.message,context,override?{...config,aiProvider:{astra:'codex',local:'ollama',rules:'deterministic'}[override]}:config);
           if(context.volcanoReplay){
             const {message,brain,...ref}=b;

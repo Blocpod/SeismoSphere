@@ -2808,6 +2808,10 @@ export class Earth {
   }
   animate(time=performance.now(),frame){
     const spatial=this.spatialView?.active;
+    if(this.watchFilm&&!spatial){
+      if(!this.paused)this.watchFilm.tick(time);
+      return;
+    }
     if(!spatial){
       if(this.paused||this.lithosphere?.diving||this.raySectionOpen||this.terrainOpen)return;
       if(this.geology?.preview)this.geology.preview.visible=!this.onRecordingFrame;

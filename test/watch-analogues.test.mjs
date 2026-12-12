@@ -57,6 +57,21 @@ test('a fractional final day ends precisely at the configured time',()=>{
  assert.equal(m.days[7].example.id,'within');
 });
 
+test('source B contrast shares the same window and band and keeps the nearest daily example',()=>{
+ const extra=[quake('at-start',4,-175,4),quake('at-end',11,-175,4),quake('small',10,-175,2),
+  quake('far',9,-175.5,3),quake('close',9,-175.1,3),quake('late',11.1,-175,3),
+  {...quake('other',5,-175,3),provider:'EMSC'}];
+ const [row]=run([...past,...extra]).matches;
+ assert.equal(row.atLaterSource,3);
+ assert.equal(row.days[4].sourceExample.id,'close');
+ assert.equal(row.days[4].sourceCount,2);
+ assert.equal(row.days[6].sourceExample.id,'at-end');
+ assert.equal(row.days.reduce((sum,d)=>sum+d.count,0),0);
+ const [overlap]=run([...past,quake('overlap',6,-177.5,4)],{...watch,radiusKm:350}).matches;
+ assert.equal(overlap.days[1].inBand,1);
+ assert.equal(overlap.days[1].sourceExample.id,overlap.days[1].example.id);
+});
+
 test('saved comparisons use the verified snapshot and original catalog mode',t=>{
  const store=new Store(':memory:');
  t.after(()=>store.db.close());

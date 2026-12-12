@@ -51,6 +51,10 @@ for(const phone of [false,true]){
   await d.locator('[type=range]').press('End');
   const band=data.matches[1].days.reduce((s,x)=>s+x.inBand,0);
   assert.ok((await d.locator('.pair-days').textContent()).includes(band+' in M'));
+  await d.locator('.pair-compare').click();
+  const row=data.matches[1];
+  assert.equal(row.atLaterSource,row.days.reduce((s,x)=>s+x.sourceCount,0));
+  assert.ok((await d.locator('.pair-days').textContent()).includes(row.atLaterSource+' in band near B'));
   await d.evaluate(el=>{document.activeElement.blur();el.scrollTop=0;});
   await page.screenshot({path:'artifacts/watch-history-'+name+'.png',scale:'css'});
   await d.locator('.pair-log summary').click();

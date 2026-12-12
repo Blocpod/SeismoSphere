@@ -35,9 +35,9 @@ export function setupSonification({earth,getState,toast}){
     if(!context){context=new Audio();master=context.createGain();master.connect(context.destination);}
     enabled=true;sync();await context.resume();if(!enabled||document.hidden)return false;if(context.state!=='running')throw new Error('Audio could not start. Enable it again from Tools.');master.gain.value=Number(volume.value)/100;return true;
   }
-  function play(event,asOf){
+  function play(event,asOf,camera=earth.spatialView?.listenerCamera??earth.camera){
     if(!enabled||!earth)return;const parameters=toneParameters(event,asOf);if(voices.size>=6)voices.values().next().value.stop();
-    const listener=updateListener(context,earth.spatialView?.listenerCamera??earth.camera),voice=createTone(context,master,parameters,spatial.value);voices.add(voice);voice.onended=()=>voices.delete(voice);last={...parameters,listener,panningModel:spatial.value,volume:Number(volume.value)/100};
+    const listener=updateListener(context,camera),voice=createTone(context,master,parameters,spatial.value);voices.add(voice);voice.onended=()=>voices.delete(voice);last={...parameters,listener,panningModel:spatial.value,volume:Number(volume.value)/100};
     detail.textContent=`M${parameters.magnitude.toFixed(1)} · ${parameters.depthKm.toFixed(1)} km · ${parameters.frequencyHz.toFixed(0)} Hz · age ${parameters.ageDays.toFixed(2)} days · age gain ${(parameters.ageGain*100).toFixed(1)}%`;
   }
   async function selected(event=getState().selectedEvent){stop();if(!enabled||!event)return;const token=generation;if(await ready()&&token===generation){contextKey=key();play(event,getState().asOf);}}
@@ -51,5 +51,12 @@ export function setupSonification({earth,getState,toast}){
   dialog.querySelector('#sound-preview').onclick=()=>{const token=generation;ready().then(ok=>{if(ok&&token===generation)return selected();}).catch(failed);};dialog.querySelector('#sound-sequence').onclick=()=>startSequence().catch(failed);dialog.querySelector('#sound-mute').onclick=mute;panel.querySelector('#sound-stop').onclick=stop;
   volume.oninput=()=>{dialog.querySelector('#sound-volume-value').value=volume.value+'%';if(master)master.gain.setTargetAtTime(enabled?Number(volume.value)/100:0,context.currentTime,.015);};spatial.onchange=stop;
   earth?.controls.addEventListener('change',()=>{if(enabled&&context&&voices.size)updateListener(context,earth.spatialView?.listenerCamera??earth.camera);});document.addEventListener('visibilitychange',()=>{if(document.hidden)mute();});window.addEventListener('pagehide',mute);
-  const controller={updateListener(camera){if(enabled&&context&&voices.size)updateListener(context,camera);},async recordingStream(){if(!await ready())throw new Error('Catalog audio could not start.');contextKey=key();const destination=context.createMediaStreamDestination();master.connect(destination);return {stream:destination.stream,disconnect:()=>master.disconnect(destination)};},selected:e=>selected(e).catch(failed),checkContext(){if(contextKey&&key()!==contextKey){stop();last=null;detail.textContent='View changed. Select an event or start a new plotted sequence.';}contextKey=key();},evidence:()=>({enabled,activeVoices:voices.size,sequence:sequence?{index:sequence.index,total:sequence.events.length,asOf:sequence.asOf}:null,last}),mute};if(earth)earth.sonification=controller;if(!supported){toggle.disabled=true;detail.textContent='Web Audio is unavailable in this browser. Sonification requires a browser with Web Audio support.';for(const control of dialog.querySelectorAll('input,select,.sound-actions button'))control.disabled=true;}if(!earth){toggle.disabled=true;settings.disabled=true;}return controller;
+  const controller={updateListener(camera){if(enabled&&context&&voices.size)updateListener(context,camera);},async recordingStream(){if(!await ready())throw new Error('Catalog audio could not start.');contextKey=key();const destination=context.createMediaStreamDestination();master.connect(destination);return {stream:destination.stream,disconnect:()=>master.disconnect(destination)};},selected:e=>selected(e).catch(failed),checkContext(){if(contextKey&&key()!==contextKey){stop();last=null;detail.textContent='View changed. Select an event or start a new plotted sequence.';}contextKey=key();},evidence:()=>({enabled,activeVoices:voices.size,sequence:sequence?{index:sequence.index,total:sequence.events.length,asOf:sequence.asOf}:null,last}),mute};if(earth)earth.sonification=controller;if(!supported){toggle.disabled=true;detail.textContent='Web Audio is unavailable in this browser. Sonification requires a browser with Web Audio support.';for(const control of dialog.querySelectorAll('input,select,.sound-actions button'))control.disabled=true;}if(!earth){toggle.disabled=true;settings.disabled=true;}
+  controller.replaySource=(event,asOf,camera)=>{
+    if(!enabled)return;
+    stop();
+    if(!event)return;
+    try{contextKey=key();play(event,asOf,camera);}catch(error){failed(error);}
+  };
+  return controller;
 }

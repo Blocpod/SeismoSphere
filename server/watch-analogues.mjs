@@ -26,7 +26,9 @@ function endpoint(e,ref){
 // Reconstruct the same age at issue for each historical pair. The two
 // endpoints are ordered by time, independent of their model score order.
 export function watchAnalogues(query,context){
- const {watch,events,config,mode,provider,strict}=watchInputs(query,context);
+ return comparePairs(watchInputs(query,context));
+}
+export function comparePairs({watch,events,config,mode,provider,strict}){
  const {asOf,key,radiusKm,magnitude,center}=watch;
  const {lookbackDays,windowDays,minMagnitude}=config;
  if(watch.kind!=='midpoint'||watch.sourceEvents?.length!==2||watch.sources?.length!==2||
@@ -73,13 +75,19 @@ export function watchAnalogues(query,context){
    if(matches.length===limits.pairs)break;
  }
  for(const row of matches){
-   row.days=Array.from({length:Math.ceil(windowDays)},()=>({count:0,inBand:0,example:null}));
+   row.atLaterSource=0;
+   row.days=Array.from({length:Math.ceil(windowDays)},()=>({count:0,inBand:0,example:null,sourceCount:0,sourceExample:null}));
    for(let i=firstAfter(catalog,row.cutoff);i<catalog.length&&catalog[i].time<=row.until;i++){
      const e=catalog[i],km=distance(row.center,e);
-     if(km>radiusKm)continue;
-     const day=row.days[Math.ceil((e.time-row.cutoff)/DAY)-1];
-     day.count++;
      const inBand=e.mag>=magnitude.min&&e.mag<=magnitude.max;
+     const day=row.days[Math.ceil((e.time-row.cutoff)/DAY)-1];
+     const fromSource=inBand?distance(row.sources[1],e):Infinity;
+     if(fromSource<=radiusKm){
+       row.atLaterSource++;day.sourceCount++;
+       if(!day.sourceExample||fromSource<day.sourceExample.km)day.sourceExample={...point(e),km:fromSource};
+     }
+     if(km>radiusKm)continue;
+     day.count++;
      if(inBand)day.inBand++;
      // One marker per day, prioritizing in-band events and then distance.
      if(!day.example||inBand&&!day.example.inBand||inBand===day.example.inBand&&km<day.example.km)

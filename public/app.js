@@ -11,6 +11,8 @@ import {forecastSources,forecastRoutes,replaySources,watchLayout,watchDiagram} f
 import {measureWatch,coveringWatches} from './watch-geometry.js';
 import {watchReasoning,scoreSteps} from './watch-reasoning.js';
 import {openWatchHistory} from './watch-history.js';
+import {openWatchFilm} from './watch-film.js';
+import {openChallenge} from './watch-challenge.js';
 import {branchCopilot,comparisonRequest,sameComparison} from './branch-copilot.js';
 import {compareBranches,branchSources} from './branch-map.js';
 import {showDeepContext,sourceWatches,refreshedTarget} from './deep-context.js';
@@ -83,7 +85,7 @@ let deviceRole='owner';
 let earth;try{earth=new Earth($('#globe'),selectEvent,selectForecast);}catch(e){$('#globe-error').hidden=false;$('#globe-error').textContent='3D rendering could not start. Enable WebGL in your browser. Event lists and research tools remain available.';console.error(e);}
 async function api(url,body){
   if(body!==undefined&&deviceRole==='viewer'&&!['midpoint','analogues','logout'].includes(url))throw new Error('This device has view-only access. Change its permission from the host PC.');
-  const isolatedEvidence=['volcanoReceipt','branchKeys','countPlanId','detectionReviewId','spatialQuestion','stressRecordId','calibrationId','protocolId','resolutionReviewId','weeklyVolcanoId','volcanoStatusId','crustPoint','slabPoint','reliefPoint','randomizationRunId','diagnosticRunId','instrumentRecordId','mechanismRecordId','volcanoId','cratonId','gnssRecordId','statisticalRunId','learnedRunId'].some(k=>body?.[k]);
+  const isolatedEvidence=['watchChallenge','volcanoReceipt','branchKeys','countPlanId','detectionReviewId','spatialQuestion','stressRecordId','calibrationId','protocolId','resolutionReviewId','weeklyVolcanoId','volcanoStatusId','crustPoint','slabPoint','reliefPoint','randomizationRunId','diagnosticRunId','instrumentRecordId','mechanismRecordId','volcanoId','cratonId','gnssRecordId','statisticalRunId','learnedRunId'].some(k=>body?.[k]);
   if(url==='chat'&&!isolatedEvidence&&earth?.geodesy?.group.visible&&earth.geodesy.selected&&!body?.analysisId&&!body?.forecastId&&/\b(?:gnss|gps|velocity|velocities|this station|selected station)\b/i.test(body?.message??''))body={...body,gnssRecordId:earth.geodesy.record.id,gnssStationId:earth.geodesy.selected.station.id,asOf:state.live?Date.now():state.asOf,mode:state.mode};
   if(url==='chat'&&!isolatedEvidence&&!body?.gnssRecordId)body={...body,analysisId:state.selectedForecast?.previewAnalysisId??previewIds.get(state.selectedForecast?.key)??state.analysis?.analysisId,forecastId:state.selectedForecast?.id??null,eventId:state.selectedEvent?.id??null,...(earth?.spatialLayer?.active?(earth.spatialLayer.report.family==='learned'?{learnedRunId:earth.spatialLayer.report.id,learnedModel:earth.spatialLayer.report.inference?.model??'graph'}:{statisticalRunId:earth.spatialLayer.report.id,horizonDays:earth.spatialLayer.days}):{})};
   const options=body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)};
@@ -913,10 +915,12 @@ function selectForecast(f,{replayed=false,framePath=false,pick=null,compareAt=nu
   ${hasScore?'<div id="watch-reasoning"></div>':f.modelMatch==null?'<p class="watch-note">Matched control · no model score</p>':`<div class="watch-score"><span>Model match</span><b>${match}/100</b></div>
   <p class="watch-note">Rule score, not an earthquake probability.</p>`}
   <div class="watch-actions watch-navigation">
+   ${earth&&hasScore&&sources.length&&!state.future?'<button class="primary" id="watch-film-open">Play explanation in 3D</button>':''}
    ${earth?'<button class="secondary" id="watch-target">View target</button>':''}
    ${earth&&path?'<button class="secondary" id="watch-trace">Trace path</button>':''}
    ${earth&&path?'<button class="secondary" id="watch-flight">Fly path</button>':''}
    ${hasScore&&f.kind==='midpoint'&&(f.id||f.previewAnalysisId)&&!state.future?'<button class="secondary" id="watch-history">Compare history</button>':''}
+   ${hasScore&&(f.id||f.previewAnalysisId)&&!state.future?'<button class="secondary" id="watch-review">Case for &amp; against</button>':''}
   </div>
   <p id="watch-snapshot" class="watch-note" ${f.asOf===state.asOf?'hidden':''}>Background catalog has a different cutoff. The selected watch retains its original inputs.</p>
   ${watchDiagram(f,layout)}
@@ -1045,6 +1049,20 @@ function selectForecast(f,{replayed=false,framePath=false,pick=null,compareAt=nu
  const replay=$('#watch-replay');if(replay)replay.onclick=()=>replayWatchSource(f,replaySources(f),0);
  const history=$('#watch-history');
  if(history)history.onclick=()=>openWatchHistory(f,earth,api,{region:watchMaps.region});
+ const film=$('#watch-film-open');
+ const review=$('#watch-review');
+ const current=()=>state.selectedForecast===f&&!state.future;
+ if(review)review.onclick=()=>openChallenge(f,{api,viewer:deviceRole==='viewer',current,
+   history:history?()=>history.click():null,film:film?()=>film.click():null});
+ if(film)film.onclick=()=>openWatchFilm(f,earth,{api,toast,
+   explain:$('#watch-explain')?()=>$('#watch-explain').click():null,
+   inspect:()=>{
+     if(earth.mobile)$('[data-mobile="earth"]').click();
+     $('#selection').hidden=false;$('#watch-reasoning')?.begin?.();
+   },
+   history:history?()=>history.click():null,
+   challenge:review?()=>review.click():null,current
+ });
  const reasoning=$('#watch-reasoning');
  if(reasoning)reasoning.begin=watchReasoning(reasoning,f,{
    api,sources:sources.map(s=>s.event),
@@ -1193,6 +1211,16 @@ $('#watch-magnitude').onchange=e=>applyWorkspaceCommand(e.target.value?{type:'wa
 $('#watch-filter-reset').onclick=()=>{applyWorkspaceCommand({type:'watches',reset:true});$('#watch-magnitude').value='';};
 async function ask(message){
  if(!message.trim())return;
+ if(state.selectedForecast&&$('#watch-review')&&/^(?:please\s+)?(?:what says we(?:['’]re| are) wrong|(?:show me )?why (?:this|the) (?:forecast|watch) could be wrong|what evidence contradicts this (?:forecast|watch)|(?:show me )?the strongest argument against this (?:forecast|watch)|red team(?: this(?: watch| forecast)?)?|challenge (?:it|this watch|this forecast))[.!?]?$/i.test(message.trim())){
+   $('#command-input').value='';$('#chat-panel').hidden=true;
+   $('#watch-review').click();
+   return;
+ }
+ if(state.selectedForecast&&$('#watch-film-open')&&/^(?:please\s+)?(?:play (?:the )?(?:3d )?explanation|replay (?:the )?reasoning|explain(?: (?:this|the selected)(?: watch| forecast)?)?(?: in 3d)?)[.!?]?$/i.test(message.trim())){
+   $('#command-input').value='';$('#chat-panel').hidden=true;
+   $('#watch-film-open').click();
+   return;
+ }
  if(state.selectedForecast&&$('#watch-history')&&/^(?:please\s+)?(?:has this configuration happened before|(?:show|compare)(?: me)? (?:historical analogues|historical pairs|past configurations))[.!?]?$/i.test(message.trim())){
    $('#command-input').value='';$('#chat-panel').hidden=true;
    $('#watch-history').click();

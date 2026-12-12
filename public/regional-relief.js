@@ -53,6 +53,16 @@ const fragment=`
     return color;
   }`;
 
+// Replays may look at a different continent from the live camera. Share tile
+// decoding and validation, but keep the live surface and its mesh untouched.
+async function regionTexture(region,manifest,cache,signal){
+ await loadTiles(region.ids,manifest,cache,signal);
+ const texture=new THREE.DataTexture(packRegion(region.ids.map(id=>cache.get(id))),2700,2700,THREE.RGFormat);
+ texture.minFilter=texture.magFilter=THREE.LinearFilter;
+ texture.needsUpdate=true;
+ return texture;
+}
+
 export class RegionalRelief{
  constructor(earth,dialog){
    this.earth=earth;
@@ -80,12 +90,9 @@ export class RegionalRelief{
    // Limit simultaneous decompression on phones. Keep only overlapping tiles
    // as the camera crosses a boundary.
    for(const id of this.cache.keys())if(!region.ids.includes(id))this.cache.delete(id);
-   await loadTiles(region.ids,this.manifest,this.cache,signal);
-   if(this.earth.onRecordingFrame)return;
+   const texture=await regionTexture(region,this.manifest,this.cache,signal);
+   if(signal.aborted||this.earth.onRecordingFrame){texture.dispose();return;}
    this.resetMesh();
-   const texture=new THREE.DataTexture(packRegion(region.ids.map(id=>this.cache.get(id))),2700,2700,THREE.RGFormat);
-   texture.minFilter=texture.magFilter=THREE.LinearFilter;
-   texture.needsUpdate=true;
    this.uniforms.regionalGrid.value?.dispose();
    this.uniforms.regionalGrid.value=texture;
    this.uniforms.regionalOrigin.value.set(region.west,region.south);
@@ -93,6 +100,14 @@ export class RegionalRelief{
    this.current=region;
    this.earth.relief.updateRegionalSample();
    this.earth.needsFrame=true;
+ }
+ async replayGrid({lat,lon},signal){
+   if(!this.checkbox.checked||this.failed||this.earth.renderer.capabilities.maxTextureSize<2700||!globalThis.DecompressionStream)return;
+   const region=regionAt(lat,lon);
+   const manifest=this.manifest??await regionalManifest(signal);
+   const cache=new Map(region.ids.filter(id=>this.cache.has(id)).map(id=>[id,this.cache.get(id)]));
+   const texture=await regionTexture(region,manifest,cache,signal);
+   return {texture,origin:new THREE.Vector2(region.west,region.south)};
  }
  release(){
    this.resetMesh();

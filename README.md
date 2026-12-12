@@ -38,21 +38,43 @@ These in-app research notices skip startup history and replay. The paths illustr
 
 ### Inspect a watch score on Earth
 
-Open a Dutchsinse-style watch and choose **Inspect score**, or type **Explain** with a watch selected. Step through the additions and deductions. **Locate** places the original observation or reference sample on the globe. The mint line measures distance from the center. A dashed gold line shows the remaining distance to the boundary for a point inside the target.
+Open a Dutchsinse-style watch and choose **Inspect score**, or type **Show score** with a watch selected. Step through the additions and deductions. **Locate** places the original observation or reference sample on the globe. The mint line measures distance from the center. A dashed gold line shows the remaining distance to the boundary for a point inside the target.
 
 For a frozen watch, the inspector checks the saved record and catalog snapshot before loading local observations. It shows a PB2002 sample only when its distance matches the archived value. The score describes how well the watch fits the experimental rules. It does not estimate earthquake probability.
 
 ![A 400 km watch over the Ceram Sea with its score and a measured PB2002 reference sample](docs/images/watch-score.png)
 
+### Replay the reasoning in 3D
+
+Select **Play explanation in 3D** or type **Explain**. The replay starts with the original earthquakes in time order. For a source deeper than 300 km, the camera turns to show the hypocenter at true depth. White ticks mark 100 km intervals, and the neighboring lines show USGS Slab2 model contours where available.
+
+![Retained Fiji earthquake with its hypocenter, true-depth ruler and nearby Slab2 contours](docs/images/watch-depth-replay.png)
+
+The model path appears at the analysis cutoff. The display steps through each rule, including deductions, and ends at the watch volume. Pause, drag the slider or use the arrows. On larger screens you can jump to a chapter by name. Scientific and reduced-motion views start paused.
+
+![Fiji watch volume above the regional seafloor with two retained source earthquakes](docs/images/watch-volume-replay.png)
+
+The close-up uses 1′ ETOPO terrain where available. Faint lines follow 500 m elevation intervals. Enable **Sound** before playback to hear each retained earthquake at its original depth relative to the camera. Depth sets the pitch of the synthesized tone. The animation uses illustrative timing.
+
+Choose **Inspect score** to check individual observations or **Ask AI to explain** to open the copilot. Closing the replay restores the original globe. Saved watches require a verified catalog snapshot for playback.
+
 ### Has this configuration happened before?
 
 Select a two-source geodesic midpoint watch and choose **Compare history**, or ask the question above. The two views use the same map scale. **Tilt 3D** changes both camera angles together. A and B mark the earlier and later earthquakes. The cyan circle shows the watch radius around each pair’s own midpoint.
 
-![Two earthquake pairs on shaded seafloor maps, with a historical midpoint south of Fiji and a daily playback control](docs/images/historical-pairs.png)
+![Fiji earthquake pairs on shaded seafloor maps, with the midpoint in cyan and the later source in amber](docs/images/historical-pairs.png)
 
 **Play** steps through the historical window. Select **All pairs** to continue through the ranked matches. Mint markers identify a quake within the watch’s magnitude range. Lavender marks an example outside it. **Daily observations** gives the full daily counts and one example per active day. The replay leaves Live Earth and the forecast ledger unchanged.
 
-The search compares each source’s magnitude and depth, the distance between sources and the time between them. It ranks up to 50 pairs before counting subsequent earthquakes. These are retrospective examples from the retained catalog. Coverage varies, and the counts cannot establish earthquake probabilities.
+The search compares each source’s magnitude and depth, the distance between sources and the time between them. It ranks up to 50 pairs before counting subsequent earthquakes. **Compare with source B** adds an amber circle around the later source and counts in-band observations there under the same radius and time limits. An earthquake inside both circles contributes to both counts. These are retrospective examples from the retained catalog. Coverage varies, and the counts cannot establish earthquake probabilities.
+
+### What says we’re wrong?
+
+Ask the question above or select **Case for & against**. The review compares supporting rules with objections, then spells out what would count as a miss. For geodesic midpoint watches, it separates earlier windows with matching earthquakes near the midpoint only, near the later source only, in both places, or in neither. A hit near both can involve separate events.
+
+![Watch review showing the later source comparison, supporting rules, competing explanations and criteria for a miss](docs/images/watch-review.png)
+
+The initial review runs locally using the retained evidence. **Ask local AI** and **Ask Astra 6.3** let the chosen reviewer pick the strongest listed objection. The app displays the original calculation and rejects unrecognized choices. The reviewer cannot issue a watch, rewrite its evidence or change the score.
 
 ### Compare model paths on Earth
 

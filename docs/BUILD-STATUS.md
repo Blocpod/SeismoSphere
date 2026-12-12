@@ -6,6 +6,14 @@ The goal remains active. Do not describe this research build as the complete six
 
 ## Verified implementation
 
+### Watch replay and adversarial review
+
+The 3D explanation uses the retained source revisions, orders them by time and displays the saved score steps at the cutoff. Deep inputs show an oblique 1× hypocenter guide and nearby Slab2 reference contours when available. The film uses its own camera and scene in the existing WebGL context. The live catalog does not supply replay markers. Input revisions and inspections are distinct from the separate revised-catalog replay.
+
+Saved replay requires the original watch and catalog hashes to verify. The camera uses a separate 1′ regional ETOPO grid when available, with a global fallback. The existing Sound preference controls synthesized source tones. The desktop browser check exercised the audio graph at zero gain, verifying the retained ID, depth and cutoff. The narrow WebKit check kept audio off. Both checked restoration and navigation. Actual speaker and headset output remain unverified.
+
+The red team compares support with specific limitations. Historical geodesic pairs test midpoint placement against a circle centered on the later source under the same radius, time window and magnitude limits. The four location counts partition historical pairs, including overlaps. The analysis is retrospective and does not estimate statistical significance. Local Qwen and Astra 6.3 each returned a valid objection ID for the live Fiji example. An unrecognized ID falls back to the stored rule-based explanation. The UI uses the server's original evidence text. Automated coverage includes 473 passing tests.
+
 ### Midpoint history and globe optics
 
 **Compare history** and **Has this configuration happened before?** use the selected geodesic midpoint watch’s two source revisions. The search reads the original analysis or verified frozen snapshot and matches earlier pairs by ordered magnitude, depth, spacing and timing. Each historical interval ends before the earlier watch source. The ranking excludes outcomes. The inspector compares both regions at a common scale, shades the seafloor with the loaded relief grid and plays daily examples through the actual configured window. The existing neural single-event search remains available separately.

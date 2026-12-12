@@ -4,34 +4,39 @@ import {sceneBitmap} from './scene-bitmap.js';
 
 const position=p=>new THREE.Vector3(...surfaceVector(p));
 const w=960,h=476;
-function frame(row,radiusKm,tilt){
- const center=position(row.center),east=new THREE.Vector3(-Math.sin(row.center.lon*Math.PI/180),0,-Math.cos(row.center.lon*Math.PI/180));
+function circle(point,radiusKm){
+ const center=position(point),east=new THREE.Vector3(-Math.sin(point.lon*Math.PI/180),0,-Math.cos(point.lon*Math.PI/180));
  const north=center.clone().cross(east);
- const camera=new THREE.OrthographicCamera(-1,1,1,-1,.1,6);
- camera.position.copy(center).multiplyScalar(3).addScaledVector(north,tilt?-3:0);
- camera.up.copy(north);
- camera.lookAt(center);
- camera.updateMatrixWorld();
  const angle=radiusKm/R,ring=[];
  for(let i=0;i<=128;i++){
    const t=i*Math.PI/64;
    ring.push(center.clone().multiplyScalar(Math.cos(angle))
      .addScaledVector(east,Math.sin(angle)*Math.cos(t)).addScaledVector(north,Math.sin(angle)*Math.sin(t)));
  }
- const bounds=new THREE.Box3().setFromPoints([...ring,...row.sources.map(position)]
+ return {ring,north,center};
+}
+function frame(row,radiusKm,tilt,compare){
+ const {ring,north,center}=circle(row.center,radiusKm);
+ const alternative=compare?circle(row.sources[1],radiusKm).ring:[];
+ const camera=new THREE.OrthographicCamera(-1,1,1,-1,.1,6);
+ camera.position.copy(center).multiplyScalar(3).addScaledVector(north,tilt?-3:0);
+ camera.up.copy(north);
+ camera.lookAt(center);
+ camera.updateMatrixWorld();
+ const bounds=new THREE.Box3().setFromPoints([...ring,...alternative,...row.sources.map(position)]
    .map(v=>v.clone().applyMatrix4(camera.matrixWorldInverse)));
- return {camera,ring,bounds};
+ return {camera,ring,alternative,bounds};
 }
 
 // Equal orthographic scale, with each camera looking at its own geodesic midpoint.
 // Only the day markers change while playing, so cache the two WebGL passes.
-export function pairView(earth,canvases,rows,radiusKm,tilt){
- const frames=rows.map(row=>frame(row,radiusKm,tilt));
+export function pairView(earth,canvases,rows,radiusKm,tilt,compare=false){
+ const frames=rows.map(row=>frame(row,radiusKm,tilt,compare));
  const half=Math.max(...frames.map(({bounds})=>{
    const size=bounds.getSize(new THREE.Vector3());
    return Math.max(size.x*h/w,size.y)*.68;
  }));
- const paint=frames.map(({camera,ring,bounds},index)=>{
+ const paint=frames.map(({camera,ring,alternative,bounds},index)=>{
    const canvas=canvases[index],row=rows[index],ctx=canvas.getContext('2d');
    canvas.width=w;canvas.height=h;
    const {x,y}=bounds.getCenter(new THREE.Vector3());
@@ -79,6 +84,7 @@ export function pairView(earth,canvases,rows,radiusKm,tilt){
      ctx.shadowBlur=0;
    }
    line(ring,'#55e9ff','#26ceff21');
+   if(compare)line(alternative,'#ffb870','#ffab6615');
    const [a,b]=row.sources.map(position);
    ctx.setLineDash([11,9]);
    line(Array.from({length:65},(_,i)=>a.clone().lerp(b,i/64).normalize()),'#ffffff');
@@ -101,7 +107,10 @@ export function pairView(earth,canvases,rows,radiusKm,tilt){
    const bitmap=ctx.getImageData(0,0,w,h);
    return days=>{
      ctx.putImageData(bitmap,0,0);
-     for(const {example:e} of days)if(e)pin(e,e.inBand?'#6cffe0':'#c6c9fc');
+     for(const {example:e,sourceExample:b} of days){
+       if(e)pin(e,e.inBand?'#6cffe0':'#c6c9fc');
+       if(compare&&b)pin(b,b.id===e?.id?'#efcaff':'#ffae58');
+     }
    };
  });
  return paint[1];

@@ -30,9 +30,9 @@ export function watchInputs(query,{store,drafts}){
  return {watch,events,config,mode,provider,strict};
 }
 
-export function watchEvidence(query,{store,drafts,boundaries}){
+export function watchEvidence(query,{store,drafts,boundaries},inputs=watchInputs(query,{store,drafts})){
  const {forecastId,analysisId,key}=query;
- const {watch,events,config,mode,provider,strict}=watchInputs(query,{store,drafts});
+ const {watch,events,config,mode,provider,strict}=inputs;
  const {asOf,center,radiusKm}=watch;
  const start=asOf-config.lookbackDays*DAY;
  if(!Number.isFinite(start)||start>asOf)throw Error('Original lookback unavailable.');
@@ -41,7 +41,7 @@ export function watchEvidence(query,{store,drafts,boundaries}){
  let strongest=null,localCount=0;
  for(const e of events){
    if(e.type!=='earthquake'||e.status==='deleted'||e.provider&&e.provider!==provider||
-      !(e.time>=start&&e.time<=asOf)||strict&&!(e.observedAt<=asOf))continue;
+      !(e.time>=start&&e.time<=asOf)||strict&&!(Number.isFinite(e.observedAt)&&e.observedAt<=asOf))continue;
    if(ids.has(e.id))matches.set(e.id,e);
    if(distance(center,e)<=radiusKm){
      localCount++;
