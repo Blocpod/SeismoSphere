@@ -115,6 +115,23 @@ function analysisAt(asOf=Date.now(),mode='catalog-replay'){
   while(drafts.size>16)drafts.delete(drafts.keys().next().value);
   cache={key,value};return value;
 }
+function replayFrame(id,asOf,mode){
+  const draft=drafts.get(id);
+  if(!draft||draft.mode!==mode||draft.config.catalogProvider!==config.catalogProvider)
+    throw new Error('Watch playback expired or the catalog changed. Reload the starting date.');
+  const {analysis,config:{catalogProvider:provider}}=draft;
+  if(asOf<analysis.asOf||asOf>Date.now()||asOf>analysis.asOf+10*DAY)
+    throw new Error('Playback must stay within the historical watch window.');
+  // Keep the starting preview available through all 40 six-hour steps.
+  drafts.delete(id);drafts.set(id,draft);
+  const frame=analysisAt(asOf,mode);
+  const outcomes=drafts.get(frame.analysisId).events.filter(e=>e.time>analysis.asOf);
+  const coverage=store.get('coverage',[]).filter(c=>mode!=='strict'||c.observedAt<=asOf);
+  const results=analysis.candidates.map(f=>scoreForecast({...f,catalogProvider:provider},outcomes,asOf,
+    asOf>=f.validUntil&&coverageComplete(coverage,{provider,start:f.validFrom,end:f.validUntil,
+      minMagnitude:f.magnitude.min-.5,bounds:circleBounds(f.center.lat,f.center.lon,f.radiusKm)})));
+  return {...frame,results};
+}
 function resolveExpired(forecastId=null){const result=resolutionReviews.review(forecastId);if(result.reviewed)broadcast({type:'ledger',count:0,reviews:result.reviewed});return result;}
 function issueAnalysis(analysis,mode='prospective',includeBaselines=true,keys=null){
   if(mode==='prospective'&&Date.now()-analysis.asOf>3600000)throw new Error('This preview is over an hour old. Refresh before issuing a live forecast.');
@@ -137,7 +154,7 @@ function refresh(){
 }
 async function refreshCatalog(){
   refreshing=true;
-  try{if(Date.now()-(store.get('deletionSync',{}).checkedAt??0)>3600000)await syncDeletions();const data=await liveCatalog();store.ingest(data.events,data.fetchedAt);feed={status:'live',count:data.events.length,...data,events:undefined};store.set('feed',feed);const coverage=store.get('coverage',[]);coverage.push({provider:'USGS',start:data.generated-30*DAY,end:data.generated,minMagnitude:-3,source:data.url});store.set('coverage',[...coverage.filter(c=>c.importJobId||c.sources),...coverage.filter(c=>!c.importJobId&&!c.sources).slice(-500)]);cache=null;resolveExpired();if(config.autoForecast){const last=store.get('autoIssuedAt',0);if(Date.now()-last>DAY){const a=analysisAt(Date.now(),'strict');if(a.candidates.length){issueAnalysis(a);store.set('autoIssuedAt',Date.now());}}}broadcast({type:'catalog',feed});}
+  try{if(Date.now()-(store.get('deletionSync',{}).checkedAt??0)>3600000)await syncDeletions();const data=await liveCatalog();store.ingest(data.events,data.fetchedAt);feed={status:'live',count:data.events.length,...data,events:undefined};store.set('feed',feed);const coverage=store.get('coverage',[]);coverage.push({provider:'USGS',start:data.generated-30*DAY,end:data.generated,minMagnitude:-3,observedAt:data.fetchedAt,source:data.url});store.set('coverage',[...coverage.filter(c=>c.importJobId||c.sources),...coverage.filter(c=>!c.importJobId&&!c.sources).slice(-500)]);cache=null;resolveExpired();if(config.autoForecast){const last=store.get('autoIssuedAt',0);if(Date.now()-last>DAY){const a=analysisAt(Date.now(),'strict');if(a.candidates.length){issueAnalysis(a);store.set('autoIssuedAt',Date.now());}}}broadcast({type:'catalog',feed});}
   catch(e){feed={...feed,status:'stale',error:e.message};store.set('feed',feed);broadcast({type:'catalog',feed});}
   finally{refreshing=false;}
 }
@@ -191,7 +208,10 @@ const handler=async(req,res)=>{
     if(p==='/api/import-jobs')return send(res,200,{activeId:importJobs.active?.id??null,jobs:importJobs.summaries()});
     if(p==='/api/import-export'){const id=q.get('id');res.setHeader('Content-Disposition','attachment; filename="seismosphere-import.json"');return send(res,200,{job:importJobs.summary(importJobs.get(id)),receipts:importJobs.receipts(id),policy:'Query coverage records successful catalog retrieval, not earthquake detection completeness. Historical data contains later revisions; receipt times are from this installation.'});}
     if(p==='/api/events'){const asOf=numberParam(q,'asOf',Date.now());const mode=q.get('mode')??'catalog-replay';const events=store.workspaceEvents({provider:config.catalogProvider,asOf,start:numberParam(q,'start',asOf-30*DAY),strict:mode==='strict'});return send(res,200,{events,asOf,mode,feed,catalogProvider:config.catalogProvider});}
-    if(p==='/api/analysis')return send(res,200,analysisAt(numberParam(q,'asOf',Date.now()),q.get('mode')??'catalog-replay'));
+    if(p==='/api/analysis'){
+      const asOf=numberParam(q,'asOf',Date.now()),mode=q.get('mode')??'catalog-replay';
+      return send(res,200,q.has('track')?replayFrame(q.get('track'),asOf,mode):analysisAt(asOf,mode));
+    }
     if(p==='/api/providers')return send(res,200,await providers());
     if(p==='/api/learned-uncertainty'){res.setHeader('Content-Disposition','attachment; filename="seismosphere-learned-uncertainty.json"');return send(res,200,learnedUncertainty(learned.get(q.get('id'))));}
     if(p==='/api/tectonic-export'){res.setHeader('Content-Disposition','attachment; filename="seismosphere-tectonic-baseline.json"');return send(res,200,learned.getTectonic(q.get('id')));}

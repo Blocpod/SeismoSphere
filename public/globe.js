@@ -181,8 +181,9 @@ export class Earth {
   }
   async loadPlates(){try{const j=await(await fetch('/assets/plates.json')).json();const mat=new THREE.LineBasicMaterial({color:0x54d5f5,transparent:true,opacity:.62});for(const f of j.features){for(const line of f.geometry.type==='MultiLineString'?f.geometry.coordinates:[f.geometry.coordinates]){const points=line.map(c=>position({lat:c[1],lon:c[0]},1.005));this.plates.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(points),mat));}}}catch(e){console.warn('Plate data unavailable',e);}}
   clear(group){if(group===this.selectionGroup){delete group.userData.reviewEvent;this.resolvedWatch=null;}for(const child of [...group.children]){group.remove(child);child.traverse(part=>{part.geometry?.dispose();if(part.material&&!part.userData.sharedMaterial){for(const material of Array.isArray(part.material)?part.material:[part.material])material.dispose();}});}}
-  setEvents(events,asOf){
+  setEvents(events,asOf,replayMode=null){
     if(this.spatialLayer?.active&&Math.abs(asOf-this.spatialLayer.report.fit.options.end)>1)this.spatialLayer.clear();
+    const previous=this.asOf;
     this.events=events;this.asOf=asOf;this.clear(this.eventGroup);
     const ranked=[...events].sort((a,b)=>b.mag-a.mag).slice(0,15000),positions=[];
     const ringVertices=[],ringColors=[],ringEdges=[];
@@ -214,8 +215,20 @@ export class Earth {
     points.geometry.setIndex(ranked.map((_,i)=>ranked.length-1-i));
     this.eventGroup.add(points);
     this.points=points;
+    // Stagger new observations within one forward playback step. Scrubs and
+    // filter changes never trigger a pulse for the whole catalog.
+    const duration=asOf-previous;
+    const arrivals=points.geometry.attributes.arrival;
+    if(replayMode&&duration>0&&duration<=6*3600000&&!this.scientific&&!this.reduced){
+      ranked.forEach((e,i)=>{
+        const time=replayMode==='strict'?Math.max(e.time,e.observedAt):e.time;
+        if(time>previous&&time<=asOf&&e.type==='earthquake')arrivals.setX(i,.65*(time-previous)/duration);
+      });
+    }
+    const started=performance.now();
     points.onBeforeRender=()=>{
       points.material.uniforms.showSources.value=this.forecastGroup.visible?1:0;
+      points.material.uniforms.elapsed.value=this.scientific||this.reduced?2:(performance.now()-started)/1000;
     };
     this.updateSourceHalos();
     const depthLabel=document.querySelector('#depth-label');if(depthLabel){const clipped=ranked.some(e=>e.depth*this.depthScale>R*.96);depthLabel.textContent=`DEPTH SCALE ${this.depthScale}×${clipped?' · CORE CLAMP':this.depthScale>1?' · EXAGGERATED':''}`;}
@@ -227,16 +240,17 @@ export class Earth {
     const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geometry.setAttribute('pointSize',new THREE.Float32BufferAttribute(sizes,1));geometry.setAttribute('alpha',new THREE.Float32BufferAttribute(alphas,1));geometry.setAttribute('eventKind',new THREE.Float32BufferAttribute(eventKinds,1));
     const material=new THREE.ShaderMaterial({
       uniforms:{
+        elapsed:{value:2},
         earthquakeOutline:{value:this.scientific?0:1},
         sprite:{value:this.scientific?this.disc:this.glow},
         pixelScale:{value:this.container.clientHeight*this.renderer.getPixelRatio()/(2*Math.tan(this.camera.fov*RAD/2))}
       },
       vertexShader:`
         attribute vec3 color;
-        attribute float pointSize,alpha,eventKind,watchSource;
-        uniform float pixelScale,showSources;
+        attribute float pointSize,alpha,eventKind,watchSource,arrival;
+        uniform float pixelScale,showSources,elapsed;
         varying vec3 tint;
-        varying float opacity,kind,strength,linked;
+        varying float opacity,kind,strength,linked,phase,scaleFactor;
         void main(){
           tint=color;
           opacity=alpha;
@@ -245,16 +259,18 @@ export class Earth {
           strength=smoothstep(0.030,0.057,pointSize);
           vec4 p=modelViewMatrix*vec4(position,1.0);
           float diameter=pointSize*pixelScale/max(0.1,-p.z);
-          gl_PointSize=clamp(diameter*(1.0+0.42*strength),9.0,112.0)*(1.0+0.55*linked);
+          phase=elapsed-arrival;
+          scaleFactor=phase>=0.0&&phase<1.0?2.6:1.0+0.55*linked;
+          gl_PointSize=clamp(diameter*(1.0+0.42*strength),9.0,112.0)*scaleFactor;
           gl_Position=projectionMatrix*p;
         }`,
       fragmentShader:`
         uniform sampler2D sprite;
         uniform float earthquakeOutline;
         varying vec3 tint;
-        varying float opacity,kind,strength,linked;
+        varying float opacity,kind,strength,linked,phase,scaleFactor;
         void main(){
-          vec2 centered=(gl_PointCoord-0.5)*(1.0+0.55*linked);
+          vec2 centered=(gl_PointCoord-0.5)*scaleFactor;
           vec2 delta=abs(centered);
           float r=kind>0.5?delta.x+delta.y:length(delta);
           float pixel=max(fwidth(r),0.005);
@@ -281,12 +297,19 @@ export class Earth {
             alpha=0.95*(1.0-smoothstep(0.014,0.014+pixel,band));
             alpha+=earthquakeOutline*0.2*(1.0-smoothstep(0.0,0.15,band))*(1.0-alpha);
           }
+          if(phase>=0.0&&phase<1.0){
+            float band=abs(r-(0.36+0.82*phase*(2.0-phase)));
+            float wave=(1.0-smoothstep(0.01,0.025+pixel,band))*(1.0-phase);
+            color=mix(color,mix(tint,vec3(1.0),0.42),wave);
+            alpha=max(alpha,wave);
+          }
           gl_FragColor=vec4(color,alpha*opacity);
           #include <colorspace_fragment>
         }`,
       transparent:true,blending:THREE.NormalBlending,depthTest,depthWrite:false
     });
     material.uniforms.showSources={value:0};
+    geometry.setAttribute('arrival',new THREE.BufferAttribute(new Float32Array(events.length).fill(-2),1));
     geometry.setAttribute('watchSource',new THREE.BufferAttribute(new Float32Array(events.length),1));
     const points=new THREE.Points(geometry,material);
     points.renderOrder=2;
@@ -314,13 +337,16 @@ export class Earth {
       targets.value[i].set(center.x,center.y,center.z,(f.modelMatch??0)/100);
     });
     for(const f of forecasts){
-    this.forecastGroup.add(this.ring(f.center,f.radiusKm,0xecc18c,1.013,.8),this.ring(f.center,f.radiusKm*.55,0xecc18c,1.034,.4));
-    const beacon=new THREE.Sprite(new THREE.SpriteMaterial({map:this.glow,color:0xffb45d,blending:THREE.AdditiveBlending,transparent:true,opacity:.85,depthWrite:false}));beacon.position.copy(position(f.center,1.035));beacon.scale.setScalar(.04);beacon.userData.forecastPulse={from:f.validFrom,until:f.validUntil,opacity:.85};this.forecastGroup.add(beacon);
-    const wall=[];for(let n=0;n<96;n++){const p1=dest(f.center,n/96*360,f.radiusKm),p2=dest(f.center,(n+1)/96*360,f.radiusKm),a=position(p1,1.013),b=position(p2,1.013),c=position(p1,1.038),d=position(p2,1.038);wall.push(...a.toArray(),...b.toArray(),...c.toArray(),...b.toArray(),...d.toArray(),...c.toArray());}const wg=new THREE.BufferGeometry();wg.setAttribute('position',new THREE.Float32BufferAttribute(wall,3));const wallMesh=new THREE.Mesh(wg,new THREE.MeshBasicMaterial({color:0xffb969,transparent:true,opacity:.07,side:THREE.DoubleSide,depthWrite:false}));
+    const outcome=f.replayResult?.status;
+    const tint={HIT:0x50ffcd,'PARTIAL HIT':0x87cfff,MISS:0xb798ca,AMBIGUOUS:0x9faec0}[outcome];
+    const faded=outcome==='MISS'||outcome==='AMBIGUOUS';
+    this.forecastGroup.add(this.ring(f.center,f.radiusKm,tint??0xecc18c,1.013,faded?.4:.85),this.ring(f.center,f.radiusKm*.55,tint??0xecc18c,1.034,faded?.2:.4));
+    const beacon=new THREE.Sprite(new THREE.SpriteMaterial({map:this.glow,color:tint??0xffb45d,blending:THREE.AdditiveBlending,transparent:true,opacity:.85,depthWrite:false}));beacon.position.copy(position(f.center,1.035));beacon.scale.setScalar(.04);beacon.userData.forecastPulse={from:f.validFrom,until:f.validUntil,opacity:faded?.2:.85};this.forecastGroup.add(beacon);
+    const wall=[];for(let n=0;n<96;n++){const p1=dest(f.center,n/96*360,f.radiusKm),p2=dest(f.center,(n+1)/96*360,f.radiusKm),a=position(p1,1.013),b=position(p2,1.013),c=position(p1,1.038),d=position(p2,1.038);wall.push(...a.toArray(),...b.toArray(),...c.toArray(),...b.toArray(),...d.toArray(),...c.toArray());}const wg=new THREE.BufferGeometry();wg.setAttribute('position',new THREE.Float32BufferAttribute(wall,3));const wallMesh=new THREE.Mesh(wg,new THREE.MeshBasicMaterial({color:tint??0xffb969,transparent:true,opacity:faded?.025:.07,side:THREE.DoubleSide,depthWrite:false}));
     wallMesh.userData.forecast=f;this.forecastGroup.add(wallMesh);
-    const verts=[];for(let i=0;i<96;i++){const a=position(dest(f.center,i/96*360,f.radiusKm),1.012),b=position(dest(f.center,(i+1)/96*360,f.radiusKm),1.012),c=position(f.center,1.009);verts.push(...a.toArray(),...b.toArray(),...c.toArray());}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));const capMesh=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:0xe4ae65,transparent:true,opacity:.075,side:THREE.DoubleSide,depthWrite:false}));
+    const verts=[];for(let i=0;i<96;i++){const a=position(dest(f.center,i/96*360,f.radiusKm),1.012),b=position(dest(f.center,(i+1)/96*360,f.radiusKm),1.012),c=position(f.center,1.009);verts.push(...a.toArray(),...b.toArray(),...c.toArray());}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));const capMesh=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:tint??0xe4ae65,transparent:true,opacity:faded?.02:.075,side:THREE.DoubleSide,depthWrite:false}));
     capMesh.userData.forecast=f;this.forecastGroup.add(capMesh);
-    this.drawForecastPath(this.pathGroup,f.path??[]);
+    this.drawForecastPath(this.pathGroup,f.path??[],tint,faded?.14:outcome?.95:.62);
   }this.syncPresentation();}
   pickForecast(){
     if(!this.forecastGroup.visible||!this.onSelectForecast)return false;

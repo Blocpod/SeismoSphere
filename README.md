@@ -18,6 +18,7 @@ Use **Fly to…** to center the Americas, a region or a tectonic plate while kee
 | --- | --- |
 | **Interactive 3D Earth** | Explore detailed Earth imagery, atmosphere, plate boundaries and cinematic or scientific rendering. |
 | **Live catalog and replay** | Filter earthquakes by region, magnitude and depth. Select an event to replay the revised catalog at its origin time or the locally recorded catalog when its revision arrived. Scrub from either point on desktop or mobile. Moving into the future shows active drafts and frozen prospective DS watches within their saved windows. |
+| **Play & test watches** | Choose a historical cutoff in Research with a full 7–10 day window in the past. In Model watches, select **Play & test watches**. The starting targets stay fixed as observations advance every six hours of replay time. At close, select a hit or partial hit to inspect its earthquake. Muted paths indicate a miss or ambiguous coverage. Rewind to hide results. This temporary test leaves the ledger and prospective scores unchanged. |
 | **Geological inspection** | Examine slab surfaces, mapped faults, cratons, terrain and true-depth hemisphere or radial cutaways. |
 | **Configurable route engine** | Edit directed waypoints and connections, record provenance, preview paths and retain immutable route revisions. |
 | **Auditable model watches** | Replay source earthquakes in order, inspect the target and its counterevidence, then freeze a hypothesis and compare its outcome with controls. |

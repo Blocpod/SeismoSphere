@@ -7,6 +7,43 @@ import {mkdtempSync,readFileSync} from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import {Store} from '../server/store.mjs';
+test('watch playback keeps the original targets through draft eviction, rewind and strict coverage checks',async()=>{
+  const file=path.join(mkdtempSync(path.join(os.tmpdir(),'seismo-playback-')),'test.sqlite');
+  const store=new Store(file),day=86400000,start=Date.now()-15*day,end=start+10*day;
+  const quake=(id,lon,time)=>({id,time,lat:0,lon,mag:5,depth:10,magType:'mw',type:'earthquake',provider:'USGS',place:id});
+  store.ingest([quake('west',-10,start-day),quake('east',10,start-day)],start-1000);
+  store.ingest([quake('match',0,start+day)],start+2*day);
+  store.set('coverage',[{provider:'USGS',start,end,minMagnitude:0,observedAt:end+1}]);
+  store.close();
+  const port=14326,root='http://127.0.0.1:'+port;
+  const child=spawn(process.execPath,['server/index.mjs'],{env:{...process.env,PORT:String(port),SEISMO_DB:file,SEISMO_TEST_MODE:'1'},windowsHide:true,stdio:['ignore','pipe','pipe']});
+  try{
+    await new Promise((resolve,reject)=>{
+      const timer=setTimeout(()=>reject(new Error('Playback server startup timed out')),10000);
+      child.stdout.on('data',x=>{if(String(x).includes('SeismoSphere running')){clearTimeout(timer);resolve();}});
+      child.on('error',reject);
+    });
+    const frame=(asOf,id,mode='catalog-replay')=>fetch(root+'/api/analysis?asOf='+asOf+'&mode='+mode+(id?'&track='+id:''));
+    const {analysisId:id,candidates}=await (await frame(start)).json();
+    assert.ok(candidates.length);
+    for(let i=1;i<=19;i++){
+      const result=await (await frame(start+i*day/2,id)).json();
+      assert.deepEqual(result.results,candidates.map(()=>null));
+    }
+    const final=await (await frame(end,id)).json();
+    assert.equal(final.results[0].status,'HIT');
+    assert.equal(final.results[0].event.id,'match');
+    const rewind=await (await frame(start,id)).json();
+    assert.deepEqual(rewind.results,candidates.map(()=>null));
+    assert.ok(!JSON.stringify(rewind).includes('"match"'));
+    assert.equal((await frame(start-1,id)).status,400);
+    assert.equal((await frame(start,id,'strict')).status,400);
+    const strict=await (await frame(start,null,'strict')).json();
+    const result=await (await frame(end,strict.analysisId,'strict')).json();
+    assert.equal(result.results[0].status,'AMBIGUOUS');
+    assert.equal((await (await fetch(root+'/api/ledger')).json()).forecasts.length,0);
+  }finally{child.kill();}
+});
 test('HTTP preview-to-issue preserves reviewed config, snapshots and valid time; blocks foreign origins',async()=>{
   const file=path.join(mkdtempSync(path.join(os.tmpdir(),'seismo-test-')),'test.sqlite');
   const store=new Store(file),now=Date.now(),defaults=JSON.parse(readFileSync(new URL('../config/default.json',import.meta.url)));

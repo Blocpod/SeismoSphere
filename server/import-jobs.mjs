@@ -78,7 +78,7 @@ export class ImportJobs{
           try{
             const inserted=this.store.ingest(result.events,result.receipt.fetchedAt,{transaction:false});this.receipt(j,{success:true,interval,...result.receipt,normalizedEvents:result.events.length,newRevisions:inserted});j.newRevisions+=inserted;j.receivedRows+=result.receipt.receivedRows??result.events.length;j.completedChunks++;j.pending.shift();j.coveredThrough=interval.end;j.attempt=0;
             // One prefix coverage record per job supports downstream checks without thousands of ranges.
-            const coverage=this.store.get('coverage',[]).filter(c=>c.importJobId!==id);coverage.push({...j.options,end:j.coveredThrough,importJobId:id,receiptEndpoint:'/api/import-export?id='+id});this.store.set('coverage',coverage);this.save(j);this.store.db.exec('COMMIT');
+            const coverage=this.store.get('coverage',[]).filter(c=>c.importJobId!==id);coverage.push({...j.options,end:j.coveredThrough,observedAt:result.receipt.fetchedAt,importJobId:id,receiptEndpoint:'/api/import-export?id='+id});this.store.set('coverage',coverage);this.save(j);this.store.db.exec('COMMIT');
           }catch(error){this.store.db.exec('ROLLBACK');throw error;}
           this.publish(j);this.onCatalog();if(this.paceMs)await delay(this.paceMs,undefined,{signal});
         }catch(error){

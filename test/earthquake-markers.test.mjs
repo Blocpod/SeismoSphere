@@ -44,6 +44,26 @@ test('small earthquakes retain outlined surface markers on both hemispheres',()=
   }finally{delete globalThis.document;}
 });
 
+test('replay ripples follow the origin or reception cutoff and respect motion settings',()=>{
+  globalThis.document={querySelector:()=>null};
+  try{
+    const earth=Object.assign(Object.create(Earth.prototype),{eventGroup:new THREE.Group(),depthScale:1,container:{clientHeight:900},renderer:{getPixelRatio:()=>1},camera:{fov:35},glow:new THREE.Texture(),syncPresentation(){}});
+    const events=[{id:'late',lat:3,lon:10,mag:5,depth:10,time:90,observedAt:150,type:'earthquake'},
+      {id:'new',lat:4,lon:10,mag:4,depth:20,time:125,observedAt:175,type:'earthquake'}];
+    const active=(mode,end=200)=>{
+      earth.asOf=100;earth.setEvents(events,end,mode);
+      return [...earth.points.geometry.attributes.arrival.array].map(t=>t>=0);
+    };
+    assert.deepEqual(active('strict'),[true,true]);
+    assert.deepEqual(active('catalog-replay'),[false,true]);
+    assert.deepEqual(active('catalog-replay',50),[false,false]);
+    assert.deepEqual(active(null),[false,false]);
+    earth.reduced=true;
+    assert.deepEqual(active('strict'),[false,false]);
+    earth.reduced=false;earth.scientific=true;
+    assert.deepEqual(active('strict'),[false,false]);
+  }finally{delete globalThis.document;}
+});
 test('surface picking uses screen distance, ignores the far side and respects nearby volcanoes',()=>{
  const camera=new THREE.PerspectiveCamera(35,1,.01,100);
  camera.position.z=4;
