@@ -4,6 +4,7 @@ export function depthShellLegend({depthShell:s}){
  return s?`Depth ${s.center} ± ${s.halfWidth} km · ${s.count} of ${s.total} events${s.clamped?' · shell hidden at core clamp':' · faint outside band'}`:'';
 }
 export function eventMarkerLegend(presentation){
+ if(presentation.futureWatches)return 'Hypotheses only · Amber frozen · Violet draft'+(presentation.style==='cinematic'?' · Bright arc shows time remaining clockwise from north':'');
  const mode=presentation.eventColor;
  const colors=mode==='magnitude'?'Magnitude · cyan <4, yellow 4–<5, orange 5–<6, red 6+':'Depth · teal <70, amber 70–300, purple >300 km';
  return 'Circles: earthquakes · Diamonds: other / unknown types · '+colors+' · Gold rim: watch source'+(presentation.deepBrackets?' · Violet brackets: >300 km':'');

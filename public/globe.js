@@ -1316,7 +1316,9 @@ export class Earth {
     // Concentric geodesics keep the footprint above the curved surface even
     // for broad targets. UVs encode fractional radius and wall height.
     const axis=watchAxis(f);
-    const vertices=[],uv=[],indices=[],steps=96;
+    const vertices=[],uv=[],bearings=[],indices=[],steps=96;
+    const remaining=this.futureWatches&&f.validUntil>f.validFrom?
+      Math.max(0,Math.min(1,(f.validUntil-this.watchDisplayTime)/(f.validUntil-f.validFrom))):-1;
     const bands=Math.max(2,Math.ceil(f.radiusKm/240));
     for(let j=0;j<=bands+1;j++){
       const wall=j>bands,frac=wall?1:j/bands;
@@ -1324,6 +1326,8 @@ export class Earth {
         const point=dest(f.center,i*360/steps,frac*f.radiusKm);
         vertices.push(...position(point,wall?1.038:1.013).toArray());
         uv.push(frac,wall?1:0);
+        const angle=i*2*Math.PI/steps;
+        bearings.push(Math.sin(angle),Math.cos(angle));
         if(j===0)continue;
         const a=j*steps+i,b=j*steps+(i+1)%steps;
         if(j>1)indices.push(a-steps,b-steps,a);
@@ -1335,18 +1339,21 @@ export class Earth {
     geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
     geometry.setIndex(indices);
     const material=new THREE.ShaderMaterial({
-      uniforms:{tint:{value:new THREE.Color(tint??0xffac4c)},fade:{value:faded?.42:1},cinematic:{value:true},contextOpacity:{value:1},selected:{value:false},aligned:{value:!!axis},settle:{value:-1}},
+      uniforms:{remaining:{value:remaining},tint:{value:new THREE.Color(tint??0xffac4c)},fade:{value:faded?.42:1},cinematic:{value:true},contextOpacity:{value:1},selected:{value:false},aligned:{value:!!axis},settle:{value:-1}},
       transparent:true,side:THREE.DoubleSide,forceSinglePass:true,depthWrite:false,
       vertexShader:`
-        varying vec2 coord;
+        attribute vec2 bearing;
+        varying vec2 coord,heading;
         void main(){
           coord=uv;
+          heading=bearing;
           gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);
         }`,
       fragmentShader:`
         varying vec2 coord;
         uniform vec3 tint;
-        uniform float fade,contextOpacity,settle;
+        varying vec2 heading;
+        uniform float remaining,fade,contextOpacity,settle;
         uniform bool cinematic,selected,aligned;
         void main(){
           float r=coord.x,h=coord.y;
@@ -1378,10 +1385,21 @@ export class Earth {
               opacity+=gain*0.38*exp(-10.0*d);
             }
           }
+          // Interpolate unit bearings across north without a seam.
+          if(cinematic && remaining>=0.0 && r>0.7){
+            float turn=fract(atan(heading.x,heading.y)/6.2831853+1.0);
+            float lit=step(turn,remaining);
+            float gap=abs(turn-remaining);
+            float tip=exp(-180.0*min(gap,1.0-gap));
+            rim*=mix(0.35,1.35,lit);
+            rim+=(h>0.0?crest:boundary)*(0.22*lit+tip);
+            opacity+=h>0.0?lit*0.10:0.18*lit*exp(-24.0*(1.0-r));
+          }
           gl_FragColor=vec4(mix(tint,vec3(1.0),0.48*rim),contextOpacity*fade*min(1.0,opacity+rim));
           #include <colorspace_fragment>
         }`
     });
+    geometry.setAttribute('bearing',new THREE.Float32BufferAttribute(bearings,2));
     const volume=new THREE.Mesh(geometry,material);
     volume.userData.forecast=f;
     if(axis){
@@ -1419,7 +1437,7 @@ export class Earth {
     if(this.xray&&this.selected?.depth>300)return 0.2;
     return this.watchContrast?.get(f)??1;
   }
-  setForecasts(forecasts,displayTime=this.asOf,drafts=forecasts.filter(f=>!f.id)){this.watchDisplayTime=displayTime;this.routeHighlights=[];this.forecasts=forecasts;this.clear(this.forecastGroup);this.clear(this.pathGroup);
+  setForecasts(forecasts,displayTime=this.asOf,drafts=forecasts.filter(f=>!f.id),future=false){this.futureWatches=future;this.watchDisplayTime=displayTime;this.routeHighlights=[];this.forecasts=forecasts;this.clear(this.forecastGroup);this.clear(this.pathGroup);
     this.updateSourceHalos();
     // Preserve every pickable footprint. Limit additive clutter where target
     // discs overlap, using true great-circle separation across the dateline.
@@ -1451,8 +1469,9 @@ export class Earth {
     const outcome=f.replayResult?.status;
     const tint={HIT:0x50ffcd,'PARTIAL HIT':0x87cfff,MISS:0xb798ca,AMBIGUOUS:0x9faec0}[outcome];
     const faded=outcome==='MISS'||outcome==='AMBIGUOUS';
-    this.forecastGroup.add(this.watchVolume(f,tint,faded));
-    const beacon=new THREE.Sprite(new THREE.SpriteMaterial({map:this.glow,color:tint??0xffb45d,sizeAttenuation:false,blending:THREE.AdditiveBlending,transparent:true,opacity:.85,depthWrite:false}));beacon.position.copy(position(f.center,1.035));beacon.scale.setScalar(.012);beacon.userData.forecastPulse={from:f.validFrom,until:f.validUntil,opacity:faded?.2:.85};this.forecastGroup.add(beacon);
+    const windowTint=tint??(future&&!f.id?0xb399ff:undefined);
+    this.forecastGroup.add(this.watchVolume(f,windowTint,faded));
+    const beacon=new THREE.Sprite(new THREE.SpriteMaterial({map:this.glow,color:windowTint??0xffb45d,sizeAttenuation:false,blending:THREE.AdditiveBlending,transparent:true,opacity:.85,depthWrite:false}));beacon.position.copy(position(f.center,1.035));beacon.scale.setScalar(.012);beacon.userData.forecastPulse={from:f.validFrom,until:f.validUntil,opacity:faded?.2:.85};this.forecastGroup.add(beacon);
     beacon.userData.forecastPulse.watch=f;
     if(['Null','Recent-rate'].includes(f.engine))continue;
     const first=this.pathGroup.children.length;
@@ -2275,7 +2294,7 @@ export class Earth {
       if(texture!==desired||material.blending!==blending){if(sprite)sprite.value=desired;else material.map=desired;material.blending=blending;material.needsUpdate=true;}
     }});
   }
-  presentationEvidence(){return {flight:this.flight?.evidence()??null,routeCorridors:this.corridors?.evidence()??null,depthShell:this.depthShell?.evidence??null,pathArrows:this.pathGroup.visible&&this.pathNetwork!==false&&!this.scientific,sourceTarget:this.sourceTarget?{key:this.sourceTarget.key,id:this.sourceTarget.id??null,sourceId:this.selected?.id,asOf:this.sourceTarget.asOf,kind:this.sourceTarget.kind,backgroundOpacity:this.watchOpacity()}:null,watchInspection:this.watchInspection&&this.forecastGroup.visible?{key:this.watchInspection.forecast.key,id:this.watchInspection.forecast.id??null,asOf:this.watchInspection.forecast.asOf,sourceId:this.watchInspection.source?.id??null,trace:this.watchInspection.tracing&&this.pathGroup.visible?{km:this.watchInspection.pathKm,legs:this.watchInspection.segments.length}:null,probe:this.watchInspection.probe??null,pathGlyph:this.scientific?null:watchAxis(this.watchInspection.forecast),backgroundOpacity:this.scientific?1:.16}:null,dimmedForDepthInspection:this.selected?.depth>300&&this.xray&&this.watchOpacity()<1?{source:this.selected.id,unlinkedOpacity:this.watchOpacity(),fieldOpacity:this.watchOpacity()}:null,plateTraces:this.plates.visible?this.plates.children.map(mesh=>mesh.userData.plateTrace):[],plateKey:'PB2002 • pink for tagged subduction, blue for other boundary traces',sky:this.stars.visible?'Illustrative star field and dust band':null,plateLabels:this.labelsEnabled!==false,style:this.scientific?'scientific':'cinematic',surfaceMaterial:this.surfaceMaterial.type,sun:this.scientific?null:{mode:this.followTime?'NOAA fractional year approximation':this.twilight?'camera-relative twilight':'fixed studio',utc:this.followTime?this.sunTime:null,...this.sunPoint},imageryWidth:{day:this.cinematicMaterial?.map?.image?.width??null,night:this.night?.image?.width??null,clouds:this.cloudMap?.image?.width??null},clouds:this.clouds.visible,atmosphere:this.atmosphere.visible,halo:this.halo.visible,stars:this.stars.visible,eventColor:markerMode(this),deepBrackets:!this.scientific&&!this.xray&&!this.geology?.section&&!this.geology?.curvedPath,arrivalAnimation:!this.scientific&&!this.reduced?'One symbolic pulse at initial detection during live monitoring or forward replay. No measured wavefront.':'Off',watchOverlap:this.scientific?null:'Overlap reduces unselected watch opacity for legibility. Match scores and target radii are unchanged.',markers:this.scientific?'solid earthquake discs and non-earthquake diamonds with alpha compositing':'spherically shaded magnitude symbols and outlined non-earthquake diamonds',sourceHalos:this.forecastGroup.visible?'Gold rim on earthquakes cited as sources by displayed watches':'Hidden with watch layer',hypothesisField:{targetCount:this.field?.material.uniforms.targetCount.value??0,sigma:fieldSigma,style:this.activeFieldMode(),contourLevels:this.activeFieldMode()==='intensity'?[]:[0.25,0.5,0.75],brightnessCycleMs:this.activeFieldMode()==='waves'?6000:null,phaseRadians:this.field?.material.uniforms.phase?.value??0,drafts:(this.fieldDrafts??[]).map(({key,center,modelMatch})=>({key,center,modelMatch})),method:'Sum of current draft kernels weighted by model match / 100; frozen overlays are excluded and displayed intensity is capped at one.'},eventTypePolicy:'Surface, X-ray and section markers distinguish provider-classified non-earthquake/unknown events with diamonds. Original classifications are retained in event records.',surfaceAppearance:this.relief?.enabled&&this.relief.colors?'ETOPO elevation colors':'Illustrative day imagery',lighting:this.scientific?'Unlit surface; no night-light, normal-map or specular shading':this.relief?.enabled||this.geology?.section?'Camera-following inspection light plus cinematic scene lighting':'Illustrative day/night composites with directional lighting and static cloud imagery',forecastAnimation:!this.scientific&&!this.reduced?'Active watch beacons pulse in opacity every 4.5 seconds; fixed target geometry':'Static forecast markers',automaticCameraMotionAllowed:!this.scientific&&!this.reduced};}
+  presentationEvidence(){return {flight:this.flight?.evidence()??null,routeCorridors:this.corridors?.evidence()??null,depthShell:this.depthShell?.evidence??null,pathArrows:this.pathGroup.visible&&this.pathNetwork!==false&&!this.scientific,sourceTarget:this.sourceTarget?{key:this.sourceTarget.key,id:this.sourceTarget.id??null,sourceId:this.selected?.id,asOf:this.sourceTarget.asOf,kind:this.sourceTarget.kind,backgroundOpacity:this.watchOpacity()}:null,watchInspection:this.watchInspection&&this.forecastGroup.visible?{key:this.watchInspection.forecast.key,id:this.watchInspection.forecast.id??null,asOf:this.watchInspection.forecast.asOf,sourceId:this.watchInspection.source?.id??null,trace:this.watchInspection.tracing&&this.pathGroup.visible?{km:this.watchInspection.pathKm,legs:this.watchInspection.segments.length}:null,probe:this.watchInspection.probe??null,pathGlyph:this.scientific?null:watchAxis(this.watchInspection.forecast),backgroundOpacity:this.scientific?1:.16}:null,dimmedForDepthInspection:this.selected?.depth>300&&this.xray&&this.watchOpacity()<1?{source:this.selected.id,unlinkedOpacity:this.watchOpacity(),fieldOpacity:this.watchOpacity()}:null,plateTraces:this.plates.visible?this.plates.children.map(mesh=>mesh.userData.plateTrace):[],plateKey:'PB2002 • pink for tagged subduction, blue for other boundary traces',sky:this.stars.visible?'Illustrative star field and dust band':null,plateLabels:this.labelsEnabled!==false,style:this.scientific?'scientific':'cinematic',surfaceMaterial:this.surfaceMaterial.type,sun:this.scientific?null:{mode:this.followTime?'NOAA fractional year approximation':this.twilight?'camera-relative twilight':'fixed studio',utc:this.followTime?this.sunTime:null,...this.sunPoint},imageryWidth:{day:this.cinematicMaterial?.map?.image?.width??null,night:this.night?.image?.width??null,clouds:this.cloudMap?.image?.width??null},clouds:this.clouds.visible,atmosphere:this.atmosphere.visible,halo:this.halo.visible,stars:this.stars.visible,eventColor:markerMode(this),deepBrackets:!this.scientific&&!this.xray&&!this.geology?.section&&!this.geology?.curvedPath,arrivalAnimation:!this.scientific&&!this.reduced?'One symbolic pulse at initial detection during live monitoring or forward replay. No measured wavefront.':'Off',watchOverlap:this.scientific?null:'Overlap reduces unselected watch opacity for legibility. Match scores and target radii are unchanged.',markers:this.scientific?'solid earthquake discs and non-earthquake diamonds with alpha compositing':'spherically shaded magnitude symbols and outlined non-earthquake diamonds',sourceHalos:this.forecastGroup.visible?'Gold rim on earthquakes cited as sources by displayed watches':'Hidden with watch layer',hypothesisField:{targetCount:this.field?.material.uniforms.targetCount.value??0,sigma:fieldSigma,style:this.activeFieldMode(),contourLevels:this.activeFieldMode()==='intensity'?[]:[0.25,0.5,0.75],brightnessCycleMs:this.activeFieldMode()==='waves'?6000:null,phaseRadians:this.field?.material.uniforms.phase?.value??0,drafts:(this.fieldDrafts??[]).map(({key,center,modelMatch})=>({key,center,modelMatch})),method:'Sum of current draft kernels weighted by model match / 100; frozen overlays are excluded and displayed intensity is capped at one.'},eventTypePolicy:'Surface, X-ray and section markers distinguish provider-classified non-earthquake/unknown events with diamonds. Original classifications are retained in event records.',surfaceAppearance:this.relief?.enabled&&this.relief.colors?'ETOPO elevation colors':'Illustrative day imagery',lighting:this.scientific?'Unlit surface; no night-light, normal-map or specular shading':this.relief?.enabled||this.geology?.section?'Camera-following inspection light plus cinematic scene lighting':'Illustrative day/night composites with directional lighting and static cloud imagery',futureWatches:!!this.futureWatches,forecastAnimation:!this.scientific&&!this.reduced?'Active watch beacons pulse in opacity every 4.5 seconds; fixed target geometry':'Static forecast markers',automaticCameraMotionAllowed:!this.scientific&&!this.reduced};}
   setDepth(value){
     if(this.geology?.section||this.geology?.curvedPath)return;
     this.depthScale=value;this.deepFocus=null;

@@ -6,6 +6,12 @@ The goal remains active. Do not describe this research build as the complete six
 
 ## Verified implementation
 
+### Forecast windows on the globe
+
+The timeline uses the current watch filter, catalog provider and observation cutoff. It counts each watch from its opening time up to but excluding its expiry. An active frozen watch replaces a draft with the same key. The future clock changes the illuminated arc without changing the modeled radius. Scientific view keeps the footprint static.
+
+Run `node scripts/watch-timeline-check.mjs` against the owner app on port 4318 with active drafts. The browser check covers desktop Edge and a 320 × 690 mobile WebKit viewport. The December 12 run used 16 drafts at +36 hours. Automated fixtures cover short frozen windows and the opening and expiry boundaries.
+
 ### Interactive cross-section orientation
 
 **Rotate profile on Earth** uses an epicenter-centered great circle. The 1,600 km strip follows constant cross-track distances on the sphere. Its surface lift is for visibility. The profile, Slab2 clip, crust request, cutaway and section evidence share the same bearing and half-width. Surface taps choose a heading to the nearest degree. The start and end are always 800 km from the center. The temporary guide is excluded from publication imagery. Turning the guide updates the event count immediately, then refreshes the more expensive reference overlays after 180 ms of inactivity.

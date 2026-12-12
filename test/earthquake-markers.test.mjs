@@ -1195,3 +1195,17 @@ test('a resolved watch label retains the assessment, including a miss with no as
  assert.equal(label.eventId,undefined);assert.equal(label.observedAt,120);
  earth.asOf=119;assert.equal(annotation.sample(),null);
 });
+
+test('a cinematic clock uses the remaining fraction without altering watch geometry',()=>{
+ const earth=Object.create(Earth.prototype);
+ const watch={center:{lat:12,lon:-90},radiusKm:400,validFrom:100,validUntil:500};
+ const live=earth.watchVolume(watch,undefined,false);
+ earth.futureWatches=true;earth.watchDisplayTime=400;
+ const clock=earth.watchVolume(watch,0xb399ff,false);
+ assert.equal(live.material.uniforms.remaining.value,-1);
+ assert.equal(clock.material.uniforms.remaining.value,.25);
+ assert.deepEqual(clock.geometry.attributes.position.array,live.geometry.attributes.position.array);
+ const {bearing}=clock.geometry.attributes;
+ assert.equal(bearing.getY(0),1);
+ assert.equal(bearing.getX(24),1);
+});

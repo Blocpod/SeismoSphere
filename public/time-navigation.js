@@ -72,7 +72,10 @@ export function setupTimeNavigation({state,timeline,playing,openReplay}){
   const time=anchor+hours*hour,offset=(hours+720)/960;
   const i=Math.max(0,Math.ceil(offset*bins.length)-1);
   let detail='Outside loaded interval';
-  if(time>(state.timelineAnchor==null?anchor:Date.now()))detail='Hypotheses only';
+  if(chart.schedule&&time>chart.schedule.asOf){
+   const active=chart.schedule.at(time),n=active.filter(f=>f.id).length;
+   detail=(chart.schedule.ledger?n+' frozen':'Ledger unavailable')+' · '+(active.length-n)+' drafts';
+  }else if(time>(state.timelineAnchor==null?anchor:state.future?state.asOf:Date.now()))detail='Hypotheses only';
   else if(i<to&&i+1>from&&time<=state.asOf&&offset*bins.length>=from){
    const partial=i<from||i+1>to;
    detail=(partial?'Partial bin':960/bins.length+'h bin')+' · '+bins[i]+' quakes'+

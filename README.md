@@ -16,6 +16,14 @@ Use **Fly to…** to center the Americas, a region or a tectonic plate while kee
 
 You can also type **Fly to the Americas** or **Focus on the Pacific Plate** in the command bar. Use **Show the deepest earthquake**, **Show the strongest earthquake** or **Show the latest earthquake** to inspect a matching observation in the filtered catalog. These controls run locally without an AI request.
 
+### Follow a watch from opening to expiry
+
+Open the calendar on the timeline and choose **Explore watch windows**. Scrub up to ten days forward and select a region to see its sources, reasoning and footprint on Earth. The timeline keeps the observation cutoff fixed while you explore. Violet marks draft hypotheses and amber marks frozen watches.
+
+In cinematic view, read the bright arc clockwise from north. Half a circle means half the time remains. On mobile, tap **Events** in future view to see closing times and return to live observations. These windows describe experimental model output and provide no earthquake warning.
+
+![Future view showing watch countdowns, the 3D globe and the time slider](docs/images/watch-future.png)
+
 ### Explore local relief under moving light
 
 Open **Explore 3D terrain** and select the sun below the compass. Lower **Altitude** to bring out shallow ridges, then choose **Orbit** to see how shadows change as the light circles the terrain. Use **Cutaway** to remove part of the block and its shadows. The light is illustrative. Elevations come from NOAA ETOPO 2022 and earthquake depths stay at true scale.
