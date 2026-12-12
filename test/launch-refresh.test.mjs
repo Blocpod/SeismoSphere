@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {freshCatalog} from '../public/live-events.js';
 const source=readFileSync(new URL('../public/app.js',import.meta.url),'utf8');
 test('timeline activity uses the loaded catalog interval, with no events beyond the cutoff',()=>{
  const activity=new Function('DAY',source.slice(source.indexOf('function timelineActivity('),source.indexOf('function drawTimeline('))+'return timelineActivity;')(24);
@@ -67,12 +68,29 @@ test('first live catalog renders while analysis is pending and survives a model 
  assert.deepEqual(state.events,['observed']);
  assert.match(list.textContent,/Refresh/);
 });
-const body=source.slice(source.indexOf('async function refreshCatalogOnOpen(){'),source.indexOf("$('#refresh').onclick="));
+const body=source.slice(source.indexOf('function renderCatalogBadge('),source.indexOf('function updateStatus('))+
+ source.slice(source.indexOf('async function refreshCatalogOnOpen(){'),source.indexOf("$('#refresh').onclick="));
 function harness({role='owner',pending=null,loaded=true,saved=true,feed={status:'live'}}={}){
- const elements={'#refresh':{disabled:false},'#feed-status':{textContent:''}},calls=[],messages=[];
- const create=new Function('state','deviceRole','loadPending','api','load','$','toast','let catalogSyncing=false,lastCatalogSync=0;'+body+';return {run:refreshCatalogOnOpen,synced:()=>lastCatalogSync};');
- const controller=create({status:{config:{catalogProvider:'USGS'},feed:saved?{fetchedAt:1}:{}}},role,pending,async()=>{calls.push('fetch');return feed;},async()=>{calls.push('load');return loaded;},s=>elements[s],s=>messages.push(s));return {...controller,elements,calls,messages};
+ const elements={'#refresh':{disabled:false},'#feed-status':{set innerHTML(html){this.textContent=html.replace('<i></i> ','');}}},calls=[],messages=[];
+ const create=new Function('state','deviceRole','loadPending','api','load','$','toast','freshCatalog','let catalogSyncing=false,lastCatalogSync=0;'+body+';return {run:refreshCatalogOnOpen,badge:renderCatalogBadge,synced:()=>lastCatalogSync};');
+ const state={live:true,status:{config:{catalogProvider:'USGS'},feed:saved?{fetchedAt:1}:{}}};
+ const controller=create(state,role,pending,async()=>{calls.push('fetch');return feed;},async()=>{calls.push('load');return loaded;},s=>elements[s],s=>messages.push(s),freshCatalog);return {...controller,state,elements,calls,messages};
 }
+test('a launch preview cannot claim a completed sync, and navigation retains its own status',async()=>{
+ let release;
+ const h=harness({saved:false,pending:new Promise(resolve=>{release=resolve;})});
+ const run=h.run(),badge=h.elements['#feed-status'];
+ assert.equal(badge.textContent,'SYNCING CATALOG');
+ const now=Date.now();
+ h.state.status.feed={status:'live',generated:now,fetchedAt:now};
+ h.badge();assert.equal(badge.textContent,'SYNCING · CACHED');
+ h.state.live=false;h.badge();assert.equal(badge.textContent,'REPLAY');
+ h.state.future=true;h.badge();assert.equal(badge.textContent,'MODEL VIEW');
+ release(true);await run;
+ assert.equal(badge.textContent,'MODEL VIEW');
+ h.state.live=true;h.state.future=false;h.badge();assert.equal(badge.textContent,'LIVE DATA');
+ h.state.status.feed.generated=1;h.badge();assert.equal(badge.textContent,'CACHED · USGS');
+});
 test('launch refresh waits for older workspace requests and only marks rendered success',async()=>{
  let release;const pending=new Promise(resolve=>release=resolve),h=harness({pending});
  const run=h.run();await Promise.resolve();assert.deepEqual(h.calls,['fetch']);assert.equal(h.elements['#refresh'].disabled,true);

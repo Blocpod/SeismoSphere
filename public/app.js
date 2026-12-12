@@ -225,16 +225,27 @@ function drawTimeline(){
  $('.timeline-caption span:first-child').textContent='EARTHQUAKES · '+960/size+'H BINS · √COUNT';
  $('.timeline-caption span:last-child').textContent=state.timelineAnchor?'AFTER CUTOFF →':'HYPOTHESES ONLY →';
 }
+function renderCatalogBadge(failed=false){
+ const feed=state.status?.feed??{},imported=state.status?.config.catalogProvider==='EMSC';
+ const cached=Number.isFinite(feed.fetchedAt);
+ const badge=$('#feed-status');
+ let label;
+ if(state.future)label='MODEL VIEW';
+ else if(!state.live)label='REPLAY';
+ else if(imported)label='IMPORTED · EMSC';
+ else if(failed)label=cached?'CACHED · SYNC FAILED':'SYNC FAILED';
+ else if(catalogSyncing)label=cached?'SYNCING · CACHED':'SYNCING CATALOG';
+ else if(freshCatalog(feed))label='LIVE DATA';
+ else label=cached?'CACHED · USGS':feed.status==='stale'?'SYNC FAILED':'CONNECTING';
+ badge.className='status '+(label==='LIVE DATA'?'':'stale');
+ badge.innerHTML=`<i></i> ${label}`;
+ badge.title=imported?'Imported EMSC catalog':cached?`Last successful USGS sync: ${new Date(feed.fetchedAt).toISOString()}`:'No successful USGS sync recorded';
+}
 function updateStatus(s){
  state.status=s;
- const feed=s.feed,imported=s.config.catalogProvider==='EMSC',fresh=freshCatalog(feed);
- const badge=$('#feed-status'),updated=$('#updated-time');
- const cached=Number.isFinite(feed.fetchedAt);
- badge.className='status '+(state.live&&fresh&&!imported?'':'stale');
- const label=state.future?'MODEL VIEW':!state.live?'REPLAY':imported?'IMPORTED · EMSC':fresh?'LIVE DATA':cached?'CACHED · USGS':feed.status==='stale'?'SYNC FAILED':'CONNECTING';
- badge.innerHTML=`<i></i> ${label}`;
- updated.textContent=!state.live?'Cutoff '+date(state.asOf):imported?'Historical catalog':cached?date(feed.fetchedAt):'Awaiting first sync';
- badge.title=imported?'Imported EMSC catalog':cached?`Last successful USGS sync: ${new Date(feed.fetchedAt).toISOString()}`:'No successful USGS sync recorded';
+ renderCatalogBadge();
+ const feed=s.feed,imported=s.config.catalogProvider==='EMSC';
+ $('#updated-time').textContent=!state.live?'Cutoff '+date(state.asOf):imported?'Historical catalog':Number.isFinite(feed.fetchedAt)?date(feed.fetchedAt):'Awaiting first sync';
  $('#catalog-health').textContent=`${s.config.catalogProvider} · ${s.catalogCount.toLocaleString()} associated events · ${s.integrity.valid?'ledger verified':'integrity error'}`;$('#brain-label').textContent=s.config.aiProvider==='ollama'?'LOCAL AI':s.config.aiProvider==='codex'?'ASTRA':'RULE ENGINE';if($('#research-dialog').open)inventory();}
 let loadPending=null;
 function catalogViewKey(){
@@ -596,17 +607,25 @@ $('#event-search').oninput=e=>{state.search=e.target.value.trim().toLowerCase();
 let catalogSyncing=false,lastCatalogSync=0;
 async function refreshCatalogOnOpen(){
  if(deviceRole==='viewer'||catalogSyncing)return;
+ let failed=false;
  catalogSyncing=true;
- try{$('#refresh').disabled=true;$('#feed-status').textContent='SYNCING CATALOG';const feed=await api('refresh',{});if(loadPending)await loadPending;if(!await load())throw new Error('Catalog retrieval finished, but the workspace could not update. Retry refresh.');if(feed.status!=='live')throw new Error(feed.error??'Catalog refresh failed; showing saved data.');lastCatalogSync=Date.now();}
+ $('#refresh').disabled=true;
+ renderCatalogBadge();
+ try{
+  const feed=await api('refresh',{});
+  if(loadPending)await loadPending;
+  if(!await load())throw new Error('Catalog retrieval finished, but the workspace could not update. Retry refresh.');
+  if(feed.status!=='live')throw new Error(feed.error??'Catalog refresh failed; showing saved data.');
+  lastCatalogSync=Date.now();
+ }
  catch(e){
+  failed=true;
   const imported=state.status?.config.catalogProvider==='EMSC';
   const saved=Number.isFinite(state.status?.feed.fetchedAt);
-  $('#feed-status').textContent=imported?'IMPORTED · EMSC':saved?'CACHED · SYNC FAILED':'SYNC FAILED';
-  $('#feed-status').className='status stale';
   const context=imported?'Showing the imported EMSC catalog. ':saved?'Showing the saved USGS catalog. ':'No successful USGS sync recorded. ';
   toast(context+e.message,true);
  }
- finally{catalogSyncing=false;$('#refresh').disabled=false;}
+ finally{catalogSyncing=false;$('#refresh').disabled=false;renderCatalogBadge(failed);}
 }
 $('#refresh').onclick=refreshCatalogOnOpen;
 $('#issue-all').onclick=()=>issue(state.watchFilter?filterWatches(state.analysis.candidates,state.watchFilter).map(f=>f.key):null);$('#settings-open').onclick=openSettings;
