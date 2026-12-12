@@ -41,6 +41,7 @@ import {setupFlight} from './flight.js';
 import {Faults} from './faults.js';
 import {SpatialLayer,setupSpatialLab} from './spatial-lab.js';
 import {setupImports} from './imports.js';
+import {setupWithdrawalReview} from './withdrawal-review.js';
 import {setupCatalogLinks} from './catalog-links.js';
 import {setupLearnedLab} from './learned-lab.js';
 import {setupCompletenessLab} from './completeness-lab.js';
@@ -868,7 +869,7 @@ function inventory(){
   const rows=[
     ['Research catalog',s?`${s.config.catalogProvider} · ${s.catalogCount.toLocaleString()} associated events`:'Loading catalog status…'],
     ['Identity policy','Provider aliases only · one provider per model run'],
-    ['USGS retractions',d?.checkedAt?`${date(d.checkedAt)} · ${d.unidentifiedRecords??0} unidentified records retained for reconciliation`:(d?.error??'Awaiting synchronization')],
+    ['USGS retractions',d?.checkedAt?`${date(d.checkedAt)} · ${d.unidentifiedRecords??0} unidentified records retained · ${d.confirmed??0} event withdrawals verified by ID${d.verification?.error?' · Verification delayed':d.verification?.queued?' · '+d.verification.queued+' queued':''}${d.status==='stale'?' · Sync overdue':''}`:(d?.error??'Awaiting synchronization')],
     ['Plate boundaries','PB2002 · Peter Bird / fraxen dataset'],
     ['Dutchsinse-style rules','Deterministic research implementation · uncalibrated'],
     ['Directional corridors','Illustrative research graph · not canonical'],
@@ -889,9 +890,11 @@ function inventory(){
     ['Replay','Event-time hindcast + strict local observation history'],
     ['Forecast integrity','SQLite write guards + SHA-256 chain and snapshots']
   ];
-  $('#inventory').innerHTML=rows.map(([a,b,id])=>`<div class="inventory-row"><span>${id&&$('#'+id)?`<button class="secondary" data-inventory-open="${esc(id)}" aria-label="Inspect ${esc(a)}">${esc(a)} ↗</button>`:esc(a)}</span><span>${esc(b)}</span></div>`).join('')+'<p class="muted"><a href="/api/catalog-quarantine" target="_blank" rel="noreferrer">Inspect unidentified deletion records ↗</a></p>';
+  $('#inventory').innerHTML=rows.map(([a,b,id])=>`<div class="inventory-row"><span>${id&&$('#'+id)?`<button class="secondary" data-inventory-open="${esc(id)}" aria-label="Inspect ${esc(a)}">${esc(a)} ↗</button>`:esc(a)}</span><span>${esc(b)}</span></div>`).join('')+'<button type="button" class="secondary full" data-withdrawals>Review USGS withdrawals ↗</button>';
 }
-$('#inventory').addEventListener('click',event=>{const id=event.target.closest('[data-inventory-open]')?.dataset.inventoryOpen;if(!id)return;const control=$('#'+id);if(control&&!control.disabled){$('#research-dialog').close();control.click();}});
+$('#inventory').addEventListener('click',event=>{
+  if(event.target.closest('[data-withdrawals]')){openWithdrawals();return;}
+  const id=event.target.closest('[data-inventory-open]')?.dataset.inventoryOpen;if(!id)return;const control=$('#'+id);if(control&&!control.disabled){$('#research-dialog').close();control.click();}});
 function showMagnitudeSettings(){
  const {magnitudeMode,deepEscalation}=$('#settings-form').elements;
  const active=magnitudeMode.value==='escalation';
@@ -1150,6 +1153,7 @@ $('#play').onclick=()=>{
 };
 $('#settings-form').onsubmit=async e=>{e.preventDefault();const form=e.target,fd=new FormData(form),c={};for(const [k,v]of fd)c[k]=['triggerDepth','minMagnitude','lookbackDays','windowDays','radiusKm','magnitudeTolerance','deepEscalation'].includes(k)?Number(v):v;c.autoForecast=form.elements.autoForecast.checked;c.rules=Object.fromEntries($$('[data-rule]').map(el=>[el.dataset.rule,el.checked]));try{await api('config',c);$('#settings-result').textContent='Configuration saved. Existing issued forecasts retain their original settings.';await load();}catch(err){$('#settings-result').textContent=err.message;}};
 setupImports({api,onComplete:load});
+const openWithdrawals=setupWithdrawalReview(api);
 const catalogLinks=setupCatalogLinks({api,earth,canWrite:()=>deviceRole!=='viewer'});
 function openReplay(value,strict){
  const t=Date.parse(value+'Z');

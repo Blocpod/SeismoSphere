@@ -1277,3 +1277,38 @@ html[data-render-style=scientific] #workspace:has(#section-configure) .section-l
 @media(max-width:650px) and (orientation:portrait) {
  #mantle-view[open] {grid-template-columns:minmax(0,1fr);grid-template-rows:auto 43dvh minmax(0,1fr)}
 }
+
+#withdrawal-review {width:min(720px,100vw - 20px);max-height:94dvh;overflow:auto;padding-top:0;overscroll-behavior:contain}
+#withdrawal-review .dialog-heading {position:sticky;top:0;z-index:1;background:#0a1e2ef7;padding-block:15px;align-items:center}
+#withdrawal-review h2 {margin:5px 0 0;font-size:clamp(17px,4.5vw,22px)}
+#withdrawal-review :is(input,select,button) {min-height:44px;min-width:0}
+#withdrawal-review :is(input,select) {border:1px solid #8bd9ff44;background:#061420;color:#d4f1ff;padding:8px;border-radius:12px}
+#withdrawal-review :is(.withdrawal-tools,footer,summary) {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#withdrawal-review .withdrawal-tools {margin-block:15px 10px}
+#withdrawal-review .withdrawal-tools select {width:auto;flex:0 1 175px}
+#withdrawal-review .withdrawal-tools input {flex:1 1 175px;font-size:16px}
+#withdrawal-review :is(p,footer,summary,code) {font-size:13px;line-height:1.55;overflow-wrap:anywhere}
+#withdrawal-review [role=status] {margin:10px 0;color:#b4d6eb;font-variant-numeric:tabular-nums}
+#withdrawal-review details {border-top:1px solid #8cd6ff26;padding-inline:7px}
+#withdrawal-review details[open] {background:#10426352;padding-bottom:12px;border-radius:10px}
+#withdrawal-review summary {cursor:pointer;min-height:48px;padding-block:8px;gap:4px 12px;justify-content:space-between}
+#withdrawal-review summary::after {content:'+';font-size:17px;color:#8bdcff}
+#withdrawal-review details[open] summary::after {content:'−'}
+#withdrawal-review summary span {flex:1 1 198px;font-variant-numeric:tabular-nums}
+#withdrawal-review summary b {width:105px;color:#ffca85}
+#withdrawal-review summary b.verified {color:#74e7d4}
+#withdrawal-review code {display:block;color:#a4c0d2;font-size:11px}
+#withdrawal-review footer {margin-top:14px}
+#withdrawal-review details p {margin-block:6px}
+#withdrawal-review details a {display:inline-block;min-height:44px;padding-block:12px}
+#withdrawal-review .icon-btn {min-width:44px}
+#withdrawal-review::backdrop {background:#020810c9;backdrop-filter:blur(8px)}
+#withdrawal-review footer a {margin-left:auto;padding-block:12px}
+#withdrawal-review a {color:#8adfff}
+@media(max-width:490px){
+ #withdrawal-review .withdrawal-tools input {flex-basis:100%;order:-1}
+ #withdrawal-review .withdrawal-tools select {flex:1;font-size:16px}
+ #withdrawal-review summary {display:grid;grid-template-columns:1fr auto}
+ #withdrawal-review summary span {grid-row:2}
+ #withdrawal-review summary::after {grid-area:1/2/3/3}
+}

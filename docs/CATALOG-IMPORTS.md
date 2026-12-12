@@ -1,5 +1,13 @@
 # Durable historical catalog imports
 
+## Withdrawal review
+
+Open **Research lab → Model and dataset inventory → Review USGS withdrawals**. Filter by outcome, search by UTC origin date or provider ID, and expand a notice to see its origin, update time and confirmation evidence. Refresh rereads the local archive. Export includes original notices, the most recent ID checks, verified response bodies and hashes. A later provider restoration can make an event active again. The receipt records a historical verification.
+
+After a catalog refresh, a background pass considers retained USGS deletion notices without an ID. An exact match on origin millisecond, latitude, longitude, depth and magnitude nominates a current USGS revision. The verifier queries the [USGS event service](https://earthquake.usgs.gov/fdsnws/event/1/) with the candidate ID and `includedeleted=true`. The response must have deleted status, no contradicting ID or update time, only deleted products, and an origin DELETE whose network, code, product identifier and timestamp agree with that candidate. The last matching product time must equal the notice update. If any condition fails, the app leaves the event active. Absence from a feed never withdraws an event.
+
+The pass checks up to 100 IDs sequentially, with one second between requests. A request error stops the pass. Unconfirmed responses are eligible again after 24 hours. Each batch rechecks the current revision and writes the evidence and withdrawal in one transaction. Strict replay uses the local verification time. A late report with an equal or older provider update cannot restore a deletion. Confirmations are specific to the queried ID and do not suppress other aliases or EMSC observations.
+
 ## Compare reports
 
 The event inspector opens the same review workflow from either provider. `GET /api/catalog-links?event=<provider-qualified ID>` resolves an active report or its published alias, checks both sides of midnight and the dateline and returns current candidates. It also lists former confirmations whose source pair is no longer current. This lookup uses the latest archive even during replay. The workspace clock, provider and stored model inputs stay unchanged.

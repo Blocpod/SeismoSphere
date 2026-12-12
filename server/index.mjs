@@ -1,4 +1,5 @@
 import {commonComparison,addComparisonModels} from './common-comparison.mjs';
+import {reconcileWithdrawals,withdrawalStatus} from './withdrawals.mjs';
 import {CatalogLinks} from './catalog-links.mjs';
 import {assessSwarm} from './swarm-assessment.mjs';
 import {boundaryReference} from './boundary-context.mjs';
@@ -165,7 +166,21 @@ async function refreshCatalog(){
   refreshing=true;
   try{if(Date.now()-(store.get('deletionSync',{}).checkedAt??0)>3600000)await syncDeletions();const data=await liveCatalog();store.ingest(data.events,data.fetchedAt);feed={status:'live',count:data.events.length,...data,events:undefined};store.set('feed',feed);const coverage=store.get('coverage',[]);coverage.push({provider:'USGS',start:data.generated-30*DAY,end:data.generated,minMagnitude:-3,observedAt:data.fetchedAt,source:data.url});store.set('coverage',[...coverage.filter(c=>c.importJobId||c.sources),...coverage.filter(c=>!c.importJobId&&!c.sources).slice(-500)]);cache=null;resolveExpired();if(config.autoForecast){const last=store.get('autoIssuedAt',0);if(Date.now()-last>DAY){const a=analysisAt(Date.now(),'strict');if(a.candidates.length){issueAnalysis(a);store.set('autoIssuedAt',Date.now());}}}broadcast({type:'catalog',feed});}
   catch(e){feed={...feed,status:'stale',error:e.message};store.set('feed',feed);broadcast({type:'catalog',feed});}
-  finally{refreshing=false;}
+  finally{refreshing=false;checkWithdrawals();}
+}
+const withdrawalController=new AbortController();
+let verifying=false;
+function checkWithdrawals(){
+  if(verifying||withdrawalController.signal.aborted||process.env.SEISMO_TEST_MODE)return;
+  const last=store.get('withdrawalStatus',{});
+  if(last.finishedAt&&Date.now()-last.finishedAt<(last.queued?15*60000:3600000)&&
+     store.get('deletionSync',{}).checkedAt<=last.startedAt)return;
+  verifying=true;
+  reconcileWithdrawals(store,{signal:withdrawalController.signal,onCatalog(){
+    cache=null;drafts.clear();scheduleResolutionReview();broadcast({type:'catalog',feed});
+  }}).catch(error=>{
+    if(!withdrawalController.signal.aborted)store.set('withdrawalStatus',{finishedAt:Date.now(),error:error.message});
+  }).finally(()=>{verifying=false;});
 }
 let syncingDeletions=false;
 async function syncDeletions(){
@@ -178,7 +193,7 @@ async function syncDeletions(){
     for(const entry of data.quarantined)quarantined[hash(entry.feature)]={...entry,receivedAt:quarantined[hash(entry.feature)]?.receivedAt??data.fetchedAt};
     store.set('deletionQuarantine',quarantined);
     store.set('deletionSync',{status:Object.keys(quarantined).length?'synced-with-unidentified-records':'synced',cursor:startedAt,checkedAt:data.fetchedAt,received:data.events.length,newRevisions:inserted,unidentifiedRecords:Object.keys(quarantined).length,source:data.url});cache=null;
-    if(inserted){broadcast({type:'catalog',feed});scheduleResolutionReview();}
+    if(inserted){drafts.clear();broadcast({type:'catalog',feed});scheduleResolutionReview();}
   }catch(e){store.set('deletionSync',{...previous,status:'stale',error:e.message,attemptedAt:startedAt});}
   finally{syncingDeletions=false;}
 }
@@ -219,7 +234,7 @@ const handler=async(req,res)=>{
     if(p==='/api/volcano-status-export'){const record=volcanoStatus.get(q.get('id'));res.setHeader('Content-Disposition','attachment; filename=usgs-volcano-status.'+(q.has('raw')?'geojson':'json'));if(q.has('raw')){res.writeHead(200,{'Content-Type':'application/geo+json; charset=utf-8'});return res.end(record.raw);}return send(res,200,record);}
     if(p==='/api/speech'&&req.method==='GET')return send(res,200,await speech.status());
     if(p==='/api/routes')return send(res,200,{network:q.get('version')?routeHistory.get(q.get('version')):routes,versions:routeHistory.list()});
-    if(p==='/api/status')return send(res,200,{feed,refreshing,statisticalBusy:fittingETAS,ruptureBusy:ruptureInputs.busy,speechBusy:speech.busy,volcanoStatusBusy:!!volcanoStatus.pending,weeklyVolcanoBusy:!!weeklyVolcanoes.pending,gnssBusy:gnss.busy,importing:!!importJobs.active,aiBusy,config,routes,integrity:store.verify(),coverage:store.get('coverage',[]),catalogCount:store.workspaceEvents({provider:config.catalogProvider}).length,deletionSync:store.get('deletionSync',{}),catalogPolicy:'One provider per research run; authoritative aliases associated within that provider'});
+    if(p==='/api/status')return send(res,200,{feed,refreshing,statisticalBusy:fittingETAS,ruptureBusy:ruptureInputs.busy,speechBusy:speech.busy,volcanoStatusBusy:!!volcanoStatus.pending,weeklyVolcanoBusy:!!weeklyVolcanoes.pending,gnssBusy:gnss.busy,importing:!!importJobs.active,aiBusy,config,routes,integrity:store.verify(),coverage:store.get('coverage',[]),catalogCount:store.workspaceEvents({provider:config.catalogProvider}).length,deletionSync:withdrawalStatus(store),catalogPolicy:'One provider per research run; authoritative aliases associated within that provider'});
     if(p==='/api/randomizations')return send(res,200,{activeId:randomizations.active?.id??null,jobs:randomizations.list()});
     if(p==='/api/randomization-job')return send(res,200,randomizations.get(q.get('id')));
     if(p==='/api/randomization-export'){res.setHeader('Content-Disposition','attachment; filename="seismosphere-randomization.json"');return send(res,200,randomizations.export(q.get('id')));}
@@ -305,7 +320,7 @@ const handler=async(req,res)=>{
     if(p==='/api/detection-reviews')return send(res,200,{reviews:detectionReviews.list(q.get('experimentId'))});
     if(p==='/api/detection-export'){res.setHeader('Content-Disposition','attachment; filename=seismosphere-detection-review.json');return send(res,200,detectionReviews.get(q.get('id')));}
     if(p==='/api/experiments')return send(res,200,{experiments:store.experiments()});
-    if(p==='/api/catalog-quarantine')return send(res,200,{records:Object.values(store.get('deletionQuarantine',{})),policy:'No event is deleted based on an unidentified provider record. Manual/provider reconciliation is required.'});
+    if(p==='/api/catalog-quarantine')return send(res,200,{records:Object.entries(store.get('deletionQuarantine',{})).map(([key,entry])=>({...entry,key})),checks:store.get('withdrawalChecks',{}),receipts:store.get('withdrawalReceipts',{}),sync:withdrawalStatus(store),policy:'Blank IDs only nominate provider lookups. Confirmations require a USGS event-specific origin withdrawal and matching last product timestamp. Original observations and unidentified records are retained.'});
     if(p==='/api/statistical-runs'){const family=q.get('family'),pattern=family==='spatial'?'rectangular-gaussian-spatial-etas-%':family==='temporal'?'regional-temporal-etas-%':'%';return send(res,200,{fitting:fittingETAS,runs:store.db.prepare("SELECT body FROM statistical_runs WHERE json_extract(body,'$.fit.version') LIKE ? ORDER BY created_at DESC LIMIT 20").all(pattern).map(r=>JSON.parse(r.body))});}
     if(p==='/api/statistical-export'){
       const row=store.db.prepare('SELECT body FROM statistical_runs WHERE id=?').get(q.get('id'));if(!row)return send(res,404,{error:'Saved statistical run not found'});
@@ -580,5 +595,5 @@ async function checkProspective(){
 }
 const protocolInterval=setInterval(async()=>{if(!process.env.SEISMO_TEST_MODE)try{await checkProspective();}catch(e){console.error('Prospective schedule: '+e.message);}},30000);protocolInterval.unref();
 let closing=false;
-function shutdown(){if(closing)return;closing=true;clearInterval(interval);clearInterval(protocolInterval);clearTimeout(reviewTimer);learned.close();speech.close();const importsStopped=Promise.all([seedlink.close(),closeResponseWorkers(),importJobs.shutdown(),randomizations.shutdown(),gnss.shutdown(),volcanoStatus.shutdown(),weeklyVolcanoes.shutdown(),eonet.shutdown()]);access.close();for(const client of clients)client.end();server.close(async()=>{await importsStopped;store.close();process.exit(0);});server.closeAllConnections();setTimeout(()=>process.exit(0),3000).unref();}
+function shutdown(){if(closing)return;closing=true;withdrawalController.abort();clearInterval(interval);clearInterval(protocolInterval);clearTimeout(reviewTimer);learned.close();speech.close();const importsStopped=Promise.all([seedlink.close(),closeResponseWorkers(),importJobs.shutdown(),randomizations.shutdown(),gnss.shutdown(),volcanoStatus.shutdown(),weeklyVolcanoes.shutdown(),eonet.shutdown()]);access.close();for(const client of clients)client.end();server.close(async()=>{await importsStopped;store.close();process.exit(0);});server.closeAllConnections();setTimeout(()=>process.exit(0),3000).unref();}
 process.on('SIGINT',shutdown);process.on('SIGTERM',shutdown);

@@ -52,17 +52,17 @@ export class Store {
     const stmt=this.db.prepare('INSERT INTO observations VALUES(?,?,?,?)');
     // Look up only incoming identifiers; multi-decade imports must not parse the full archive per chunk.
     const latest=this.db.prepare('SELECT body FROM observations WHERE id=? ORDER BY observed_at DESC LIMIT 1'),current=new Map();
-    for(const id of new Set(events.map(e=>e.id))){const row=latest.get(id);if(row){const {observedAt,...value}=JSON.parse(row.body);current.set(id,{body:canonical(value),observedAt,updated:value.updated});}}
+    for(const id of new Set(events.map(e=>e.id))){const row=latest.get(id);if(row){const {observedAt,...value}=JSON.parse(row.body);current.set(id,{body:canonical(value),observedAt,updated:value.updated,deleted:value.status==='deleted'});}}
     let inserted=0;
     if(transaction)this.db.exec('BEGIN');
     try {
       for(const e of events){
         const previous=current.get(e.id),body=canonical(e);
         // A late, stale HTTP response must not resurrect a newer deletion/revision.
-        if(previous?.body===body||Number.isFinite(e.updated)&&Number.isFinite(previous?.updated)&&e.updated<previous.updated)continue;
+        if(previous?.body===body||Number.isFinite(e.updated)&&Number.isFinite(previous?.updated)&&(e.updated<previous.updated||e.updated===previous.updated&&previous.deleted))continue;
         if(previous&&observedAt<=previous.observedAt)throw new Error('Observation revisions must have increasing reception times');
         stmt.run(e.id,observedAt,e.time,JSON.stringify({...e,observedAt}));inserted++;
-        current.set(e.id,{body,observedAt,updated:e.updated});
+        current.set(e.id,{body,observedAt,updated:e.updated,deleted:e.status==='deleted'});
       }
       if(transaction)this.db.exec('COMMIT');return inserted;
     }catch(e){if(transaction)this.db.exec('ROLLBACK');throw e;}
