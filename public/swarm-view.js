@@ -51,7 +51,7 @@ export function clusterMeans(scene,frame,{from,to}){
  return group;
 }
 
-export function clusterPlot(sequence,snapshot,points,seek,signal){
+export function clusterPlot(sequence,snapshot,points,seek,signal,dotColor=row=>eventColor(row,'depth')){
  const {rate,migration,diameterKm}=snapshot.swarm??{rate:{start:snapshot.start,end:snapshot.asOf}};
  const panel=document.createElement('div');
  panel.className='cluster-chart';
@@ -62,7 +62,12 @@ export function clusterPlot(sequence,snapshot,points,seek,signal){
  panel.querySelector('strong').textContent=!snapshot.swarm?snapshot.events.length+' visible events':rate.earlyCount+' → '+rate.lateCount+' events';
  panel.querySelector('span').textContent=!snapshot.swarm?'Selected from globe · full group':diameterKm.toFixed(1)+' km across · full group';
  const detail=panel.querySelector('small');
- if(!snapshot.swarm)detail.textContent='Screen overlap depends on zoom and filters. Times are UTC.';
+ if(snapshot.activity){
+   const {early,late}=snapshot.activity;
+   panel.querySelector('strong').textContent=early+' → '+late+' events';
+   panel.querySelector('span').textContent='Two '+snapshot.hours+'h windows · full cell';
+   detail.textContent='USGS · 2° cell before display filters · '+snapshot.mode+' · Times in UTC';
+ }else if(!snapshot.swarm)detail.textContent='Screen overlap depends on zoom and filters. Times are UTC.';
  else if(migration.from&&migration.to){
    detail.innerHTML='<b>◇ Early</b> → <b>◇ Late</b> means · ';
    const {distanceKm,bearingDegrees,depthChangeKm}=migration;
@@ -73,7 +78,7 @@ export function clusterPlot(sequence,snapshot,points,seek,signal){
    const link=document.createElement('a');
    link.href=URL.createObjectURL(new Blob([JSON.stringify(snapshot,null,2)],{type:'application/json'}));
    const point=snapshot.swarm?.center??snapshot.center;
-   link.download=(snapshot.swarm?'SeismoSphere-cluster-':'SeismoSphere-overlap-')+snapshot.asOf+'-'+point.lat.toFixed(3)+'-'+point.lon.toFixed(3)+'.json';
+   link.download=(snapshot.activity?'SeismoSphere-activity-':snapshot.swarm?'SeismoSphere-cluster-':'SeismoSphere-overlap-')+snapshot.asOf+'-'+point.lat.toFixed(3)+'-'+point.lon.toFixed(3)+'.json';
    link.click();setTimeout(()=>URL.revokeObjectURL(link.href),5000);
  };
  const canvas=panel.querySelector('canvas'),ctx=canvas.getContext('2d');
@@ -103,7 +108,7 @@ export function clusterPlot(sequence,snapshot,points,seek,signal){
      const {row}=points[i];
      const y=6+(high-row.mag)/(high-low)*(h-29);
      ctx.globalAlpha=current&&row.time>current.time ? .16 : .83;
-     ctx.fillStyle=eventColor(row,'depth');ctx.beginPath();ctx.arc(x(row.time),y,2,0,2*Math.PI);ctx.fill();
+     ctx.fillStyle=dotColor(row);ctx.beginPath();ctx.arc(x(row.time),y,2,0,2*Math.PI);ctx.fill();
    }
    ctx.globalAlpha=1;
    if(current){ctx.fillStyle='#ffedff';ctx.fillRect(x(current.time)-1,0,2,h-15);}

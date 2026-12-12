@@ -10,10 +10,12 @@ try {
  await page.goto(root);const feed=await(await refreshed).json();assert.equal(feed.status,'live');assert.ok(feed.fetchedAt>=started);
  await page.waitForFunction(()=>!document.querySelector('#refresh').disabled,null,{timeout:60000});
  assert.equal(calculations,1);
+ assert.ok(await page.locator('#activity-open').isVisible());
  assert.match(await page.locator('#feed-status').innerText(),/LIVE DATA/);assert.ok(await page.locator('.event-row').count()>0);
  await page.route('**/api/refresh',r=>r.fulfill({json:{status:'stale',error:'Controlled offline test'}}));
  await page.reload();await page.locator('#feed-status').filter({hasText:'SYNC FAILED'}).waitFor({timeout:60000});assert.ok(await page.locator('.event-row').count()>0);assert.deepEqual(errors,[]);
  assert.equal(await page.locator('#timeline-mode').innerText(),'SAVED CATALOG');
+ assert.ok(await page.locator('#activity-open').isHidden());
  await page.locator('#feed-status').click();
  const dialog=page.locator('#catalog-details');
  assert.match(await dialog.innerText(),/Controlled offline test/);
@@ -27,6 +29,8 @@ try {
  assert.match(await page.locator('#feed-status').innerText(),/LIVE DATA/);
  assert.equal(await dialog.locator('h2').textContent(),'LIVE DATA');
  assert.equal(await page.locator('#timeline-mode').innerText(),'LIVE CATALOG');
+ assert.ok(await page.locator('#activity-open').isVisible());
+ assert.equal(await page.locator('#activity-open span').textContent(),'');
  assert.deepEqual(errors,[]);
  console.log(JSON.stringify({launchRefresh:true,fetchedAt:new Date(feed.fetchedAt),events:feed.count,offlineSavedCatalog:true,reconnectRefresh:true,overlappingRequests:requests,errors}));
 } finally {await browser.close();}

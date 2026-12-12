@@ -6,6 +6,12 @@ The goal remains active. Do not describe this research build as the complete six
 
 ## Verified implementation
 
+### Live activity monitoring
+
+The Live events pulse control compares all 2° USGS cells at the current catalog cutoff. The default 24-hour interval, five-event minimum and doubling criterion are descriptive product choices. They are independent of the retained 20 analysis bins, the Dutchsinse model and the live deep-source preference. Counts use origin times in consecutive windows open on the left and closed on the right. Time and depth coloring, the timeline, the picker and the downloaded activity record use the same selected cell.
+
+The checks in `scripts/activity-check.mjs` exercise live windows, JSON, terrain, time and depth colors and inspection in Edge and touch WebKit. A separate page with synthetic observations checks a threshold crossing, read state, a revision and suspension during replay and stale data. The synthetic page does not alter the stored catalog.
+
 ### Orbital earthquake rings and direct inspection
 
 The cinematic globe projects prominent earthquake rings into ellipses while preserving the catalog centers, palette and circular scientific markers. A direct epicenter or volcano hit takes priority over the outer band. Hover and touch hold show catalog details without moving the camera. The card closes when the camera, catalog or mode changes.

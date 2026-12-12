@@ -24,6 +24,20 @@ Select an earthquake, open **Explore 3D terrain** and switch on **Slab2**. Rotat
 
 **±1 SD** draws the upper and lower modeled depth bounds in ice blue. The readout compares depths vertically at the same coordinates. This is a model comparison, not evidence that the slab caused the earthquake. Missing grid cells remain open. Use **Slab surfaces** for overturned branches.
 
+### Check for increases in live activity
+
+Choose the pulse icon next to **Live events**. On a phone, open **Events** first. Compare consecutive 1-, 6- or 24-hour windows, or switch to **M4.5+** for a list of the latest larger earthquakes. Your interval is saved on this device.
+
+A cell appears when its latest count reaches five or more earthquakes and at least twice its previous count. These 2° cells use the live USGS catalog before display filters. Boundaries can split nearby events, and changes in catalog coverage can affect the counts. This is a way to find groups worth inspecting. It does not establish a seismic swarm or predict an earthquake.
+
+![Live activity panel showing two consecutive windows and the counts for each geographic cell](docs/images/activity.png)
+
+Choose **3D replay** to compare the two windows on terrain. Blue marks the earlier window and amber the later one. Switch **By time** to **By depth** or scrub the magnitude chart. **Save JSON** preserves the exact events, grid location, window boundaries, rule and feed timestamps used in this view.
+
+![Southern California earthquakes from two consecutive windows on 3D terrain](docs/images/activity-terrain.png)
+
+While the app is open, the badge counts new M4.5+ events and newly qualifying cells. Each notice needs a new observation that occurred within the last 15 minutes during live monitoring. Opening the panel clears the count. Replay, stale feeds and imported catalogs disable monitoring. The initial load, reconnect after a failed check and interval changes establish a baseline without announcing historical events.
+
 ### Explore earthquake clusters in 3D
 
 Open **Events → 3D clusters** and choose a group. Sort by event count, change in daily rate or maximum magnitude. **Focus** brings the central group closer. Select an earthquake to see its depth relative to zero, or use **Cutaway** to inspect a section. Drag across the magnitude chart to jump to the nearest origin time. **Replay** steps through distinct times at equal intervals. The chart preserves actual UTC spacing.

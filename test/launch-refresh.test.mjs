@@ -51,7 +51,7 @@ test('timeline activity uses the loaded catalog interval, with no events beyond 
 });
 test('scrubbing during a live load renders only the latest requested historical cutoff',async()=>{
  const state={live:true,mode:'strict',asOf:1,analysis:{candidates:[]}};
- const applied=[],queries=[];
+ const applied=[],queries=[],activity=[];
  let release;
  const gate=new Promise(resolve=>{release=resolve;});
  const api=async url=>{
@@ -63,17 +63,17 @@ test('scrubbing during a live load renders only the latest requested historical 
   return {asOf:cutoff,candidates:[]};
  };
  const loadSource=source.slice(source.indexOf('let loadPending='),source.indexOf('function showSelection'));
- const load=new Function('state','api','renderEvents',`
+ const load=new Function('state','api','renderEvents','activityPanel',`
   const earth=null,previewIds=new Map(),renderCatalogBadge=()=>{},setupLiveEvents=()=>({update(){}}),
    updateStatus=()=>{},renderForecasts=()=>{},renderActivity=()=>{},updateTime=()=>{},toast=()=>{};
   ${loadSource}
   return load;
- `)(state,api,()=>applied.push([...state.events]));
+ `)(state,api,()=>applied.push([...state.events]),label=>activity.push(label));
  const first=load();
  Object.assign(state,{live:false,mode:'catalog-replay',asOf:20});load();
  state.asOf=10;const last=load();release();
  assert.equal(await first,true);assert.equal(await last,true);
- assert.deepEqual(applied,[[10]]);assert.equal(queries.length,2);assert.equal(state.asOf,10);
+ assert.deepEqual(activity,['REPLAY']);assert.deepEqual(applied,[[10]]);assert.equal(queries.length,2);assert.equal(state.asOf,10);
 });
 test('catalog details separate observation, feed and replay times and respect provider',()=>{
  const newest={type:'earthquake',time:15};
@@ -102,12 +102,12 @@ test('preview skips analysis and repeated catalog notifications during load prod
   return {asOf:Date.now(),candidates:[]};
  };
  const loadSource=source.slice(source.indexOf('let loadPending='),source.indexOf('function showSelection'));
- const load=new Function('state','api','renderEvents',`
+ const load=new Function('state','api','renderEvents','activityPanel',`
   const earth=null,previewIds=new Map(),renderCatalogBadge=()=>{},setupLiveEvents=()=>({update(){}}),
    updateStatus=s=>state.status=s,renderSwarmSummary=()=>{},renderForecasts=()=>{},renderActivity=()=>{},updateTime=()=>{},toast=()=>{};
   ${loadSource}
   return load;
- `)(state,api,()=>renders.push(state.status.feed.fetchedAt));
+ `)(state,api,()=>renders.push(state.status.feed.fetchedAt),()=>assert.fail('Live load disabled activity'));
  assert.equal(await load({previewOnly:true}),true);
  assert.equal(calculations,0);
  const read=load();
@@ -148,9 +148,10 @@ const body=source.slice(source.indexOf('function renderCatalogBadge('),source.in
  source.slice(source.indexOf('async function refreshCatalogOnOpen(){'),source.indexOf("$('#refresh').onclick="));
 function harness({role='owner',pending=null,loaded=true,saved=true,feed={status:'live'}}={}){
  const elements={'#refresh':{disabled:false},'#feed-status':{set innerHTML(html){this.textContent=html.replace('<i></i> ','');}}},calls=[],messages=[];
- const create=new Function('state','deviceRole','loadPending','api','load','$','toast','freshCatalog','let catalogSyncing=false,lastCatalogSync=0,renderFeedDetails;'+body+';return {run:refreshCatalogOnOpen,badge:renderCatalogBadge,synced:()=>lastCatalogSync};');
+ const create=new Function('state','deviceRole','loadPending','api','load','$','toast','freshCatalog','activityPanel','let catalogSyncing=false,lastCatalogSync=0,renderFeedDetails;'+body+';return {run:refreshCatalogOnOpen,badge:renderCatalogBadge,synced:()=>lastCatalogSync};');
  const state={live:true,status:{config:{catalogProvider:'USGS'},feed:saved?{fetchedAt:1}:{}}};
- const controller=create(state,role,pending,async()=>{calls.push('fetch');return feed;},async()=>{calls.push('load');return loaded;},s=>elements[s],s=>messages.push(s),freshCatalog);return {...controller,state,elements,calls,messages};
+ const activity=[];
+ const controller=create(state,role,pending,async()=>{calls.push('fetch');return feed;},async()=>{calls.push('load');return loaded;},s=>elements[s],s=>messages.push(s),freshCatalog,label=>activity.push(label));return {...controller,state,elements,calls,messages,activity};
 }
 test('a launch preview cannot claim a completed sync, and navigation retains its own status',async()=>{
  let release;
@@ -162,6 +163,7 @@ test('a launch preview cannot claim a completed sync, and navigation retains its
  h.badge();assert.equal(badge.textContent,'SYNCING · CACHED');
  h.state.live=false;h.badge();assert.equal(badge.textContent,'REPLAY');
  h.state.future=true;h.badge();assert.equal(badge.textContent,'MODEL VIEW');
+ assert.deepEqual(h.activity,['SYNCING CATALOG','SYNCING · CACHED','REPLAY','MODEL VIEW']);
  release(true);await run;
  assert.equal(badge.textContent,'MODEL VIEW');
  h.state.live=true;h.state.future=false;h.badge();assert.equal(badge.textContent,'LIVE DATA');

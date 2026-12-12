@@ -53,6 +53,7 @@ import {Volcanoes} from './volcanoes.js';
 import {Cratons} from './cratons.js';
 import {Geodesy} from './gnss.js';
 import {Relief} from './relief.js';
+import {setupActivityPanel} from './activity-panel.js';
 import {setupSwarmBrowser} from './swarm-browser.js';
 import {openTerrain} from './terrain-inspector.js';
 import {setupFieldExplorer} from './field-explorer.js';
@@ -348,6 +349,13 @@ function drawTimeline(){
  $('.timeline-caption span:last-child').textContent=state.timelineAnchor?'AFTER CUTOFF →':'HYPOTHESES ONLY →';
 }
 let renderFeedDetails;
+const activityPanel=setupActivityPanel({earth,state,region:p=>watchMaps.region(p)?.name,selectEvent:row=>{
+ if(!visibleEvents().some(e=>e.id===row.id)){
+   state.search='';state.filter='all';$('#event-search').value='';filterUI();
+   toast('Cleared event filters to show the selected earthquake.');
+ }
+ selectEvent(row);
+}});
 function renderCatalogBadge(failed=!!state.catalogError){
  const feed=state.status?.feed??{},imported=state.status?.config.catalogProvider==='EMSC';
  const cached=Number.isFinite(feed.fetchedAt);
@@ -369,6 +377,7 @@ function renderCatalogBadge(failed=!!state.catalogError){
   if(title)title.firstChild.textContent=live?'Live events ':imported?'Imported events ':cached?'Saved events ':'Events ';
   if(mode)mode.textContent=live?'LIVE CATALOG':imported?'IMPORTED':cached?'SAVED CATALOG':'CONNECTING';
  }
+ activityPanel(label);
  renderFeedDetails?.(label);
 }
 function updateStatus(s){
@@ -405,6 +414,7 @@ const liveEvents=setupLiveEvents({
 });
 let loading=false,reloadQueued=false;
 async function loadWorkspace(key,previewOnly=false){
+ if(!state.live)activityPanel('REPLAY');
  loading=true;
  let preview=false;
  try{
@@ -1105,6 +1115,7 @@ async function timeline(hours,advance=false){
    else if(hours<state.track.hours)for(const f of state.track.candidates)f.replayResult=null;
  }
  Object.assign(state,timeFrame(state,hours));
+ if(!state.live)activityPanel('REPLAY');
  state.playbackCutoff=advance&&!state.future?state.asOf:null;
  $('#timeline-slider').value=hours;
  clearSelection();
