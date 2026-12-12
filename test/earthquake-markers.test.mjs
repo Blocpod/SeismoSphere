@@ -248,3 +248,21 @@ test('globe picking selects the visible watch and respects the Earth, filters an
   assert.equal(earth.pickForecast(),false);
   assert.deepEqual(selected,[front,back]);
 });
+
+test('plate labels follow camera, projection and layer changes while idle frames leave the DOM alone',()=>{
+ const camera=new THREE.PerspectiveCamera(35,1,.01,100);
+ camera.position.z=4;camera.updateMatrixWorld();
+ const el={hidden:true,style:{}},coordinates={textContent:''};
+ const earth=Object.assign(Object.create(Earth.prototype),{camera,container:{clientWidth:400,clientHeight:400},plates:{visible:true},labelPoints:[{el,p:new THREE.Vector3(0,0,1.014)}],coordinates});
+ earth.updateGlobeLabels();
+ assert.equal(el.hidden,false);assert.equal(el.style.left,'200px');
+ assert.match(coordinates.textContent,/-90.0° LON/);
+ let writes=0;el.style=new Proxy(el.style,{set(target,key,value){writes++;return Reflect.set(target,key,value);}});
+ earth.updateGlobeLabels();assert.equal(writes,0);
+ camera.setViewOffset(400,400,20,0,400,400);
+ earth.updateGlobeLabels();assert.ok(writes>0);assert.notEqual(el.style.left,'200px');
+ earth.xray=true;earth.updateGlobeLabels();assert.equal(el.hidden,true);
+ earth.xray=false;earth.updateGlobeLabels();assert.equal(el.hidden,false);
+ camera.position.set(4,0,0);camera.lookAt(0,0,0);camera.updateMatrixWorld();
+ earth.updateGlobeLabels();assert.equal(el.hidden,true);assert.match(coordinates.textContent,/0.0° LON/);
+});

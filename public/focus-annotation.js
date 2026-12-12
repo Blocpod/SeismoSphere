@@ -24,14 +24,15 @@ export class FocusAnnotation{
   return {...sample,x:(n.x+1)*width/2,y:(1-n.y)*height/2};
  }
  update(){
-  const p=this.project(),e=this.earth;if(!p||document.querySelector('dialog[open]')){this.root.hidden=true;return;}
+  const p=this.project(),e=this.earth;if(!p||document.querySelector('dialog[open]')){if(!this.root.hidden)this.root.hidden=true;return;}
   const text=[p.event.id,p.event.place,p.measure,p.anchor,p.scale].join('|');if(this.text!==text){this.text=text;this.button.querySelector('.focus-kind').textContent=p.anchor;this.button.querySelector('strong').textContent=p.event.place;this.button.querySelector('.focus-measure').textContent=p.measure;this.button.setAttribute('aria-label',`Inspect ${p.event.place}, ${p.measure}, ${p.anchor.toLowerCase()}${p.scale>1?', depth display '+p.scale+' times exaggerated':''}`);}
   const width=e.container.clientWidth,height=e.container.clientHeight,w=e.mobile?164:210,h=72,bounds=e.container.getBoundingClientRect();
   const obstacles=[...document.querySelectorAll('.event-panel,.forecast-panel,#selection,#chat-panel,.scene-inspector,.globe-toolbar,.command-wrap,.timeline,.scene-layer-summary,.scene-heading,.scene-meta')].filter(n=>!n.hidden&&n.getClientRects().length&&getComputedStyle(n).visibility!=='hidden').map(n=>{const r=n.getBoundingClientRect();return {left:r.left-bounds.left,right:r.right-bounds.left,top:r.top-bounds.top,bottom:r.bottom-bounds.top};});
   const candidates=[[p.x+22,p.y-h-16],[p.x-w-22,p.y-h-16],[p.x+22,p.y+16],[p.x-w-22,p.y+16],[p.x-w/2,p.y-h-28],[p.x-w/2,p.y+28]];
   const fit=candidates.find(([x,y])=>x>=8&&x+w<=width-8&&y>=8&&y+h<=height-8&&!obstacles.some(r=>x<r.right+6&&x+w>r.left-6&&y<r.bottom+6&&y+h>r.top-6));
-  if(!fit){this.root.hidden=true;return;}const [x,y]=fit;this.root.hidden=false;this.button.style.transform=`translate(${x}px,${y}px)`;this.button.style.width=w+'px';
-  const endX=Math.max(x,Math.min(x+w,p.x)),endY=Math.max(y,Math.min(y+h,p.y));this.root.querySelector('path').setAttribute('d',`M${p.x},${p.y} L${endX},${endY}`);const dot=this.root.querySelector('circle');dot.setAttribute('cx',p.x);dot.setAttribute('cy',p.y);
+  if(!fit){if(!this.root.hidden)this.root.hidden=true;return;}const [x,y]=fit;if(this.root.hidden)this.root.hidden=false;this.button.style.transform=`translate(${x}px,${y}px)`;this.button.style.width=w+'px';
+  const endX=Math.max(x,Math.min(x+w,p.x)),endY=Math.max(y,Math.min(y+h,p.y));const path=this.root.querySelector('path'),line=`M${p.x},${p.y} L${endX},${endY}`;
+  if(path.getAttribute('d')!==line){path.setAttribute('d',line);const dot=this.root.querySelector('circle');dot.setAttribute('cx',p.x);dot.setAttribute('cy',p.y);}
  }
  evidence(camera,width,height){const p=this.project(camera,width,height);return p?{eventId:p.event.id,provider:p.event.provider,sourceId:p.event.sourceId,observedAt:p.event.observedAt,time:p.event.time,place:p.event.place,measure:p.measure,anchor:p.anchor,depthScale:p.scale,world:p.point.toArray(),x:p.x,y:p.y}:null;}
 }

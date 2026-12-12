@@ -4,6 +4,7 @@ import {finiteFaultAvailability} from './finite-fault.js';
 export class StressLayer{
   constructor(earth,explorer){
     Object.assign(this,{earth,explorer});earth.stressLayer=this;this.group=new THREE.Group();earth.scene.add(this.group);this.group.visible=false;
+    this.mapControls=explorer.node.querySelectorAll('[data-globe],[data-locate],[data-geographic],[data-rupture]');
     this.caption=document.createElement('section');this.caption.className='stress-map-caption panel';this.caption.hidden=true;this.caption.innerHTML='<strong>STATIC STRESS · MODEL CALCULATION</strong><p></p><button class="secondary" data-inspect>Inspect samples</button><button class="secondary" data-hide>Hide stress</button>';document.querySelector('#workspace').append(this.caption);
     this.button=document.createElement('button');this.button.id='stress-open';this.button.textContent='Static stress';this.button.setAttribute('aria-label','Inspect static stress calculations');this.button.onclick=()=>earth.mechanisms.open();document.querySelector('.globe-toolbar').append(this.button);
     this.note=document.createElement('div');this.note.className='stress-source-caption';this.note.hidden=true;document.querySelector('#workspace').append(this.note);
@@ -12,7 +13,8 @@ export class StressLayer{
   sync(){
     const e=this.explorer,c=e.cutoff(),source=e.source,record=e.record,projection=e.projection,limit=Number(e.node.querySelector('[data-limit]').value);
     const ready=source&&record&&projection?.sourceId===source.id&&projection.validation.supported&&projection.validation.earthRadiusKm===6371.0088&&!finiteFaultAvailability(source,source.product,c)&&Number.isFinite(limit)&&limit>0&&(c.mode!=='strict'||Math.max(record.createdAt,projection.createdAt,e.baseline?.createdAt??0)<=c.asOf);
-    e.node.querySelector('[data-globe]').disabled=!ready;e.node.querySelector('[data-locate]').disabled=!ready;e.node.querySelector('[data-geographic]').disabled=!ready;e.node.querySelector('[data-rupture]').disabled=!ready;const valid=ready&&e.node.querySelector('[data-globe]').checked;
+    for(const control of this.mapControls)if(control.disabled!==!ready)control.disabled=!ready;
+    const valid=ready&&e.node.querySelector('[data-globe]').checked;
     this.group.visible=!!valid;if(this.caption.hidden===!!valid)this.caption.hidden=!valid;if(this.note.hidden===!!valid)this.note.hidden=!valid;if(!valid){if(this.key){this.earth.clear(this.group);this.key=null;}return;}
     const report=e.difference??e.plotReport,key=[record.id,projection.id,e.baseline?.id,limit,this.earth.depthScale,e.node.querySelector('[data-rupture]').checked,e.node.querySelector('[data-patch]').value].join(':');
     if(key!==this.key){
