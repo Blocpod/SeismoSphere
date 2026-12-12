@@ -15,7 +15,7 @@ const source=readFileSync(new URL('../public/globe.js',import.meta.url),'utf8')
   .replace("'./event-colors.js'",JSON.stringify(new URL('../public/event-colors.js',import.meta.url).href))
   .replace("'./forecast-pulse.js'",JSON.stringify(new URL('../public/forecast-pulse.js',import.meta.url).href))
   .replace("import {OrbitControls} from '/vendor/OrbitControls.js';",'');
-const {Earth,fieldSample,subsolarPoint,starClouds,globeGrid}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
+const {Earth,fieldSample,fieldDifference,subsolarPoint,starClouds,globeGrid}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
 test('field probe reports additive draft contributions, saturated display and short dateline distances',()=>{
  const p={lat:0,lon:180},targets=[new THREE.Vector4(-1,0,0,.7),new THREE.Vector4(-1,0,0,.92)];
  const result=fieldSample(targets,p);
@@ -1234,4 +1234,34 @@ test('a cinematic clock uses the remaining fraction without altering watch geome
  const {bearing}=clock.geometry.attributes;
  assert.equal(bearing.getY(0),1);
  assert.equal(bearing.getX(24),1);
+});
+test('field change caps each run first and distinguishes zero earlier drafts from normal mode',()=>{
+ const p={lat:0,lon:-180},a=new THREE.Vector4(-1,0,0,.75);
+ assert.equal(fieldDifference([a,a],[a],p).change,.25);
+ assert.equal(fieldDifference([a],[a,a],{...p,lon:180}).change,-.25);
+ assert.equal(fieldDifference([],[a],p).change,-.75);
+ const uniforms={previousCount:{value:-1},previousTargets:{value:[new THREE.Vector4()]}};
+ const earth={field:{material:{uniforms}},syncField(){}};
+ const compare=Earth.prototype.compareField.bind(earth);
+ compare({drafts:[{center:p,modelMatch:75}]});
+ assert.equal(uniforms.previousTargets.value[0].w,.75);
+ assert.equal(uniforms.previousCount.value,1);
+ assert.throws(()=>compare({drafts:[{},{}]}),/Too many/);
+ compare({drafts:[]});assert.equal(uniforms.previousCount.value,0);
+ compare(null);assert.equal(uniforms.previousCount.value,-1);
+});
+test('field change contour highlights respect scientific and reduced motion modes',()=>{
+ const uniforms={waves:{},contours:{},phase:{},contextOpacity:{},shimmer:{}};
+ const earth=Object.assign(Object.create(Earth.prototype),{controls:{},field:{visible:true,material:{uniforms}},
+   fieldReference:{drafts:[]},forecastGroup:new THREE.Group(),pathGroup:new THREE.Group()});
+ earth.syncField();earth.updateWatchDisplay(1500);
+ assert.equal(earth.activeFieldMode(),'change');
+ assert.equal(uniforms.phase.value,Math.PI/2);
+ assert.equal(earth.frameInterval(0),1000/30);
+ for(const flag of ['scientific','reduced']){
+   earth[flag]=true;earth.syncField();earth.updateWatchDisplay(1500);
+   assert.equal(uniforms.phase.value,0);
+   assert.equal(earth.frameInterval(0),250);
+   earth[flag]=false;
+ }
 });

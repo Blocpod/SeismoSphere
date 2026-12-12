@@ -1413,6 +1413,11 @@ if(earth)setupSourcePulse(earth,{
  }
 });
 if(earth)setupFieldExplorer(earth,{
+ api,getState:()=>state,toast,
+ replay:(cutoff,mode,point)=>showModelEarth(cutoff,mode,()=>{
+   if(!earth.field.visible)$('#field-toggle').click();
+   earth.focus(point,2.25);
+ }),
  pause:()=>setTimelinePlaying(false),
  show:point=>{
    clearSelection();

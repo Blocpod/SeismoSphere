@@ -1,4 +1,5 @@
 import {commonComparison,addComparisonModels} from './common-comparison.mjs';
+import {earlierField} from './field-history.mjs';
 import {reconcileWithdrawals,withdrawalStatus} from './withdrawals.mjs';
 import {CatalogLinks} from './catalog-links.mjs';
 import {assessSwarm,swarmSnapshot} from './swarm-assessment.mjs';
@@ -251,6 +252,10 @@ const handler=async(req,res)=>{
     if(p==='/api/import-export'){const id=q.get('id');res.setHeader('Content-Disposition','attachment; filename="seismosphere-import.json"');return send(res,200,{job:importJobs.summary(importJobs.get(id)),receipts:importJobs.receipts(id),policy:'Query coverage records successful catalog retrieval, not earthquake detection completeness. Historical data contains later revisions; receipt times are from this installation.'});}
     if(p==='/api/events'){const asOf=numberParam(q,'asOf',Date.now());const mode=q.get('mode')??'catalog-replay';const events=store.workspaceEvents({provider:config.catalogProvider,asOf,start:numberParam(q,'start',asOf-30*DAY),strict:mode==='strict'});return send(res,200,{events,asOf,mode,feed,catalogProvider:config.catalogProvider});}
     if(p==='/api/swarm')return send(res,200,swarmSnapshot(drafts.get(q.get('analysisId')),numberParam(q,'index',null)));
+    if(p==='/api/field-history'&&req.method==='GET'){
+      const draft=drafts.get(q.get('analysisId'));
+      return send(res,200,earlierField(draft,numberParam(q,'hours',null),{store,routeHistory,boundaries}));
+    }
     if(p==='/api/analysis'){
       const asOf=numberParam(q,'asOf',Date.now()),mode=q.get('mode')??'catalog-replay';
       return send(res,200,q.has('track')?replayFrame(q.get('track'),asOf,mode):analysisAt(asOf,mode));

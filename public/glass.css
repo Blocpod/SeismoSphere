@@ -1805,3 +1805,21 @@ body:not(.future-view) :is(#window-summary,.globe-legend .window-key),
  .event-panel .event-row{min-height:48px;padding-block:5px}
  .event-panel .event-info strong{margin-bottom:3px}
 }
+
+#field-explorer [hidden] {display:none!important}
+.field-periods,.field-shifts {display:grid;grid-template-columns:1.5fr repeat(4,1fr);gap:4px}
+.field-shifts {grid-template-columns:1fr 1fr;margin:0 0 12px}
+.field-periods button,.field-shifts button {padding:4px;border-radius:11px;color:#c5e6ff;font-family:inherit;font-weight:600;font-size:13px;background:linear-gradient(160deg,#80baff20,#4bb6ff08);border:1px solid #88caff38}
+.field-periods button[aria-pressed=true],.field-periods button:hover,.field-shifts button:hover {background:linear-gradient(120deg,#2d7095aa,#23878f6b);border-color:#76e7ffb5;color:#fff}
+.field-periods button:disabled,.field-shifts button:disabled {opacity:.48}
+.field-shifts button:first-child {color:#ffb089}
+.field-shifts button:last-child {color:#76eaff}
+.field-legend.difference i {background:linear-gradient(90deg,#20ddff,#061323,#ff6121)}
+.field-history-status,.field-pair {margin:10px 0 14px;color:#c2e2f5;font-size:13px;line-height:1.45;overflow-wrap:anywhere}
+.field-history-status div {color:#ffc68e}
+.field-pair {max-height:105px;overflow:auto;font-variant-numeric:tabular-nums}
+.field-pair div {color:#8ddffe;font-size:12px}
+@media(max-width:420px){
+ .field-periods button,.field-shifts button {font-size:12px}
+ .field-history-status {font-size:12px}
+}

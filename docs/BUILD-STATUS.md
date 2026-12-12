@@ -6,6 +6,12 @@ The goal remains active. Do not describe this research build as the complete six
 
 ## Verified implementation
 
+### D-SPF time comparisons
+
+The map, globe, coordinate probe and export evidence support signed changes over 24 hours, 72 hours, 7 days and 30 days. The earlier run uses the displayed engine configuration. Strict history limits the catalog and routes to the earlier cutoff. An empty catalog with incomplete coverage produces an unavailable result. In the December 12 host check, the strict 30-day cutoff had no observations. The revised catalog returned a partial result there.
+
+Run `node scripts/field-history-check.mjs` with a populated local catalog and the server on port 4318. It covers the 3D pin, model comparison, display settings and earlier replay on Edge and emulated mobile WebKit. The browser check requires a change of at least 0.0005 at one draft center over 24 hours.
+
 ### Deep earthquake preview
 
 The Events panel renders a north-half terrain block through the deepest visible earthquake over 300 km. It shares the full terrain viewer’s local projection, footprint, cut geometry and Slab2 triangle mask. The preview samples the global ETOPO grid. The full viewer loads finer 1′ tiles. The orange line locates the earthquake below the terrain and does not represent a rupture or a ray. The card honors the replay cutoff for the reference grids and keeps the catalog links usable when the preview is unavailable.

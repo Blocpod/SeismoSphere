@@ -130,6 +130,14 @@ Open **Layers → Explore D-SPF** or use the map above **Model watches**. Tap a 
 
 ![Pacific-centered D-SPF map with the intensity at a sampled point and ranked draft contributions](docs/images/field-explorer.png)
 
+### Compare the field over time
+
+In **Explore D-SPF**, choose **24h**, **72h**, **7d** or **30d**. Orange marks a rise in model intensity and cyan marks a fall. Select **Largest rise** or **Largest fall** to jump to the strongest change among the two runs’ draft centers. Sample any other location to check its earlier and current values. **Show on Earth** pins the difference on the globe. Select the pin and choose **Open earlier replay** to examine the earlier catalog at the same location.
+
+![A 24-hour D-SPF comparison centered on the Pacific with both intensity values for a location in South America](docs/images/field-change.png)
+
+The app subtracts the earlier capped intensity from the current capped intensity. Both runs use the same model settings and watch filter. Strict replay uses observations and route revisions available at the earlier cutoff. Revised replay can use later catalog corrections. Missing coverage, route edits and changes in draft ranking can all affect this score. It has no physical pressure units and gives no earthquake probability. The moving contour highlights are decorative and stop in scientific or reduced motion mode.
+
 **Show on Earth** centers the globe and pins the sampled value. Select the pin to reopen that location. The number updates with the draft set, including changes to the time and watch filters.
 
 The default **Standing waves** style varies brightness over six seconds. The bands stay in place. **Intensity** and **Contours** are static. Scientific view uses contours, and reduced motion replaces waves with contours. The field is a visual summary of the model. It has no physical pressure units and provides no earthquake probability or travel time.
