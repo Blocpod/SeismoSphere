@@ -381,6 +381,7 @@ const handler=async(req,res)=>{
       if(p==='/api/station-stream-capture')return send(res,200,seedlink.capture());
       if(p==='/api/waveform-response')return send(res,200,await instruments.response(b));
       if(p==='/api/waveform-correct')return send(res,200,await instruments.correct(b));
+      if(p==='/api/seismic-rays')return send(res,200,await phases.rays(b));
       if(p==='/api/waveform-phases')return send(res,200,await phases.calculate(b));
       if(p==='/api/waveform-picks')return send(res,200,phases.annotate(b));
       if(p==='/api/waveform-spectrum')return send(res,200,await instruments.spectrum(b));

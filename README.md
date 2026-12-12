@@ -66,6 +66,14 @@ Open **Layers → Explore D-SPF** or use the map above **Model watches**. Tap a 
 
 The default **Standing waves** style varies brightness over six seconds. The bands stay in place. **Intensity** and **Contours** are static. Scientific view uses contours, and reduced motion replaces waves with contours. The field is a visual summary of the model. It has no physical pressure units and provides no earthquake probability or travel time.
 
+### Trace seismic rays through Earth
+
+Select an earthquake and choose **Trace seismic rays in 3D**. Rotate the cutaway, scrub from the catalog origin to the modeled arrival, or isolate a branch to see how deep it travels. Try a receiver 70° away, then switch to 147° to explore paths through the core. Open the [phase guide](docs/PHASE-ANALYSIS.md) for station comparisons and exports.
+
+![A modeled PKIKP ray from a deep Fiji earthquake crossing the inner core](docs/images/ray-section.png)
+
+The animation uses a spherical reference model. Its arrival times are theoretical. A recording is needed to investigate whether a station detected a phase.
+
 ### Follow a source in 3D
 
 Under **Contributing drafts**, choose **3D pulse** beside a cited earthquake. X-ray opens at true depth. The violet shell expands from the recorded hypocenter. The dashed line ends at the draft center on the reference sphere. The mint ring marks where the shell intersects that sphere.

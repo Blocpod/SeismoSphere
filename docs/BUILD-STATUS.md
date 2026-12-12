@@ -6,6 +6,12 @@ The goal remains active. Do not describe this research build as the complete six
 
 ## Verified implementation
 
+### 3D seismic ray sections
+
+Select an earthquake or a saved waveform phase comparison to open the local ObsPy ray viewer. It uses the catalog hypocenter and a virtual receiver or saved station, the selected radial reference model, individual travel-time branch samples, and model-specific boundary depths. The scene starts paused and includes keyboard orbit, touch zoom, branch isolation, a time scrubber and JSON export. Calculations use a separate worker to preserve the source hash on archived phase records.
+
+The suite passed 389 tests. `node scripts/ray-check.mjs` exercised a deep Fiji event in Edge and an Indian–Antarctic Ridge event in 320 px WebKit, including model switching, animation and sample downloads. `node scripts/phase-check.mjs` verified waveform workflows at four viewport sizes in Chrome and WebKit. The 1366 px raw and 390 px corrected cases also opened the 3D section from a saved comparison. `node scripts/reproduce-phase.mjs` reproduced the archived six arrivals exactly.
+
 ### Saved corridors on the 3D globe
 
 The live globe and replay show the configured research network independently of generated watch paths. Each corridor uses a single mesh, with indexed segments per leg and direction cues based on cumulative great-circle distance. The layer follows the analysis revision and clears on a missing cutoff. Tracked experiments retain the initial revision. Scientific, X-ray, section and dedicated inspection modes suppress this overlay. The six installed routes remain illustrative.

@@ -1,0 +1,63 @@
+#ray-lab{
+ --edge:1px solid #94d9ff36;
+ width:min(1090px,96vw);max-width:96vw;max-height:94dvh;padding:clamp(12px,2vw,24px);overflow:auto;
+ border:var(--edge);border-radius:24px;background:linear-gradient(125deg,#13364df7,#051320fa 50%,#0b1f30f7);
+ color:#dbf2ff;box-shadow:inset 0 1px #d6faff50,0 30px 100px #000a;font-size:14px;
+}
+#ray-lab::backdrop{background:#010712ba;backdrop-filter:blur(9px)}
+#ray-lab [hidden]{display:none}
+#ray-lab header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}
+#ray-lab h2{font:500 clamp(16px,2vw,23px)/1.25 system-ui;margin:4px 0;overflow-wrap:anywhere}
+#ray-lab button,#ray-lab select,#ray-lab input:not([type=checkbox]){
+ min-height:44px;min-width:0;margin:0;max-width:100%;font-size:14px;
+}
+#ray-lab button:not(.primary),#ray-lab select,#ray-lab input[type=number]{
+ background:#0d283d;color:#e5f6ff;border:var(--edge);border-radius:12px;padding:7px 11px;
+}
+#ray-lab button:hover{filter:brightness(1.24)}
+#ray-lab :focus-visible{outline:2px solid #6ffaff;outline-offset:2px}
+#ray-lab header button{min-width:44px;font-size:23px}
+#ray-lab form{display:grid;grid-template-columns:1fr 1.15fr 1fr 1fr auto;align-items:end;gap:10px}
+#ray-lab label{display:grid;gap:6px;color:#bbd6e8;font-size:13px;min-width:0}
+#ray-lab [role=status]{margin:12px 0;color:#90deff;line-height:1.45;overflow-wrap:anywhere}
+.ray-grid{display:grid;grid-template-columns:minmax(0,1fr) 246px;gap:16px}
+.ray-stage{display:grid;grid-template-rows:minmax(0,1fr) auto;position:relative;border:var(--edge);overflow:hidden;border-radius:20px;
+ background:radial-gradient(ellipse at 55% 49%,#0e3b5e 0%,#06111f 67%,#01070e)}
+.ray-view{position:relative;min-height:clamp(355px,53dvh,640px);overflow:hidden}
+.ray-view canvas{position:absolute;inset:0;display:block;touch-action:none}
+.ray-view span{position:absolute;transform:translate(-50%,-140%);padding:4px 7px;border:1px solid #c9eaff55;border-radius:9px;font-size:12px;color:#fff;background:#081724da;pointer-events:none}
+#ray-lab .ray-home{position:absolute;bottom:72px;right:10px;background:#081724c7;font-size:12px}
+.ray-time{display:grid;align-items:center;grid-template-columns:72px minmax(0,1fr) 56px 84px;gap:9px;padding:10px;border-top:var(--edge)}
+.ray-time output{font-variant-numeric:tabular-nums;text-align:center}
+.ray-time input{width:100%;accent-color:#4ce2ff}
+#ray-lab aside{display:flex;flex-direction:column;justify-content:center;gap:12px;min-width:0;position:static}
+.ray-legend{display:flex;gap:20px;font-size:13px}
+.ray-legend span{color:#6de8ff}
+.ray-legend span+span{color:#ffba60}
+.ray-legend span::before{display:inline-block;content:"";width:20px;height:2px;margin-right:7px;vertical-align:middle;background:currentColor;box-shadow:0 0 8px currentColor}
+#ray-lab .ray-solo{display:flex;align-items:center;min-height:42px;cursor:pointer}
+.ray-solo input{width:18px;height:18px;accent-color:#55d8ff}
+.ray-depth{font:500 22px/1.2 system-ui;color:#fff;font-variant-numeric:tabular-nums}
+.ray-stat{color:#88dcff;font-variant-numeric:tabular-nums}
+#ray-lab p{white-space:pre-line;line-height:1.6;font-size:13px;color:#c0d7e6;margin:0;overflow-wrap:anywhere}
+#ray-lab summary{padding:14px 0 4px;cursor:pointer;color:#a8d8f1}
+#ray-lab details p{margin-top:8px}
+@media(max-width:760px){
+ #ray-lab form{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+ #ray-lab form button{grid-column:1/-1}
+ #ray-lab{border-radius:17px}
+ .ray-grid{grid-template-columns:minmax(0,1fr)}
+ .ray-view{min-height:clamp(258px,77vw,480px)}
+ #ray-lab .ray-home{font-size:11px;bottom:64px;right:3px;padding:5px 7px}
+ .ray-time{grid-template-columns:57px minmax(0,1fr) 41px 61px;gap:5px;padding:6px}
+ #ray-lab .ray-time :is(button,select){padding:3px;font-size:12px}
+ #ray-lab aside{gap:7px}
+ #ray-lab select,#ray-lab input[type=number]{font-size:16px;padding-inline:6px}
+ #ray-lab [role=status]{font-size:12px}
+}
+#ray-lab .ray-readout{position:absolute;bottom:76px;left:10px;max-width:calc(100% - 111px);padding:6px 10px;font:500 13px/1.25 system-ui;color:#c5f4ff;background:#061628c7;border:1px solid #75cbff42;border-radius:10px;pointer-events:none}
+@media(max-width:760px){
+ #ray-lab .ray-readout{bottom:68px;left:4px;font-size:11px;max-width:calc(100% - 85px);padding:5px}
+ #ray-lab h2{font-family:Arial,sans-serif}
+ #ray-lab select{appearance:none;background:linear-gradient(130deg,#15384e,#0e2136)}
+}

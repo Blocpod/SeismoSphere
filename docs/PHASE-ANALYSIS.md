@@ -1,5 +1,22 @@
 # Modeled arrivals and manual phase picks
 
+## Trace rays in a 3D section
+
+From a catalog earthquake between 0 and 800 km deep, choose **Trace seismic rays in 3D**. Pick a reference model and a virtual receiver. Presets start due east at the source and follow a great circle through the chosen angle. To study a particular site, enter its latitude and longitude and press **Trace rays**. The model places receivers at zero depth. Nearly coincident or antipodal points cannot define a reliable section orientation.
+
+For a saved waveform comparison, use **Trace these phases in 3D**. This keeps the saved source, station coordinates, reference model and requested phases. The local ObsPy worker calculates paths afresh and leaves the original timing and manual picks intact. Historical views honor the selected observation cutoff. The virtual receiver and waveform views require local instrument dependencies from `scripts/setup-instruments.ps1` and owner or controller access.
+
+<img src="images/ray-section-mobile.png" width="320" alt="Mobile seismic ray playback showing the marker at a depth of 5,088 km">
+
+- Choose **Modeled arrivals** to follow a phase. Separate entries with the same name represent different solutions. A cyan or amber line identifies the source phase family. Individual segments can change wave type.
+- Press **Play** or move the slider to see the position at elapsed model time. The clock reads minutes and seconds. The readout follows the selected branch and stops at the receiver. Other branches can still be traveling.
+- Drag to orbit, or use the arrow keys. Pinch or use the wheel to zoom. The keyboard controls are plus, minus and Home.
+- **Export ray samples** downloads the source, receiver, cutoff, phase set, model boundaries, implementation hashes and samples for each branch. Each sample gives elapsed seconds, angular distance in radians and depth in kilometers.
+
+The view uses true relative depth on the model sphere. It interpolates between ray samples. The illuminated materials and texture inside Earth serve as visual guides. This calculation assumes radial symmetry and omits topography, station elevation and local crustal corrections. It cannot determine whether an arrival was detected.
+
+## Compare a saved recording
+
 Open Stations & waveforms, select a saved recording, and use **Arrivals & manual phase picks**. A saved response-corrected recording also has **Compare arrivals & pick phases**. Raw and corrected sources keep separate comparison histories.
 
 Choose a stored catalog earthquake, IASP91 or ak135, and up to ten supported phase names. The event selector lists up to 500 stored earthquakes from two hours before recording start through recording end. This is a source-hypothesis list, not automatic association; use catalog imports when the required event is absent.

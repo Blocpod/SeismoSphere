@@ -4,8 +4,8 @@ import path from 'node:path';
 export const RESPONSE_TIMEOUT_MS=120000;
 const workers=new Map();
 export function closeResponseWorkers(){return Promise.all([...workers].map(([child,stop])=>new Promise(resolve=>{child.once('close',resolve);stop('Application is stopping');})));}
-export function instrumentResponse(input,worker='response'){if(!['response','phase','stress'].includes(worker))throw new Error('Unsupported instrument worker');return new Promise((resolve,reject)=>{
- const label=worker==='stress'?'Static stress calculation':worker==='phase'?'Travel-time calculation':'Instrument response processing';
+export function instrumentResponse(input,worker='response'){if(!['response','phase','stress','rays'].includes(worker))throw new Error('Unsupported instrument worker');return new Promise((resolve,reject)=>{
+ const label=worker==='stress'?'Static stress calculation':['phase','rays'].includes(worker)?'Travel-time calculation':'Instrument response processing';
  const child=spawn(path.resolve('data/model-runtime',process.platform==='win32'?'Scripts/python.exe':'bin/python'),['-u',path.resolve('model/'+worker+'.py')],{windowsHide:true,stdio:['pipe','pipe','pipe']});let stdout='',stderr='',failure=null;
  const stop=reason=>{if(failure)return;failure=reason;if(child.pid){if(process.platform==='win32')execFile('taskkill',['/PID',String(child.pid),'/T','/F'],{windowsHide:true},()=>{});else child.kill();}},timer=setTimeout(()=>stop(label+' exceeded 120 seconds'),RESPONSE_TIMEOUT_MS);
  workers.set(child,stop);

@@ -553,6 +553,7 @@ function selectEvent(e,pointIds=[]){
  <div class="event-measures"><b>M${e.mag.toFixed(1)} <small>${esc(e.magType.toUpperCase())}</small></b><b>${e.depth.toFixed(1)} km</b><span>${e.depth>300?'Deep':e.depth>=70?'Intermediate':'Shallow'}</span></div>
  <p class="event-origin">${date(e.time)} · ${e.lat.toFixed(3)}°, ${e.lon.toFixed(3)}°</p>
  ${earth?inspectionRuler(e.depth):''}
+ ${earth&&e.type==='earthquake'&&e.depth>=0&&e.depth<=800&&!state.future&&deviceRole!=='viewer'?'<button class="secondary full" id="event-rays">Trace seismic rays in 3D ↗</button>':''}
  ${earth?.geology?`<section id="event-section">
   <div class="section-heading"><h3>Cross-section</h3><button data-bearing="90" aria-label="West to east">W–E</button><button data-bearing="0" aria-label="South to north">S–N</button></div>
   <div class="section-plot"></div>
@@ -575,6 +576,12 @@ function selectEvent(e,pointIds=[]){
  <p class="muted">Catalog ID · ${esc(e.sourceId)} · ${esc(e.status)}<br>Observed here · ${date(e.observedAt)}</p></div>
  <div class="selection-actions">${earth?'<button id="event-replay" class="secondary">Replay at event time</button>':''}${earth&&Number.isFinite(e.observedAt)?'<button id="event-observed-replay" class="secondary">Replay when observed here</button>':''}<button id="event-cascade" class="secondary">Trace model paths</button><button id="event-radial" class="secondary">Inspect radial spacing</button>${e.url&&/^https:\/\/earthquake\.usgs\.gov\//.test(e.url)?`<a class="secondary" href="${esc(e.url)}" target="_blank" rel="noreferrer">USGS event ↗</a>`:''}</div>`);$('#event-radial').onclick=()=>earth?.radialSpacing?.open(e);if(earth)updateSourcePaths();else $('#event-cascade').onclick=()=>{const watch=sourceWatches(visibleWatches(),e)[0];if(watch)selectForecast(watch);else toast('No linked watch in this view.');};const replay=$('#event-replay'),observedReplay=$('#event-observed-replay');
  updatePointChoices();
+ const rays=$('#event-rays');
+ if(rays)rays.onclick=async()=>{
+   const context={event:e,api,earth,asOf:state.live?Date.now():state.asOf,mode:state.mode};
+   try{const {openRays}=await import('./rays.js');if(rays.isConnected)openRays(context);}
+   catch(error){toast(error.message,true);}
+ };
  const reports=$('#event-reports');
  if(reports)reports.onclick=()=>catalogLinks.inspect(e);
  const slab=$('#event-slab');
