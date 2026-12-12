@@ -30,7 +30,7 @@ test('native offline transcription recognizes synthesized questions through HTTP
   assert.equal((await post({audio,language:'en-US'},{Origin:'https://untrusted.invalid'})).status,403);
   assert.equal((await post({audio,language:'xx-XX'})).status,400);
   const native=await speech.run('transcribe',{audio,language:'en-US'});assert.match(native.text,/300 km.*72 hours/i);assert.equal(native.provider,'Windows offline speech');
-  const response=await post({audio,language:'en-US'});assert.equal(response.status,200);const result=await response.json();assert.match(result.text,/earthquake/i);assert.match(result.text,/300 (?:km|kilometers)/i);assert.match(result.text,/72 hours/i);assert.match(result.text,/evidence.*forecast/i);assert.equal(result.provider,capabilities.whisper?'Local Whisper small.en':'Windows offline speech');assert.ok(!result.audio);assert.ok(!result.actions);
+  const response=await post({audio,language:'en-US'});const result=await response.json();assert.equal(response.status,200,result.error);assert.match(result.text,/earthquake/i);assert.match(result.text,/300 (?:km|kilometers)/i);assert.match(result.text,/72 hours/i);assert.match(result.text,/evidence.*forecast/i);assert.equal(result.provider,capabilities.whisper?'Local Whisper small.en':'Windows offline speech');assert.ok(!result.audio);assert.ok(!result.actions);
   // Maximum payload exercises the endpoint's larger limit; a silent recording must stay empty.
   const silent=await post({audio:speechWav(new Float32Array(480000)),language:'en-US'});assert.equal(silent.status,200);assert.equal((await silent.json()).text,'');
   assert.equal((await post({audio:'A'.repeat(1500001),language:'en-US'})).status,400);

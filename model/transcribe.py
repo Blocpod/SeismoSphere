@@ -10,6 +10,11 @@ import wave
 
 os.environ['HF_HUB_OFFLINE'] = '1'
 os.environ['HF_HUB_DISABLE_TELEMETRY'] = '1'
+# Keep feature extraction from starting a second machine-wide thread pool
+# alongside the four Whisper inference threads during a busy 3D session.
+os.environ.setdefault('OPENBLAS_NUM_THREADS', '1')
+os.environ.setdefault('MKL_NUM_THREADS', '1')
+os.environ.setdefault('OMP_NUM_THREADS', '4')
 directory = Path(__file__).resolve().parent.parent / 'data' / 'speech-small.en'
 provider = 'Local Whisper small.en'
 try:
