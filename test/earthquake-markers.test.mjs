@@ -506,6 +506,7 @@ test('deep-source highlights follow saved route order and complete immediately i
   const [first,second]=earth.pathGroup.children;
   const count=first.geometry.index.count;
   if(mode==='cinematic'){
+   earth.routeHighlightStart=401.0001; // Adding 1650 ms and subtracting the start rounds upward.
    earth.advanceRouteHighlights(earth.routeHighlightStart+550);
    assert.equal(first.geometry.drawRange.count,Math.ceil(count/2));assert.equal(second.geometry.drawRange.count,0);
    earth.advanceRouteHighlights(earth.routeHighlightStart+1650);
@@ -693,6 +694,30 @@ test('plate labels follow camera, projection and layer changes while idle frames
  earth.xray=false;earth.updateGlobeLabels();assert.equal(el.hidden,false);
  camera.position.set(4,0,0);camera.lookAt(0,0,0);camera.updateMatrixWorld();
  earth.updateGlobeLabels();assert.equal(el.hidden,true);assert.match(coordinates.textContent,/0.0° LON/);
+});
+
+test('long camera moves lift to orbit, local moves stay close and a retarget starts at the current pose',()=>{
+ const camera=new THREE.PerspectiveCamera(),target=new THREE.Vector3(-1.4,0,0);
+ const earth=Object.assign(Object.create(Earth.prototype),{camera,baseDistance:3.5,controls:{maxDistance:6},targetCamera:target});
+ camera.position.set(1.4,0,0);
+ earth.advanceCamera(0);earth.advanceCamera(700);
+ assert.ok(Math.abs(camera.position.length()-3.5)<1e-6);
+ const pose=camera.position.clone();
+ earth.targetCamera=new THREE.Vector3(0,0,1.4);
+ earth.advanceCamera(710);
+ assert.ok(camera.position.distanceTo(pose)<1e-6);
+ earth.advanceCamera(2200);
+ assert.equal(earth.cameraMove,null);
+ assert.equal(camera.position.z,1.4);
+ earth.targetCamera=new THREE.Vector3(.05,0,1.4);
+ earth.advanceCamera(2300);earth.advanceCamera(2625);
+ assert.ok(camera.position.length()<1.401);
+ earth.reduced=true;earth.advanceCamera(2626);
+ assert.equal(earth.targetCamera,null);
+ assert.equal(camera.position.x,.05);
+ earth.scientific=true;earth.reduced=false;earth.targetCamera=target;
+ earth.advanceCamera(2700);
+ assert.ok(camera.position.equals(target));
 });
 
 test('comparison ruler crosses the dateline on the short arc without drawing a flow or a false miss marker',()=>{

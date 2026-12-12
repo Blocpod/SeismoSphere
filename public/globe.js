@@ -91,6 +91,7 @@ export class Earth {
     this.renderer.domElement.tabIndex=0;this.renderer.domElement.setAttribute('role','group');this.renderer.domElement.setAttribute('aria-label','Interactive Earth. Arrow keys rotate; plus and minus zoom; Home resets the view. Hold Shift for larger rotation steps.');this.renderer.domElement.addEventListener('keydown',event=>this.navigateKeyboard(event));
     this.scene=new THREE.Scene();this.camera=new THREE.PerspectiveCamera(35,1,.01,100);this.camera.position.copy(position(homeView,3.35));
     this.controls=new OrbitControls(this.camera,this.renderer.domElement);this.controls.enableDamping=!this.reduced;this.controls.dampingFactor=.055;this.controls.enablePan=false;this.controls.minDistance=1.2;this.controls.maxDistance=6;this.controls.rotateSpeed=.45;this.controls.zoomSpeed=.6;this.controls.autoRotateSpeed=.18;
+    this.controls.addEventListener('start',()=>{this.targetCamera=null;this.cameraMove=null;});
     this.scene.add(new THREE.AmbientLight(0x9dc9ef,.52));this.sun=new THREE.DirectionalLight(0xffefd8,2.65);
     this.localSun={value:new THREE.Vector3()};this.worldSun={value:new THREE.Vector3()};
     this.setSunlight(null,false);
@@ -956,8 +957,11 @@ export class Earth {
   }
   advanceRouteHighlights(now=performance.now()){
     if(!this.routeHighlights?.length)return;
+    // Quantize elapsed time to microseconds so subtraction of fractional
+    // timestamps cannot push a frame one quad past an exact segment boundary.
+    const elapsedUs=Math.round((now-this.routeHighlightStart)*1000);
     const progress=this.scientific||this.reduced||!Number.isFinite(this.routeHighlightStart)
-      ?1:Math.min(1,Math.max(0,(now-this.routeHighlightStart)/2200));
+      ?1:Math.min(1,Math.max(0,elapsedUs/2200000));
     // UVs carry cumulative arc length. A midpoint can fall inside a single
     // segment, so reveal both ends in the shader without splitting the mesh.
     for(const segments of this.routeHighlights)for(const [index,line] of segments.entries()){
@@ -1177,10 +1181,18 @@ export class Earth {
     if(this.reduced||this.scientific){this.camera.position.copy(this.targetCamera);this.targetCamera=null;this.cameraMove=null;return;}
     if(this.cameraMove?.target!==this.targetCamera){
       const from=this.camera.position.clone(),target=this.targetCamera;
-      this.cameraMove={target,from,rotation:new THREE.Quaternion().setFromUnitVectors(from.clone().normalize(),target.clone().normalize()),start:now};
+      const angle=from.angleTo(target),near=Math.min(from.length(),target.length());
+      // Pull back before crossing a large angular distance at regional zoom.
+      // The viewport's fitted globe distance also accounts for phone sheets.
+      const overview=Math.min(this.baseDistance??3.35,this.controls.maxDistance);
+      const lift=THREE.MathUtils.smoothstep(angle,.14,1.65)*Math.max(0,overview-(from.length()+target.length())/2);
+      const duration=650+750*THREE.MathUtils.smoothstep(angle+Math.abs(from.length()-target.length())/near,0,1.6);
+      this.cameraMove={target,from,rotation:new THREE.Quaternion().setFromUnitVectors(from.clone().normalize(),target.clone().normalize()),start:now,lift,duration};
     }
-    const move=this.cameraMove,t=Math.min(1,(now-move.start)/1400),eased=t*t*(3-2*t);
-    const rotation=new THREE.Quaternion().slerp(move.rotation,eased),radius=THREE.MathUtils.lerp(move.from.length(),move.target.length(),eased);
+    const move=this.cameraMove,t=THREE.MathUtils.clamp((now-move.start)/move.duration,0,1);
+    const eased=THREE.MathUtils.smootherstep(t,0,1);
+    const rotation=new THREE.Quaternion().slerp(move.rotation,eased);
+    const radius=Math.min(this.controls.maxDistance,THREE.MathUtils.lerp(move.from.length(),move.target.length(),eased)+move.lift*Math.sin(Math.PI*t)**2);
     this.camera.position.copy(move.from).normalize().applyQuaternion(rotation).multiplyScalar(radius);
     if(t===1){this.camera.position.copy(move.target);this.targetCamera=null;this.cameraMove=null;}
   }
