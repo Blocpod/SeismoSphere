@@ -12,6 +12,16 @@ This specific file contains 16,195 features and 161,622 line segments. All sourc
 
 Source attribute tuples retain their original values, including blanks and strings such as `nan`. The inspector explains the source's most-likely/minimum/maximum convention. Missing attributes are not filled from assumptions. A search that finds no name reports missing coverage rather than claiming there are no faults there.
 
+## Local 3D projections
+
+Use **Search only traces with a 3D projection** to find 1,585 eligible records, including Mount Diablo Thrust. Select **Inspect 3D projection**. The proximity buttons return to an unfiltered surface search. The model and the images of derived GEM geometry are adaptations of Styron and Pagani (2020) under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+
+The [GEM attribute guide](https://github.com/GEMScienceTools/gem-global-active-faults/blob/56816508ad92fd6846dad1163b1c8c01376a2cd1/README.md) describes the preferred value and bounds. The model uses preferred dip in degrees and upper and lower seismicity limits in kilometres as defined by [Styron and Pagani, Table 1](https://journals.sagepub.com/doi/pdf/10.1177/8755293020944182#page=7). A missing preferred value leaves the record as a trace. Vertical segments need no dip side.
+
+Each segment starts from the assumption that the mapped trace lies at zero elevation, including for buried faults. The model offsets each endpoint perpendicular to local strike by depth divided by the tangent of dip. The recorded compass direction or azimuth selects the side. Segments with an ambiguous side are skipped. Independent panels can overlap or leave gaps at bends. The depth limits bound the illustration and do not measure the extent of a rupture. The local azimuthal equidistant view limits block width to 1,000 km. Closely spaced mesh vertices use bilinear interpolation of the 1′ ETOPO grid, which adds no new source detail.
+
+The sweep clips the panels and catalog together. Picking a quake gives the shortest three-dimensional distance from its catalog location to any triangle of the **full** projection, even when part is hidden. This local Cartesian measurement assumes a shared datum and ignores uncertainty in depth, dip and mapping. Terrain exaggeration leaves it unchanged. The projection has no role in forecasting or Dutchsinse routing.
+
 ## Geometry and rendering
 
 The renderer batches the global traces into one line-segment draw object, with a separate highlighted source trace. Coral lines distinguish the mapped reference from plate boundaries and model paths. The layer uses a small visual offset above the spherical Earth to avoid surface flicker. Geological cutaway clips these lines using the same wedge planes as the Earth. It does not invent subsurface fault planes from missing dip or depth attributes.
@@ -20,7 +30,7 @@ Nearby search calculates the shortest distance from the query epicenter to each 
 
 The spatial index stores endpoint unit vectors in a 7,757,856-byte Float64 array. A triangle-inequality bound skips segments that cannot enter the nearest set. Search runs in a browser worker so the main UI can continue responding. Desktop timings are evidence about this machine, not a phone performance guarantee.
 
-Distances are to mapped surface projections. They are not hypocentral or rupture-plane distances, causal fault assignments, evidence of propagation, or calibrated hazard estimates. Mapping coverage and accuracy vary regionally. The dataset revision is a static geological reference, not a live rupture feed.
+The proximity buttons report distances to mapped surface projections. They are not hypocentral or rupture-plane distances, causal fault assignments, evidence of propagation, or calibrated hazard estimates. Mapping coverage and accuracy vary regionally. The dataset revision is a static geological reference, not a live rupture feed.
 
 ## AI and replay
 

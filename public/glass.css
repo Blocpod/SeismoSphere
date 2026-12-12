@@ -449,6 +449,9 @@ dialog .dialog-heading{background:linear-gradient(135deg,#17344afa,#0b1e30fa);ba
 #terrain-block {background:linear-gradient(120deg,#226287a3,#12416d99);border-color:#81d6ff66}
 #terrain-inspector {margin:auto;width:min(1020px,96vw);max-width:100%;max-height:96dvh;padding:0;overflow:auto;color:#eaf7ff;background:linear-gradient(145deg,#122d45ed,#051221f5 54%,#12344aee);border:1px solid #91dfff56;border-radius:22px}
 #terrain-inspector[open] {display:flex;flex-direction:column}
+#terrain-inspector::backdrop {background:#010918ba;backdrop-filter:blur(8px)}
+#fault-inspect {margin-bottom:10px}
+#fault-detail {scroll-margin-block:16px}
 #terrain-inspector header,#terrain-inspector footer,.terrain-controls {padding:12px 20px;flex-shrink:0}
 #terrain-inspector header {display:flex;align-items:center;justify-content:space-between;gap:8px}
 #terrain-inspector header small {font-size:10px;letter-spacing:1.6px;color:#88ddff}

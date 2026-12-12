@@ -25,25 +25,36 @@ export function terrainFrame(center){
  return {location,project};
 }
 
-// Each vertex uses the nearest source cell. Group reads by tile so even a
-// footprint crossing the pole needs only two source downloads in memory.
+// Smaller fault blocks oversample the 1′ grid. Accumulate bilinear weights
+// by tile, including adjacent cells across tile boundaries and the date line.
 export function terrainPlan(event,steps=180){
- const frame=terrainFrame(event),width=Math.max(320,Math.ceil((event.depth??0)/100)*200);
+ const frame=terrainFrame(event),width=event.fault?.width??Math.max(320,Math.ceil((event.depth??0)/100)*200);
  const stride=steps+1,spacing=width/steps,tiles=new Map();
- for(let row=0;row<=steps;row++)for(let col=0;col<=steps;col++){
-   const {lat,lon}=frame.location((col-steps/2)*spacing,(row-steps/2)*spacing);
-   const x=Math.floor((lon+180)*60)%21600,y=Math.min(10799,Math.floor((lat+90)*60));
+ const interpolate=!!event.fault&&spacing<1.8;
+ function sample(index,x,y,weight){
+   if(!weight)return;
+   x=(x+21600)%21600;y=Math.max(0,Math.min(10799,y));
    const id=Math.floor(y/tileSize)*24+Math.floor(x/tileSize);
    if(!tiles.has(id))tiles.set(id,[]);
-   tiles.get(id).push(row*stride+col,2*((y%tileSize)*tileSize+x%tileSize));
+   const addresses=tiles.get(id);
+   addresses.push(index,2*((y%tileSize)*tileSize+x%tileSize));
+   if(interpolate)addresses.push(weight);
  }
- return {frame,width,steps,stride,spacing,tiles};
+ for(let row=0;row<=steps;row++)for(let col=0;col<=steps;col++){
+   const {lat,lon}=frame.location((col-steps/2)*spacing,(row-steps/2)*spacing);
+   const index=row*stride+col,u=(lon+180)*60,v=(lat+90)*60;
+   if(!interpolate){sample(index,Math.floor(u),Math.floor(v),1);continue;}
+   const x=Math.floor(u-.5),y=Math.floor(v-.5),fx=u-.5-x,fy=v-.5-y;
+   sample(index,x,y,(1-fx)*(1-fy));sample(index,x+1,y,fx*(1-fy));
+   sample(index,x,y+1,(1-fx)*fy);sample(index,x+1,y+1,fx*fy);
+ }
+ return {frame,width,steps,stride,spacing,tiles,interpolate};
 }
 
 export function terrainObservations(plan,event,catalog,cutoff){
  const points=[];
  for(const row of catalog){
-   if((!event.volcano&&row.id===event.id)||!Number.isFinite(row.time)||row.time>cutoff||row.type!=='earthquake'||!Number.isFinite(row.depth))continue;
+   if((!event.fault&&!event.volcano&&row.id===event.id)||!Number.isFinite(row.time)||row.time>cutoff||row.type!=='earthquake'||!Number.isFinite(row.depth))continue;
    const local=plan.frame.project(row);
    if(local&&Math.max(Math.abs(local.x),Math.abs(local.z))<=plan.width/2)
      points.push({row,...local});
@@ -77,9 +88,11 @@ export function volcanoTerrainCenter(kind,row,data,cutoff,failed=false){
  return {...center,summary:'USGS · Ground '+row.alertLevel+' · Aviation '+row.aviationColor+warning,date:'Checked '+stamp(checked)};
 }
 
-export function fillTerrain(heights,addresses,bytes){
- for(let i=0;i<addresses.length;i+=2){
+export function fillTerrain(heights,addresses,bytes,interpolate=false){
+ for(let i=0;i<addresses.length;i+=interpolate?3:2){
    const p=addresses[i+1];
-   heights[addresses[i]]=bytes[p]+256*bytes[p+1]-12000;
+   const h=bytes[p]+256*bytes[p+1]-12000;
+   if(interpolate)heights[addresses[i]]+=h*addresses[i+2];
+   else heights[addresses[i]]=h;
  }
 }

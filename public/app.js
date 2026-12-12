@@ -894,7 +894,10 @@ setupProspective({api,canWrite:()=>deviceRole!=='viewer'});
 setupCompletenessLab(api);
 if(earth)new Geology(earth,()=>({mode:state.future?'future':state.live?'live':state.mode,provider:state.status?.config.catalogProvider,filters:{hours:state.hours,category:state.filter,search:state.search},analysisId:state.analysis?.analysisId}));
 if(earth)new RadialSpacing(earth);
-if(earth)new Faults(earth,{getEvent:()=>state.selectedEvent,toast});
+if(earth)new Faults(earth,{getEvent:()=>state.selectedEvent,toast,showTerrain:center=>{
+ clearTimeout(scrubTimer);setTimelinePlaying(false);
+ openTerrain(earth,center,visibleEvents(),state.asOf);
+}});
 if(earth)new SpatialLayer(earth);
 async function showModelEarth(cutoff,mode,show){
   if(!earth)throw new Error('WebGL is required for the Earth map');
