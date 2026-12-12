@@ -39,8 +39,8 @@ function receiptMarker(earth,entry){
  const color=entry.source==='USGS'?aviationColors[entry.aviation]??aviationColors.UNASSIGNED:0x66dcd0;
  const geometry=new THREE.BufferGeometry();
  geometry.setAttribute('position',new THREE.Float32BufferAttribute(unit(entry).map(x=>x*1.025),3));
- const symbol=new THREE.Points(geometry,new THREE.PointsMaterial({map:earth.volcanoes.texture,
-  color,alphaTest:.3,size:24,sizeAttenuation:false,transparent:true,depthWrite:false,toneMapped:false}));
+ const symbol=earth.surfacePoints(geometry,{map:earth.volcanoes.texture,
+  color,alphaTest:.3,size:24,sizeAttenuation:false,transparent:true,depthWrite:false,toneMapped:false});
  symbol.renderOrder=8;
  marker.add(symbol);
  earth.selectionGroup.add(marker);

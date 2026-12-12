@@ -26,7 +26,7 @@ export class VolcanoPulses{
    this.range=null;
   }
   const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(rows.flatMap(v=>unit(v).map(x=>x*1.018)),3));geometry.setAttribute('color',new THREE.Float32BufferAttribute(rows.flatMap(v=>new THREE.Color(color(v)).toArray()),3));
-  this.points=new THREE.Points(geometry,new THREE.PointsMaterial({map:this.texture,transparent:true,opacity:.5,size:30,sizeAttenuation:false,vertexColors:true,depthWrite:false,toneMapped:false}));
+  this.points=this.owner.earth.surfacePoints(geometry,{map:this.texture,transparent:true,opacity:.5,size:30,sizeAttenuation:false,vertexColors:true,depthWrite:false,toneMapped:false});
   this.beacons=volcanoBeacons(geometry);
   this.owner.group.add(this.points,this.beacons);
   this.tick();

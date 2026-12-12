@@ -1,8 +1,23 @@
 export const RELIEF_RADIUS_M=6371008.8;
-// Keep the original south-to-north order for the sphere's UV coordinates.
-// Only the cinematic shader uses this 8-bit copy. Measurements use the grid.
-export function depthPixels(values){
- return Uint8ClampedArray.from(values,metres=>-metres*255/11000);
+// Encode depth, east and north rise, and convexity once per grid. Filtering
+// the signed channels at each mip level keeps broad ranges at orbital zoom.
+// The original south-to-north signed grid remains the measurement source.
+export function terrainPixels(values,width,height){
+ const pixels=new Uint8ClampedArray(4*values.length);
+ for(let y=0;y<height;y++){
+  const row=y*width,south=Math.max(0,y-1)*width,north=Math.min(height-1,y+1)*width;
+  const spacing=Math.max(.15,Math.sin(Math.PI*(y+.5)/height));
+  for(let x=0;x<width;x++){
+   const i=row+x,z=values[i],offset=4*i;
+   const e=values[x===width-1?row:i+1],w=values[x===0?row+width-1:i-1];
+   const n=values[north+x],s=values[south+x];
+   pixels[offset]=-z*255/11000;
+   pixels[offset+1]=128+(e-w)/spacing*.037;
+   pixels[offset+2]=128+(n-s)*.037;
+   pixels[offset+3]=128+(4*z-e-w-n-s)*.036;
+  }
+ }
+ return new Uint8Array(pixels.buffer);
 }
 export function reliefGrid(bytes,metadata){
  const {width,height,latitudeStart,longitudeStart,latitudeStep,longitudeStep}=metadata;

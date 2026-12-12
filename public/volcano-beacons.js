@@ -43,7 +43,7 @@ export function volcanoBeacons(anchors){
     vec3 p=normalize(position+pixel*local)*(length(position)+pixel*dot(n,local));
     vec4 mvPosition=modelViewMatrix*vec4(p,1.);
     gl_Position=projectionMatrix*mvPosition;
-    if(dot(cameraPosition-position,n)<=0.)gl_Position=vec4(2.,2.,2.,1.);
+    if(dot(anchor.xyz,mat3(modelViewMatrix)*position)>=0.)gl_Position=vec4(2.,2.,2.,1.);
     coord=uv;
     tint=color;
     #include <clipping_planes_vertex>

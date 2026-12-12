@@ -1,5 +1,15 @@
 # Terrain and bathymetry
 
+## Light and depth on the globe
+
+The cinematic globe uses the verified 9′ ETOPO grid to shade land and seafloor. The renderer derives east and north slopes and local ridge or valley contrast from neighboring cells. Sampling wraps at the antimeridian. A northwest fill keeps terrain visible on the night side. Turning on **Scientific** removes this shading. Turning on surface relief separately changes the geometry.
+
+The display texture uses four channels and occupies 11.52 MB before mipmaps. Measurements still use the original signed elevations. No additional source download is needed. Figures and recordings retain the shading method with the relief reference.
+
+Clouds use a static composite. The renderer samples it at four illustrative heights along each viewing ray. This gives the clouds depth as you orbit. The layer provides no observations of weather, cloud altitude or volcanic plumes.
+
+With the local server running and Playwright browsers installed, run `node scripts/globe-lighting-check.mjs` to capture Pacific and Americas views, exercise the lighting controls and test horizon visibility in desktop Edge and phone-sized WebKit.
+
 ## Local 3D terrain
 
 **Explore 3D terrain** opens a separate, rotatable view centered on the selected event. It uses the verified regional tiles described below. **Cutaway** switches between a slice through the epicenter and the full surface. Drag the slider to move the cut from north to south. **Sweep** animates the same spatial cut, with pause and resume controls. With reduced motion enabled, use the slider. The sweep keeps time fixed.

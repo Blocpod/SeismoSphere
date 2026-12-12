@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {reliefGrid,reliefRadius,RELIEF_RADIUS_M,depthPixels} from './relief-grid.js';
+import {reliefGrid,reliefRadius,RELIEF_RADIUS_M,terrainPixels} from './relief-grid.js';
 import {RegionalRelief} from './regional-relief.js';
 const deg=180/Math.PI;
 export class Relief{
@@ -25,8 +25,8 @@ export class Relief{
  async load(){if(this.grid)return;if(this.loading)return this.loading;this.loading=(async()=>{this.status.textContent='Loading the pinned global relief grid…';const response=await fetch('/api/relief');if(!response.ok)throw new Error('Relief source unavailable. Run node scripts/setup-relief.mjs.');const metadata=await response.json(),r=await fetch('/assets/relief.bin');if(!r.ok)throw new Error('Relief grid unavailable.');const bytes=await r.arrayBuffer(),hash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(v=>v.toString(16).padStart(2,'0')).join('');if(hash!==metadata.sha256)throw new Error('Relief source checksum mismatch.');this.grid=reliefGrid(bytes,metadata);this.metadata=metadata;
   this.earth.onWatchRelief?.();
   if(Math.max(metadata.width,metadata.height)<=this.earth.renderer.capabilities.maxTextureSize){
-   const pixels=depthPixels(this.grid.values);
-   const texture=new THREE.DataTexture(new Uint8Array(pixels.buffer),metadata.width,metadata.height,THREE.RedFormat);
+   const pixels=terrainPixels(this.grid.values,metadata.width,metadata.height);
+   const texture=new THREE.DataTexture(pixels,metadata.width,metadata.height,THREE.RGBAFormat);
    texture.wrapS=THREE.RepeatWrapping;
    texture.minFilter=THREE.LinearMipmapLinearFilter;texture.magFilter=THREE.LinearFilter;
    texture.generateMipmaps=true;texture.needsUpdate=true;
@@ -117,6 +117,7 @@ export class Relief{
  evidence({globalFrame=false}={}){
   const regional=globalFrame?null:this.regional.evidence();
   const oceanShading=!!this.earth.oceanDepth.value&&!this.earth.scientific&&!(this.enabled&&this.colors);
-  if((regional||oceanShading)&&!this.enabled)return {provenance:this.metadata,display:{regional,oceanShading,method:regional?'Regional ETOPO color detail on the globe. No displacement.':'Static seafloor depth and slope shading on the ocean surface. No displacement.'},referenceOnly:true};
-  return this.enabled&&this.grid?{provenance:this.metadata,display:{regional,oceanShading,scale:this.effectiveScale,requestedScale:this.scale,seafloorExposed:this.seafloor,elevationColors:this.colors,vertices:this.geometry.attributes.position.count+(regional?.displacement?.vertices??0),lighting:this.earth.scientific?'Unlit elevation colors or imagery':'Camera-following inspection light plus cinematic scene lighting',method:'Bilinear sampled EGM2008 heights placed radially on a mean-radius sphere; longitude wrapped; polar caps use ring means. Surface overlays lift above positive displayed relief. Earthquake depths do not change.'},selectedSample:this.selected??null,referenceOnly:true}:null;}
+  const terrainLighting=oceanShading?'Global ETOPO slope and ridge shading with northwest fill at night':null;
+  if((regional||oceanShading)&&!this.enabled)return {provenance:this.metadata,display:{regional,oceanShading,terrainLighting,method:regional?'Regional ETOPO color detail on the globe. No displacement.':'Static land and seafloor shading. No displacement.'},referenceOnly:true};
+  return this.enabled&&this.grid?{provenance:this.metadata,display:{regional,oceanShading,terrainLighting,scale:this.effectiveScale,requestedScale:this.scale,seafloorExposed:this.seafloor,elevationColors:this.colors,vertices:this.geometry.attributes.position.count+(regional?.displacement?.vertices??0),lighting:this.earth.scientific?'Unlit elevation colors or imagery':'Camera-following inspection light plus cinematic scene lighting',method:'Bilinear sampled EGM2008 heights placed radially on a mean-radius sphere; longitude wrapped; polar caps use ring means. Surface overlays lift above positive displayed relief. Earthquake depths do not change.'},selectedSample:this.selected??null,referenceOnly:true}:null;}
 }

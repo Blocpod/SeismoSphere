@@ -89,6 +89,16 @@ export function subsolarPoint(time){
   const lon=(720-(time-start)%86400000/60000-minutes)/4;
   return {lat,lon:(lon+540)%360-180};
 }
+// A lifted marker on the far side can clear the depth buffer at the limb.
+// Match the picker's tangent plane in view space, including transformed XR views.
+function surfaceHorizon(shader){
+  shader.vertexShader='varying float facingEarth;\n'+shader.vertexShader.replace(
+    '#include <project_vertex>',
+    '#include <project_vertex>\nfacingEarth=-dot(mvPosition.xyz,mat3(modelViewMatrix)*position);');
+  shader.fragmentShader='varying float facingEarth;\n'+shader.fragmentShader.replace(
+    '#include <clipping_planes_fragment>',
+    '#include <clipping_planes_fragment>\nif(facingEarth<=0.)discard;');
+}
 export class Earth {
   setSunlight(time,followTime=this.followTime,twilight=this.twilight){
     this.twilight=!!twilight&&!followTime;
@@ -144,27 +154,27 @@ export class Earth {
       shader.uniforms.cloudShadow=this.cloudShadow;
       shader.uniforms.depthGrid=this.oceanDepth;
       shader.vertexShader=shader.vertexShader
-        .replace('#include <common>','#include <common>\nvarying vec3 worldN,earthN,eye;')
-        .replace('#include <beginnormal_vertex>','#include <beginnormal_vertex>\nearthN=position;worldN=normalize(mat3(modelMatrix)*normal);eye=cameraPosition-(modelMatrix*vec4(position,1.0)).xyz;');
+        .replace('#include <common>','#include <common>\nvarying vec3 worldN,earthN,eye;varying float orbital;')
+        .replace('#include <beginnormal_vertex>','#include <beginnormal_vertex>\nearthN=position;worldN=normalize(mat3(modelMatrix)*normal);eye=cameraPosition-(modelMatrix*vec4(position,1.0)).xyz;orbital=smoothstep(1.28,2.12,length(modelViewMatrix[3].xyz)/length(modelViewMatrix[0].xyz));');
       shader.fragmentShader=shader.fragmentShader
-        .replace('#include <common>','#include <common>\nuniform sampler2D nightMap,depthGrid,cloudCover;uniform vec3 sunWorld,localSun;uniform float cloudShadow;varying vec3 worldN,earthN,eye;')
+        .replace('#include <common>','#include <common>\nuniform sampler2D nightMap,depthGrid,cloudCover;uniform vec3 sunWorld,localSun;uniform float cloudShadow;varying vec3 worldN,earthN,eye;varying float orbital;')
         .replace('#include <emissivemap_fragment>',`
           #include <emissivemap_fragment>
           #ifdef USE_MAP
             vec3 N=normalize(worldN),V=normalize(eye);
             float solar=dot(N,sunWorld);
-            float orbital=smoothstep(1.28,2.12,length(cameraPosition));
             float nightSide=(1.0-smoothstep(-0.15,0.32,solar))*orbital;
             vec3 urban=texture2D(nightMap,vMapUv).rgb;
             vec3 cityGlow=texture2D(nightMap,vMapUv,2.25).rgb;
             // Intersect the sunlight ray with the elevated cloud shell in Earth space.
             vec3 ground=normalize(earthN);
             float h=max(0.0,dot(ground,localSun));
-            vec3 sampleDir=normalize(ground+localSun*(sqrt(h*h+0.016064)-h));
+            // Shadow follows the middle of the stylized cloud volume.
+            vec3 sampleDir=normalize(ground+localSun*(sqrt(h*h+0.010025)-h));
             vec2 shadowUv=vec2(atan(-sampleDir.z,sampleDir.x),asin(clamp(sampleDir.y,-1.0,1.0)))/vec2(6.2831853,3.14159265)+0.5;
             float cover=textureGrad(cloudCover,shadowUv,dFdx(vMapUv),dFdy(vMapUv)).b;
             float shade=orbital*cloudShadow*smoothstep(0.0,0.28,solar)*smoothstep(0.12,0.9,cover);
-            totalEmissiveRadiance+=(urban*vec3(4.9,3.0,1.65)+sqrt(urban)*vec3(0.18,0.085,0.026)+cityGlow*vec3(1.6,0.54,0.09))*nightSide;
+            totalEmissiveRadiance+=(urban*vec3(6.25,3.45,1.64)+sqrt(urban)*vec3(0.23,0.097,0.026)+cityGlow*vec3(2.0,0.69,0.12))*nightSide;
             #ifdef USE_SPECULARMAP
               // A broad solar reflection follows the eye over open water. Use
               // the ocean mask even when the optional depth grid is unavailable.
@@ -174,17 +184,28 @@ export class Earth {
               vec3 sunlight=mix(vec3(1.0,0.48,0.17),vec3(0.85,0.92,1.0),smoothstep(0.0,0.42,solar));
               totalEmissiveRadiance+=sunlight*glitter*specularStrength*smoothstep(0.0,0.22,solar)*(1.0-0.96*shade);
               totalEmissiveRadiance+=diffuseColor.rgb*vec3(0.22,0.27,0.34)*nightSide*(1.0-specularStrength);
-              float depth=texture2D(depthGrid,vMapUv).r;
-              vec2 texel=1.0/max(vec2(1.0),vec2(textureSize(depthGrid,0)));
-              float gradient=texture2D(depthGrid,vMapUv+texel).r-texture2D(depthGrid,vMapUv-texel).r;
+              vec4 topo=texture2D(depthGrid,vMapUv);
+              float depth=topo.r;
+              // Sample in the geographic tangent frame. Keep a faint
+              // northwest fill on the night side so trenches remain legible.
+              vec3 east=vec3(ground.z,0.0,-ground.x)/max(length(ground.xz),0.0001);
+              vec3 north=cross(ground,east);
+              vec2 sunSlope=vec2(dot(localSun,east),dot(localSun,north));
+              vec3 terrain=(topo.gba-128.0/255.0)*step(2.0,float(textureSize(depthGrid,0).x));
+              vec2 slope=terrain.xy*3.4;
+              vec3 normalSlope=normalize(vec3(-slope,1.0));
+              vec2 key=mix(vec2(-.68,.56),sunSlope,smoothstep(-.16,.25,solar));
+              float shadeRelief=dot(normalSlope.xy,key)+.48*(normalSlope.z-1.0);
+              float ridges=clamp(shadeRelief+terrain.z*1.05,-.72,.95);
               float water=specularStrength*smoothstep(0.0,0.012,depth);
               float shelf=1.0-smoothstep(0.02,0.48,depth);
-              float slope=clamp(gradient*3.2,-0.65,0.9);
-              vec3 basin=mix(vec3(0.005,0.033,0.095),vec3(0.001,0.006,0.024),smoothstep(0.25,0.64,depth));
-              vec3 sea=mix(basin,vec3(0.009,0.122,0.18),shelf*shelf);
-              diffuseColor.rgb=mix(diffuseColor.rgb,sea,water*0.84);
-              diffuseColor.rgb*=1.0+slope*water;
-              totalEmissiveRadiance+=sea*(0.10+0.08*slope)*water;
+              vec3 basin=mix(vec3(.004,.041,.102),vec3(.0008,.006,.022),smoothstep(.24,.62,depth));
+              vec3 sea=mix(basin,vec3(.004,.147,.183),shelf*shelf);
+              sea*=1.0+ridges*1.18;
+              diffuseColor.rgb=mix(diffuseColor.rgb,sea,water*.90);
+              diffuseColor.rgb*=1.0+.88*ridges*(1.0-specularStrength);
+              totalEmissiveRadiance+=sea*(.10+.12*nightSide)*water;
+              totalEmissiveRadiance+=vec3(.008,.019,.019)*max(0.0,ridges)*nightSide*(1.0-specularStrength);
               specularStrength*=0.35*(1.0-0.95*shade);
             #endif
             diffuseColor.rgb*=1.0-0.52*shade;
@@ -195,42 +216,59 @@ export class Earth {
     this.cinematicMaterial=this.surfaceMaterial;this.scientificMaterial=new THREE.MeshBasicMaterial({map,transparent:true,toneMapped:false});
     this.surface=new THREE.Mesh(new THREE.SphereGeometry(1,192,128),this.surfaceMaterial);this.scene.add(this.surface);
     this.clouds=new THREE.Mesh(new THREE.SphereGeometry(1.008,160,96),new THREE.ShaderMaterial({
-      uniforms:{cloudMap:{value:cloudMap},sun:this.worldSun,localSun:this.localSun},
+      uniforms:{cloudMap:{value:cloudMap},sun:this.worldSun},
       vertexShader:`
         varying vec2 tex;
-        varying vec3 n,eye;
+        varying vec3 n,eye,east;
+        varying float orbital;
         void main(){
           tex=uv;
           n=normalize(mat3(modelMatrix)*normal);
+          float longitude=(uv.x-.5)*6.2831853;
+          east=normalize(mat3(modelMatrix)*vec3(-sin(longitude),0.,-cos(longitude)));
           eye=cameraPosition-(modelMatrix*vec4(position,1.0)).xyz;
+          orbital=smoothstep(1.28,2.12,length(modelViewMatrix[3].xyz)/length(modelViewMatrix[0].xyz));
           gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);
         }`,
       fragmentShader:`
         uniform sampler2D cloudMap;
-        uniform vec3 sun,localSun;
+        uniform vec3 sun;
         varying vec2 tex;
-        varying vec3 n,eye;
+        varying vec3 n,eye,east;
+        varying float orbital;
         void main(){
-          vec3 N=normalize(n);
+          vec3 N=normalize(n),V=normalize(eye),E=normalize(east),B=cross(N,E);
           float solar=dot(N,sun);
-          float limb=1.0-max(0.0,dot(N,normalize(eye)));
-          // Sample toward the light in the sphere's tangent frame. Compress
-          // the longitudinal step near the poles to avoid a seam at the cap.
-          vec2 angle=(tex-0.5)*vec2(6.2831853,3.14159265);
-          vec3 east=vec3(-sin(angle.x),0.0,-cos(angle.x));
-          vec3 north=vec3(-cos(angle.x)*sin(angle.y),cos(angle.y),sin(angle.x)*sin(angle.y));
-          vec2 toward=vec2(dot(east,localSun)/max(0.20,cos(angle.y)),2.0*dot(north,localSun));
-          float density=texture2D(cloudMap,tex).b;
-          float nearby=texture2D(cloudMap,tex+toward*0.00085).b;
-          float farCover=texture2D(cloudMap,tex+toward*0.0026,0.8).b;
-          float relief=clamp(density-mix(nearby,farCover,0.38),-0.65,0.65);
+          float cosine=max(0.0,dot(N,V)),limb=1.0-cosine;
+          vec2 metric=vec2(1.0/max(.16,sin(tex.y*3.14159265)),2.0)/6.2831853;
+          vec2 toward=vec2(dot(E,sun),dot(B,sun))*metric;
+          vec2 into=-vec2(dot(E,V),dot(B,V))*metric;
+          // Intersect three progressively deeper radii along the camera ray.
+          // Bright areas of the static composite reach the upper layers.
+          // The tangent ray misses lower layers at the very edge of Earth.
+          vec3 delta=vec3(.004,.008,.012);
+          vec3 disc=cosine*cosine-delta;
+          vec3 travel=delta/max(vec3(.001),cosine+sqrt(max(disc,vec3(0.))));
+          vec3 hit=smoothstep(vec3(0.),vec3(.002),disc);
+          vec2 dx=dFdx(tex)*.78,dy=dFdy(tex)*.78;
+          float top=textureGrad(cloudMap,tex,dx,dy).b;
+          vec2 mid=tex+into*travel.y;
+          float high=textureGrad(cloudMap,tex+into*travel.x,dx,dy).b;
+          float body=textureGrad(cloudMap,mid,dx,dy).b;
+          float base=textureGrad(cloudMap,tex+into*travel.z,dx,dy).b;
+          float crown=smoothstep(.36,.98,top)*.36;
+          vec3 layers=vec3(smoothstep(.19,.90,high),smoothstep(.055,.86,body),smoothstep(.045,.76,base))*hit;
+          float density=crown+dot(layers,vec3(.52,.82,.39));
+          float nearby=textureGrad(cloudMap,mid+toward*.005,dx,dy).b;
+          float farCover=textureGrad(cloudMap,mid+toward*.016,dx*1.8,dy*1.8).b;
+          float relief=clamp(mix(body,high,.35)-mix(nearby,farCover,.38),-.65,.65);
           float day=smoothstep(-0.14,0.55,solar);
           float twilight=exp(-abs(solar)*12.0);
-          vec3 color=mix(vec3(0.26,0.43,0.69),vec3(0.92,0.97,1.0),day);
-          color+=vec3(0.66,0.28,0.045)*twilight;
-          color*=0.72+0.32*density+relief*(0.20+0.53*day+0.6*twilight);
-          float alpha=smoothstep(0.055,0.96,density)*(0.58+0.30*day+0.17*limb);
-          gl_FragColor=vec4(color,min(1.0,alpha)*smoothstep(1.28,2.12,length(cameraPosition)));
+          vec3 color=mix(vec3(.22,.41,.70),vec3(.89,.96,1.),day);
+          color+=vec3(.66,.28,.045)*twilight;
+          color*=.69+.16*density+.6*crown+relief*(.24+.58*day+.68*twilight);
+          float alpha=1.-exp(-density*(.78+.48*day+.9*limb*limb));
+          gl_FragColor=vec4(color,alpha*orbital);
         }`,transparent:true,depthWrite:false
     }));
     this.scene.add(this.clouds);
@@ -683,6 +721,7 @@ export class Earth {
       geometry.setAttribute('color',new THREE.Float32BufferAttribute(ringColors,4));
       geometry.setIndex(ringEdges);
       const rings=new THREE.LineSegments(geometry,new THREE.LineBasicMaterial({vertexColors:true,transparent:true,depthWrite:false}));
+      if(!this.xray)rings.material.onBeforeCompile=surfaceHorizon;
       rings.userData.ringEvents=ringEvents;
       rings.userData.colorMode=markerMode(this);
       this.eventGroup.add(rings);
@@ -787,6 +826,8 @@ export class Earth {
           float a=.012+origin.w*t*(2.-t)+.011*edge;
           vec3 p=1.010*(n*cos(a)+radial*sin(a));
           gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+          vec3 anchor=mat3(modelViewMatrix)*n*1.009;
+          if(dot(anchor,anchor+modelViewMatrix[3].xyz)>=0.)gl_Position=vec4(2.,2.,2.,1.);
         }`,
       fragmentShader:`
         varying vec3 tint;
@@ -808,6 +849,11 @@ export class Earth {
     mesh.frustumCulled=false;
     points.add(mesh);
   }
+  surfacePoints(geometry,options){
+    const material=new THREE.PointsMaterial(options);
+    material.onBeforeCompile=surfaceHorizon;
+    return new THREE.Points(geometry,material);
+  }
   eventPoints(events,positions,depthTest=false){
     const colors=[],sizes=[],alphas=[],eventKinds=[];
     const mode=markerMode(this),tint=new THREE.Color();
@@ -822,6 +868,7 @@ export class Earth {
       uniforms:{
         elapsed:{value:2},
         adaptRings:{value:0},
+        surfaceOnly:{value:depthTest},
         density:{value:this.renderer.getPixelRatio()},
         earthquakeOutline:{value:this.scientific?0:1},
         sprite:{value:this.scientific?this.disc:this.glow},
@@ -831,6 +878,7 @@ export class Earth {
         attribute vec3 color;
         attribute float pointSize,alpha,eventKind,watchSource,arrival,emphasis,depthFocus;
         uniform float pixelScale,showSources,elapsed,density,adaptRings;
+        uniform bool surfaceOnly;
         varying float separation;
         varying vec3 tint;
         varying float opacity,kind,strength,linked,phase,scaleFactor;
@@ -852,6 +900,7 @@ export class Earth {
           float maximum=density*(14.0+270.0*pointSize+38.0*strength);
           gl_PointSize=clamp(diameter*(1.0+0.82*strength),minimum,maximum)*scaleFactor;
           gl_Position=projectionMatrix*p;
+          if(surfaceOnly&&dot(p.xyz,mat3(modelViewMatrix)*position)>=0.)gl_Position=vec4(2.,2.,2.,1.);
         }`,
       fragmentShader:`
         uniform sampler2D sprite;
@@ -1614,7 +1663,7 @@ export class Earth {
       for(const record of layer.displayed){
         const point=position(record,1.015);
         this.relief?.liftVector(point);
-        if(point.dot(this.camera.position)<=1)continue;
+        if(point.dot(this.camera.position)<=point.lengthSq())continue;
         if(this.geology?.section&&this.geology.planes.every(plane=>plane.distanceToPoint(point)<0))continue;
         point.project(this.camera);
         if(point.z< -1||point.z>1)continue;

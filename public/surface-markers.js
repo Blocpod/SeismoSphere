@@ -99,7 +99,7 @@ export class SurfaceMarkers{
    if(filtered)bounds.top=Math.max(bounds.top,118);
    for(const positions of volcanoes)for(let i=0;i<positions.count;i++){
      point.fromBufferAttribute(positions,i);
-     if(point.dot(camera.position)<=1)continue;
+     if(point.dot(camera.position)<=point.lengthSq())continue;
      point.project(camera);
      const x=(1+point.x)*width/2,y=(1-point.y)*height/2;
      obstacles.push({left:x-11,right:x+11,top:y-11,bottom:y+11});
