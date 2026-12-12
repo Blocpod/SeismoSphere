@@ -1492,7 +1492,8 @@ export class Earth {
   }this.syncPresentation();}
   pickForecast(){
     if(!this.forecastGroup.visible||!this.onSelectForecast)return false;
-    const volumes=this.forecastGroup.children.filter(part=>part.visible&&part.userData.forecast);
+    const volumes=this.forecastGroup.children.filter(part=>part.visible&&part.userData.forecast&&
+      (!this.branchView||this.branchView.pickable(part.userData.forecast)));
     const [hit]=this.raycaster.intersectObjects(volumes,false);
     if(!hit)return false;
     if(!this.xray){
@@ -1522,6 +1523,7 @@ export class Earth {
     const lines=this.corridors?.group.visible?[...this.pathGroup.children,...this.corridors.group.children]:this.pathGroup.children;
     for(const line of lines){
       const {watch,flow,corridor}=line.userData;
+      if(watch&&this.branchView&&!this.branchView.pickable(watch))continue;
       if(corridor&&match&&!route)break;
       if(!(watch||corridor)||!line.visible||!line.geometry.drawRange.count)continue;
       const {position:pos,uv}=line.geometry.attributes;
@@ -2124,8 +2126,8 @@ export class Earth {
     // shift at orbital distance would move the entire planet off screen.
     const ratio=frame&&!frame.guide?1/(distance-frame.z)+frame.radius/(distance-frame.radius*frame.z):0;
     const departure=from?Math.min(1,(from.distance-1)/(distance-1)):0;
-    const x=THREE.MathUtils.lerp((from?.x??0)*departure,frame?.guide?frame.shiftX:frame?frame.x*ratio:0,t);
-    const y=THREE.MathUtils.lerp((from?.y??0)*departure,frame?.guide?frame.shiftY:frame?frame.y*ratio:0,t);
+    const x=THREE.MathUtils.lerp((from?.x??0)*departure,(frame?.shiftX??0)+(ratio?frame.x*ratio:0),t);
+    const y=THREE.MathUtils.lerp((from?.y??0)*departure,(frame?.shiftY??0)+(ratio?frame.y*ratio:0),t);
     const {fullWidth:w,fullHeight:h}=view;
     this.camera.setViewOffset(w,h,(w-left-right)/2+x,(h-top-bottom)/2+y,w,h);
     this.depthOffset=x||y?{x,y,distance}:null;
@@ -2140,10 +2142,10 @@ export class Earth {
     this.applyDepthFrame(1);
     if(this.cameraMove)this.cameraMove.offset=null;
   }
-  focusDepth(event){
+  focusDepth(event,comparisonBox=null){
     // An epicentral view projects the whole radial depth line onto one pixel.
     // Keep both endpoints inside the unobstructed part of the viewport.
-    const {left,right}=this.labelBounds;
+    const {left,right,top,bottom}=comparisonBox??this.labelBounds;
     const focal=this.container.clientHeight/(2*Math.tan(this.camera.fov*RAD/2));
     const oblique=event.depth>300&&this.camera.view?.enabled&&!this.spatialView?.active;
     const distance=event.depth>300?Math.max(oblique?1.22:1.36,this.controls.minDistance??0):
@@ -2156,7 +2158,7 @@ export class Earth {
       // lengths. Fit their perspective separation, then shift the lens so
       // the actual 3D endpoints straddle the center of the free viewport.
       const radius=Math.max(.04,1-event.depth/R*this.depthScale);
-      const height=this.labelBounds.bottom-this.labelBounds.top;
+      const height=bottom-top;
       const span=Math.min(320,(right-left)*.43,height*.54);
       let lo=0,hi=Math.min(28*RAD,Math.acos(1/distance));
       for(let i=0;i<15;i++){
@@ -2168,6 +2170,10 @@ export class Earth {
       const n=position(event),axis=n.clone().multiplyScalar(Math.cos(angle)).addScaledVector(east,Math.sin(angle));
       const side=new THREE.Vector3(axis.z,0,-axis.x).normalize(),up=new THREE.Vector3().crossVectors(axis,side);
       depthFrame={event,z:Math.cos(angle),radius,x:n.dot(side)*focal*.5,y:-n.dot(up)*focal*.5};
+      if(comparisonBox){
+        const full=this.labelBounds;
+        Object.assign(depthFrame,{comparison:true,shiftX:(full.left+full.right-left-right)/2,shiftY:(full.top+full.bottom-top-bottom)/2});
+      }
     }
     const view=position(event,Math.cos(angle)).addScaledVector(east,Math.sin(angle));
     this.focus({lat:Math.asin(view.y)/RAD,lon:Math.atan2(-view.z,view.x)/RAD},distance,false,{regional:true,depthFrame});
@@ -2365,7 +2371,7 @@ export class Earth {
   frameInterval(now){
     // Navigation, inspection and capture follow the display. Low-frequency
     // glows use wall time, so reducing their redraw rate never slows playback.
-    if(this.onRecordingFrame||this.flight?.moving||this.targetCamera||this.resolvedWatch?.phase>=0||this.deepFocus||this.controls.autoRotate||
+    if(this.onRecordingFrame||this.flight?.moving||this.branchView?.playing&&this.branchView.stop===0||this.targetCamera||this.resolvedWatch?.phase>=0||this.deepFocus||this.controls.autoRotate||
        this.routeHighlights?.length||this.geology?.slabFade)return 0;
     if(!this.reduced&&!this.scientific){
       const points=this.points;

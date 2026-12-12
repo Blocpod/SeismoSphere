@@ -6,6 +6,12 @@ The goal remains active. Do not describe this research build as the complete six
 
 ## Verified implementation
 
+### Guided 3D path comparison
+
+The tour uses the selected earthquake, its measured depth and the existing watch geometries. For deep sources in X-ray view, the camera tilts to separate the epicenter and hypocenter. The depth ruler projects each tick onto the radial line. Each target stop fits its saved arcs and perimeter, limits picking to the active watch and keeps the ranking available. The stop order follows the comparison list. Playback speed is illustrative and does not represent propagation time.
+
+The December 12 check covered desktop Edge playback, pause, previous and next, return to the overview, and WebKit phone emulation with reduced motion. The camera test verifies screen coordinates for both depth endpoints near the date line. Physical phone testing remains open.
+
 ### Copilot on the comparison map
 
 The host reconstructs the visible subset from its retained analysis, source ID and ordered keys. It verifies the cutoff and catalog mode and excludes control records, later outcomes and unrelated drafts. Each explanation carries the original target numbers and timestamp. The rules engine reports the point differences for a requested pair. AI prose can still make mistakes. The map keeps all candidates available and offers no automatic issuance or pruning.

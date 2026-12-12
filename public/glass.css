@@ -1709,8 +1709,15 @@ body:not(.future-view) :is(#window-summary,.globe-legend .window-key),
 .branch-map button:is(:hover,:focus-visible){filter:drop-shadow(0 0 7px var(--branch));color:var(--branch)}
 .branch-map .dim{opacity:.38}
 .branch-rows .dim{opacity:.79}
+.branch-tour{display:grid;grid-template-columns:44px 1fr 44px;gap:4px;margin:0 0 9px;padding:3px;border:1px solid color-mix(in srgb,var(--accent) 28%,transparent);border-radius:16px;background:linear-gradient(115deg,#22456091,#041324b8);box-shadow:inset 0 1px #ecffff19}
+.branch-tour button{border-radius:12px;min-height:44px;font:500 22px system-ui;padding:0;color:var(--accent);background:#7dcdf608;border:1px solid transparent}
+.branch-tour [data-play]{font:600 13px system-ui;background:linear-gradient(155deg,color-mix(in srgb,var(--accent) 16%,transparent),#233e5e54)}
+.branch-tour button:hover,.branch-rows button.in-tour{border-color:currentColor}
+.branch-tour output{grid-column:1/-1;font-size:12px;color:var(--accent);padding:2px 6px 5px;line-height:1.4;overflow-wrap:anywhere}
+.branch-depth{position:absolute;left:0;top:0;width:84px;text-align:center;padding:6px 0;border-radius:12px;background:#041328e8;color:#bafaff;border:1px solid #61e6ff80;font:600 12px system-ui;font-variant-numeric:tabular-nums;box-shadow:0 0 18px #28cfff35}
 #workspace:has(.branch-list) :is(.globe-legend,.plate-label,#event-filter-reset){visibility:hidden!important}
-#workspace:has(.branch-list) .focus-annotation{display:none!important}
+#workspace:has(.branch-list:not(.at-depth)) .focus-annotation,
+#workspace:has(.branch-list.at-depth) .focus-annotation :is(.focus-label,svg>path,svg>circle){display:none!important}
 .watch-view-controls #branch-sources{width:100%;font-size:13px;color:#aaf5ec;border-color:#82e0d14d;background:linear-gradient(135deg,#1b565c88,#12345488);background-color:#092237}
 .watch-view-controls:has(#branch-sources:not([hidden])):has(#watch-filter-reset[hidden]) #watch-filter-status{display:none}
 #branch-sources:not([hidden]){margin-top:6px}

@@ -33,7 +33,7 @@ for(const phone of [false,true]){
   await page.locator('#branch-sources').waitFor();
   const source=await page.evaluate(()=>{
     const id=document.querySelector('#branch-sources').options[1].value;
-    return {id,keys:earth.forecasts.filter(f=>f.sources.includes(id)).map(f=>f.key)};
+    return {id};
   });
   await page.screenshot({path:'artifacts/branch-start-'+name+'.png',scale:'css'});
   await page.selectOption('#branch-sources',source.id);
@@ -43,9 +43,12 @@ for(const phone of [false,true]){
   const pins=page.locator('.branch-map button:visible');
   const rows=page.locator('.branch-rows button');
   await page.screenshot({path:'artifacts/branch-'+name+'.png',scale:'css'});
-  const targets=await page.evaluate(()=>earth.presentationEvidence().branchComparison.targets);
+  const {targets,keys}=await page.evaluate(id=>({
+    targets:earth.presentationEvidence().branchComparison.targets,
+    keys:earth.forecasts.filter(f=>f.sources.includes(id)&&!['Null','Recent-rate'].includes(f.engine)).map(f=>f.key)
+  }),source.id);
   console.log(name,targets.length,await pins.count(),'pins',errors);
-  assert.deepEqual(targets.map(t=>t.key).sort(),source.keys.sort());
+  assert.deepEqual(targets.map(t=>t.key).sort(),keys.sort());
   assert.equal(await rows.count(),targets.length);
   assert.equal(await pins.count(),targets.length);
   assert.ok(await page.locator('#selection').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
@@ -58,6 +61,42 @@ for(const phone of [false,true]){
     for(const [u,v] of positions.slice(i+1))assert.ok(Math.hypot(x-u,y-v)>=43.9);
   }
   assert.equal(await page.evaluate(()=>earth.points.material.uniforms.branchMode.value),true);
+  const tour=page.locator('.branch-tour');
+  const start=tour.locator('[data-play]');
+  await start.click();
+  const deep=await page.evaluate(()=>earth.branchView.stop===0);
+  if(deep){
+    await page.waitForFunction(()=>!earth.targetCamera&&earth.probeFraction>.48);
+    if(!phone)await start.click();
+    await page.locator('.branch-depth').waitFor();
+    assert.equal(await page.evaluate(()=>earth.branchView.playing),false);
+    await page.screenshot({path:'artifacts/tour-source-'+name+'.png',scale:'css'});
+    if(phone)await tour.locator('[data-next]').click();
+    else await start.click();
+  }
+  await page.waitForFunction(()=>earth.branchView.stop===1&&!earth.targetCamera&&!earth.routeHighlights.length);
+  if(!phone)await start.click();
+  assert.equal(await pins.count(),1);
+  assert.equal(await pins.first().textContent(),'1');
+  await page.screenshot({path:'artifacts/tour-target-'+name+'.png',scale:'css'});
+  await tour.locator('[data-next]').click();
+  await page.waitForFunction(()=>earth.branchView.stop===2&&document.querySelector('.branch-map button:not([hidden])')?.textContent==='2');
+  assert.equal(await pins.first().textContent(),'2');
+  assert.equal(await page.evaluate(()=>earth.branchView.playing),false);
+  assert.deepEqual(await page.evaluate(()=>earth.branchView.watches.map(f=>earth.branchView.pickable(f))),targets.map(t=>t.number===2));
+  assert.ok(await page.locator('#selection').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+  if(phone)await page.click('.branch-list [data-fit]');
+  else{
+    await tour.locator('[data-prev]').click();
+    if(deep)await tour.locator('[data-prev]').click();
+    await tour.locator('[data-prev]').click();
+    assert.equal(await page.evaluate(()=>earth.branchView.stop),targets.length);
+    await start.click();
+    await page.waitForFunction(()=>earth.branchView?.stop===null);
+  }
+  await ready();
+  await page.waitForFunction(n=>document.querySelectorAll('.branch-map button:not([hidden])').length===n,targets.length);
+  assert.equal(await pins.count(),targets.length);
   if(phone){
     await page.setViewportSize({width:844,height:390});
     await page.waitForFunction(()=>earth.container.clientWidth===844&&earth.branchView);
@@ -90,7 +129,9 @@ for(const phone of [false,true]){
   assert.equal(result.provider,({rules:'deterministic',astra:'codex',local:'ollama'})[brain],result.answer);
   assert.deepEqual(result.actions,[]);
   assert.equal(result.branchReference.sourceId,source.id);
-  assert.deepEqual(result.branchReference.targets.map(t=>t.key),targets.map(t=>t.key));
+  const sent=r.request().postDataJSON();
+  assert.deepEqual(result.branchReference.targets.map(t=>t.key),sent.branchKeys);
+  assert.equal(sent.branchKeys.length,targets.length);
   await helper.locator('section span').last().waitFor();
   assert.equal(await helper.locator('section span').count(),targets.length);
   assert.ok(await helper.evaluate(el=>el.scrollWidth<=el.clientWidth+1));

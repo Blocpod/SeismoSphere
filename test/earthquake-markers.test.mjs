@@ -1063,6 +1063,32 @@ test('globe picking selects the visible watch and respects the Earth, filters an
   assert.deepEqual(selected,[front,back]);
 });
 
+test('tour fits the actual depth endpoints inside the free pane across the dateline',()=>{
+ const event={lat:-20,lon:179.9,depth:571};
+ for(const [w,h,box] of [[320,690,{left:12,right:308,top:136,bottom:340}],
+     [1440,960,{left:325,right:1024,top:100,bottom:750}]]){
+   const camera=new THREE.PerspectiveCamera(40,w/h,.001,100);
+   camera.setViewOffset(w,h,0,0,w,h);
+   const earth=Object.assign(Object.create(Earth.prototype),{camera,container:{clientHeight:h},controls:{minDistance:1.2},
+     labelBounds:{left:0,right:w,top:0,bottom:h},depthScale:1,focus(p,d,flight,{depthFrame}){
+       this.depthFrame=depthFrame;
+       camera.position.setFromSphericalCoords(d,(90-p.lat)*Math.PI/180,(p.lon+90)*Math.PI/180);
+       camera.lookAt(0,0,0);camera.updateMatrixWorld();this.applyDepthFrame(1);
+     }});
+   earth.focusDepth(event,box);
+   assert.equal(earth.depthFrame.comparison,true);
+   const points=[1,1-event.depth/6371.0088].map(r=>{
+     const p=new THREE.Vector3().setFromSphericalCoords(r,(90-event.lat)*Math.PI/180,(90+event.lon)*Math.PI/180).project(camera);
+     const x=(1+p.x)*w/2,y=(1-p.y)*h/2;
+     assert.ok(x>box.left&&x<box.right&&y>box.top&&y<box.bottom);
+     return {x,y};
+   });
+   assert.ok(Math.abs(points[0].x-points[1].x)>80);
+   assert.ok(Math.abs(points[0].x+points[1].x-box.left-box.right)<.01);
+   assert.ok(Math.abs(points[0].y+points[1].y-box.top-box.bottom)<.01);
+ }
+});
+
 test('plate labels follow camera, projection and layer changes while idle frames leave the DOM alone',()=>{
  const camera=new THREE.PerspectiveCamera(35,1,.01,100);
  camera.position.z=4;camera.updateMatrixWorld();

@@ -24,6 +24,10 @@ The table shows which rules changed the ranking. Equal scores share a rank. **Fi
 
 ![Five modeled midpoint targets linked to one Fiji earthquake](docs/images/branch-comparison.png)
 
+Select **3D path tour** to inspect the targets one at a time. For deep earthquakes in X-ray view, the tour starts with a descent from the epicenter to the recorded depth. Then it frames each model path and its target. Use the arrows to step between stops, drag the globe to pause, or choose **Fit all** to return to the comparison. Scientific and reduced-motion views offer manual steps.
+
+![The tour isolates a Vanuatu midpoint path on the 3D globe](docs/images/branch-tour.png)
+
 Open **Ask about these targets** to explain the ranking, challenge the lead, or ask a question such as “Why did #1 outrank #5?” The score breakdown uses the recorded rules. The assistant adds its interpretation. Choose **Local AI** to run on the host PC, **Astra · ChatGPT** to send the comparison to your signed-in ChatGPT account, or **Rule evidence** to skip AI. The choice applies only to this comparison.
 
 ![Astra explaining a five-target comparison with the recorded score differences](docs/images/branch-copilot.png)

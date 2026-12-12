@@ -1,4 +1,5 @@
 import {surfaceVector} from './section-geometry.js';
+import {refreshedTarget} from './deep-context.js';
 
 const colors=['#5efae5','#ffc177','#c39bff','#ff869f','#77bcff','#d3f886','#ff97e2','#65dbff'];
 const radius=22;
@@ -106,7 +107,10 @@ export function compareBranches(earth,event,watches,{inspect,back,request,copilo
  const panel=document.querySelector('#selection'),list=document.createElement('section');
  list.className='branch-list';
  list.innerHTML=`<header><button class="secondary" data-back>‹ Source</button><strong></strong><button class="secondary" data-fit>Fit all</button></header>
-   <p></p><div class="branch-rows"></div><small>Model match is a rule score. Motion is illustrative. Select a target for its evidence.</small>`;
+   <p></p><div class="branch-tour">
+     <button data-prev aria-label="Previous tour stop">‹</button><button data-play></button><button data-next aria-label="Next tour stop">›</button>
+     <output hidden></output></div>
+   <div class="branch-rows"></div><small>Model match is a rule score. Motion is illustrative. Select a target for its evidence.</small>`;
  panel.append(list);panel.scrollTop=0;
  list.querySelector('strong').textContent=watches.length+' targets';
  list.querySelector('p').textContent='⊕  M'+event.mag.toFixed(1)+' · '+event.depth.toFixed(1)+' km · '+event.place;
@@ -122,8 +126,16 @@ export function compareBranches(earth,event,watches,{inspect,back,request,copilo
  const origin=document.createElementNS(ns,'g');
  origin.innerHTML='<circle r="9" fill="#092133" stroke="#c7faff" stroke-width="1.5"/><circle r="4" fill="#a7f7ff"/><path d="M0 -14V-7 M0 7V14 M-14 0H-7 M7 0H14" stroke="white"/>';
  svg.append(origin);
- let active=null,box,dirty=true;
+ const tour=list.querySelector('.branch-tour'),play=tour.querySelector('[data-play]'),caption=tour.querySelector('output');
+ const cursor=earth.selectionGroup.children.find(c=>c.userData.inspectionCursor);
+ const deep=!!(cursor&&earth.xray&&earth.camera.view?.enabled&&!earth.spatialView?.active);
+ const first=deep?0:1;
+ const depth=document.createElement('span');
+ depth.className='branch-depth';depth.hidden=true;overlay.append(depth);
+ let active=null,box,dirty=true,stop=null,playing=false,elapsed=0,last=null;
+ const motion=()=>!earth.reduced&&!earth.scientific&&!earth.capturing;
  function emphasize(row){
+   if(stop!==null)row=rows[stop-1]??null;
    if(active===row)return;
    active=row;
    for(const target of rows){
@@ -165,7 +177,7 @@ export function compareBranches(earth,event,watches,{inspect,back,request,copilo
      el.onclick=()=>{if(earth.branchView===view)inspect(f);};
    }
    line.setAttribute('stroke',color);
-   Object.assign(row,{button,line,pin,center:point(f.center,1.035)});
+   Object.assign(row,{name,button,line,pin,center:point(f.center,1.035)});
    for(const mesh of earth.forecastGroup.children){
      const data=mesh.userData;
      if(data.forecast===f)tint(mesh.material.uniforms.tint.value,color);
@@ -187,7 +199,10 @@ export function compareBranches(earth,event,watches,{inspect,back,request,copilo
    if(sheet.width>scene.width*.58)box.bottom=Math.min(box.bottom,sheet.top-scene.top-8);
    else if(sheet.left-scene.left<scene.width/2)box.left=Math.max(box.left,sheet.right-scene.left+6);
    else box.right=Math.min(box.right,sheet.left-scene.left-6);
-   if(move)earth.focusBranches(event,watches,box);
+   if(move){
+     if(stop===0)earth.focusDepth(event,box);
+     else earth.focusBranches(event,stop===null?watches:[rows[stop-1].watch],box);
+   }
    dirty=true;
  }
  const matrix=earth.camera.matrixWorld.clone(),projection=earth.camera.projectionMatrix.clone();
@@ -197,7 +212,22 @@ export function compareBranches(earth,event,watches,{inspect,back,request,copilo
      close();return;
    }
    const camera=earth.camera;
-   if(!dirty&&matrix.equals(camera.matrixWorld)&&projection.equals(camera.projectionMatrix))return;
+   if(playing&&!motion())pause();
+   if(play.dataset.motion!==String(motion()))syncTour();
+   if(playing&&!earth.targetCamera){
+     const now=performance.now();
+     elapsed+=Math.min(160,now-(last??now));last=now;
+     if(stop===0){
+       const t=Math.min(1,elapsed/1400);
+       earth.seekDepth(event.depth*t*t*(3-2*t));
+     }
+     if(elapsed>=(stop===0?2400:3500)){
+       if(stop===rows.length)replay();
+       else visit(stop+1,true);
+       return;
+     }
+   }else last=null;
+   if(!dirty&&stop!==0&&matrix.equals(camera.matrixWorld)&&projection.equals(camera.projectionMatrix))return;
    matrix.copy(camera.matrixWorld);projection.copy(camera.projectionMatrix);dirty=false;
    const {clientWidth:w,clientHeight:h}=earth.container;
    const project=pos=>{
@@ -205,11 +235,18 @@ export function compareBranches(earth,event,watches,{inspect,back,request,copilo
      const p=pos.clone().project(camera);
      return {x:(1+p.x)*w/2,y:(1-p.y)*h/2};
    };
-   const p=project(source);
+   const p=project(stop===0?source.clone().normalize():source);
    const visible=p.x>=box.left&&p.x<=box.right&&p.y>=box.top&&p.y<=box.bottom;
    origin.style.display=visible?'':'none';
    if(visible)origin.setAttribute('transform','translate('+p.x+' '+p.y+')');
-   const points=rows.map(row=>project(row.center)),places=placeBranches(points,box,p);
+   if(stop===0){
+     const q=project(cursor.position);
+     depth.hidden=q.x<box.left||q.x>box.right||q.y<box.top||q.y>box.bottom;
+     depth.textContent=(event.depth*earth.probeFraction).toFixed(1)+' km';
+     const x=Math.max(box.left,Math.min(box.right-86,q.x-42));
+     depth.style.transform='translate('+Math.round(x)+'px,'+Math.round(q.y>box.bottom-44?q.y-40:q.y+14)+'px)';
+   }
+   const points=rows.map(row=>stop===null||row.number===stop?project(row.center):{x:Infinity,y:Infinity}),places=placeBranches(points,box,p);
    rows.forEach(({pin,line},i)=>{
      const label=places[i],p=points[i];
      pin.hidden=!label;
@@ -220,6 +257,10 @@ export function compareBranches(earth,event,watches,{inspect,back,request,copilo
  }
  function close(retainFrame=false){
    if(earth.branchView!==view)return;
+   earth.controls.removeEventListener('start',pause);
+   if(retainFrame)view.resume={elapsed,fraction:earth.probeFraction};
+   if(stop===0)earth.seekDepth(event.depth);
+   if(stop!==null)finishPaths();
    view.scrollTop=panel.scrollTop;
    view.focus=list.contains(document.activeElement)?document.activeElement:null;
    earth.branchView=null;
@@ -239,24 +280,87 @@ export function compareBranches(earth,event,watches,{inspect,back,request,copilo
    line.userData.sourceHighlight&&line.userData.watch===watch&&line.userData.flow)).filter(group=>group.length);
  const illuminated=new Set(paths.map(group=>group[0].userData.watch));
  function light(f){
-   if(earth.scientific||earth.reduced||earth.capturing||!illuminated.has(f))return 0;
+   if(!motion()||!illuminated.has(f)||stop!==null&&active?.watch!==f)return 0;
    const t=(performance.now()-earth.routeHighlightStart-2200)/950;
    return t<0||t>1?0:Math.sin(Math.PI*t)**2;
  }
- const view={fit,update,close,event,watches,request,copilot,light,opacity:f=>!f||!watches.includes(f) ? .08 : !active||active.watch===f ? 1 : .19,
-   evidence:()=>({source:event.id,targets:rows.map(({watch,number,color,rank})=>({key:watch.key,number,color,rank,modelMatch:watch.modelMatch})),highlight:active?.number??null})};
+ function syncTour(){
+   play.dataset.motion=String(motion());
+   list.classList.toggle('at-depth',stop===0);
+   play.textContent=playing?'Ⅱ  Pause tour':!motion()?'Step through':stop===null?'▶  3D path tour':'▶  Resume tour';
+   caption.hidden=stop===null;
+   tour.style.setProperty('--accent',rows[stop-1]?.color??'#86eeff');
+   caption.textContent=stop===null?'':stop===0?'Source depth · '+event.depth.toFixed(1)+' km':
+     '#'+stop+' / '+rows.length+' · '+active.name+' · '+active.watch.modelMatch+'/100';
+   for(const row of rows){
+     row.button.classList.toggle('in-tour',row.number===stop);
+     if(row.rim)row.rim.material.opacity=stop!==null&&row.number!==stop ? .055 : active&&active!==row ? .18 : 1;
+   }
+ }
+ function pause(){
+   if(!playing)return;
+   playing=false;last=null;syncTour();
+   if(stop===0&&!motion())earth.seekDepth(event.depth);
+ }
+ function finishPaths(){
+   earth.routeHighlights=paths;
+   earth.routeHighlightStart=performance.now()-3200;
+   earth.advanceRouteHighlights();
+ }
+ function visit(number,auto=false,restore=false){
+   if(stop===0)earth.seekDepth(event.depth);
+   finishPaths();
+   stop=number;playing=auto&&motion();elapsed=0;last=null;
+   depth.hidden=true;
+   emphasize(null);syncTour();
+   if(!restore)fit();
+   if(stop===0)earth.seekDepth(playing?0:event.depth);
+   else if(!restore){
+     earth.routeHighlights=paths.filter(group=>group[0].userData.watch===active.watch);
+     earth.routeHighlightStart=performance.now()+(earth.targetCamera?620:0);
+     earth.advanceRouteHighlights();
+   }
+   dirty=true;earth.needsFrame=true;
+ }
+ const view={fit,update,close,event,watches,request,copilot,light,get stop(){return stop;},get playing(){return playing;},
+   pickable:f=>stop===null?watches.includes(f):active?.watch===f,
+   opacity:f=>stop!==null?(f&&active?.watch===f?1:.035):!f||!watches.includes(f) ? .08 : !active||active.watch===f ? 1 : .19,
+   evidence:()=>({source:event.id,tour:stop===null?null:{stop,playing},targets:rows.map(({watch,number,color,rank})=>({key:watch.key,number,color,rank,modelMatch:watch.modelMatch})),highlight:active?.number??null})};
  earth.branchView=view;
  earth.updateSourceHalos();
  list.querySelector('[data-back]').onclick=()=>{close();back();};
  function replay(){
+   if(stop===0)earth.seekDepth(event.depth);
+   stop=null;playing=false;depth.hidden=true;
+   emphasize(null);syncTour();
    fit();
    earth.routeHighlightStart=performance.now();
    earth.routeHighlights=paths;
    earth.advanceRouteHighlights();
  };
  list.querySelector('[data-fit]').onclick=replay;
+ earth.controls.addEventListener('start',pause);
+ tour.querySelector('[data-prev]').onclick=()=>visit(stop===null||stop===first?rows.length:stop-1);
+ function next(){visit(stop===null||stop===rows.length?first:stop+1);}
+ tour.querySelector('[data-next]').onclick=next;
+ play.onclick=()=>{
+   if(playing)pause();
+   else if(!motion())next();
+   else if(stop===null)visit(first,true);
+   else if(stop===0&&earth.probeFraction===1&&elapsed===0)visit(0,true);
+   else {playing=true;last=null;syncTour();earth.needsFrame=true;}
+ };
  if(previous){
    fit(false);
+   if(previous.stop!==null){
+     const target=refreshedTarget(watches,event,previous.watches[previous.stop-1]);
+     if(target||previous.stop===0&&deep){
+       visit(target?watches.indexOf(target)+1:0,previous.playing,true);
+       elapsed=previous.resume?.elapsed??0;
+       if(stop===0)earth.seekDepth((previous.resume?.fraction??1)*event.depth);
+     }
+     else replay();
+   }else syncTour();
    panel.scrollTop=previous.scrollTop;
    if(previous.focus?.isConnected)previous.focus.focus({preventScroll:true});
    previous=null;
