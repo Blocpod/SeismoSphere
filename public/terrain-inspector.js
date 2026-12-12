@@ -62,6 +62,16 @@ export function openTerrain(earth,event,events,cutoff,context){
  dialog.innerHTML=html;document.body.append(dialog);
  const find=s=>dialog.querySelector(s),view=find('.terrain-view'),status=find('.terrain-loading');
  find('h2').textContent=event.place||event.id;
+ if(context?.pair){
+   const {emsc,usgs,km}=context.pair;
+   find('h2').textContent='Compare reported origins';
+   const note=document.createElement('div');note.className='terrain-report';
+   note.textContent='EMSC '+emsc.depth.toFixed(2)+' km · USGS '+usgs.depth.toFixed(2)+' km · '+km.toFixed(2)+' km apart horizontally';
+   find('h2').after(note);
+   find('[data-near]').hidden=true;
+   find('[data-cut]').insertAdjacentHTML('afterend','<button class="secondary" data-pair-zoom>Zoom to pair</button>');
+   find('.terrain-help').textContent='Drag to rotate · depths at 1×';
+ }
  const fault=event.fault;
  if(fault){
    find('small').textContent='FAULT PROJECTION · GEM + ETOPO';
@@ -106,6 +116,7 @@ export function openTerrain(earth,event,events,cutoff,context){
    const received=Date.parse(manifest.receivedAt)>cutoff?' This terrain reference was received after the displayed catalog cutoff.':'';
    find('footer > details p').textContent=`NOAA ETOPO 2022 · 1′ cells${plan.interpolate?", bilinearly interpolated":""}, rounded to metres relative to EGM2008. Local azimuthal equidistant projection, ${plan.spacing.toFixed(2)} km between mesh vertices. The exposed surface includes seafloor. Zero is a shared visual reference. Catalog depth may use a different datum. Crust displays static one-degree CRUST1.0 averages. Each column stops at the visible terrain. Gaps above the model retain the depth grid. Terrain exaggeration moves only the top, so compare layers at 1×. Nearby points follow the active filters at ${new Date(cutoff).toISOString()}.${received}`;
    if(event.volcano)find('footer > details p').textContent+=' The triangle marks the source coordinates on the sampled terrain. The grid may smooth the summit. Nearby earthquakes do not establish a volcanic cause.';
+   if(context?.pair)find('footer > details p').textContent+=' Amber and cyan mark the original EMSC and USGS locations in this local projection. The line compares reported positions. It does not represent a route or establish event identity.';
    if(fault)find('footer > details p').textContent+=' Projection adapted from GEM, Styron & Pagani (2020), 2021-06-24 revision, CC BY-SA 4.0. The white trace is assumed at datum. Each segment dips independently toward the indicated side between the preferred seismicity limits. Bends may leave gaps or overlaps. Distances use the full model, including hidden panels. Proximity cannot identify a causative fault.'+(fault.omitted?' Segments without a clear dip side omitted: '+fault.omitted+'.':'');
    dispose=drawBlock({view,find,event,nearby,heights,plan,signal,context,cutoff,scientific:earth.scientific,reduced:earth.reduced});
    for(const control of dialog.querySelectorAll('.terrain-controls :is(button,select)'))control.disabled=false;
@@ -210,7 +221,8 @@ function errorVolume(shape,source,scientific){
 function drawBlock({view,find,event,nearby,heights,plan,signal,context,cutoff,scientific,reduced}){
  const {steps,stride,width,spacing}=plan,mid=steps/2,volcano=event.volcano,fault=event.fault;
  const deepest=heights.reduce((min,h)=>Math.min(min,h),0);
- const bottom=Math.max(width*.22,(fault?.lower??event.depth??0)+width*.09,-deepest*.01+width*.025);
+ const pair=context?.pair;
+ const bottom=Math.max(width*.22,Math.max(fault?.lower??event.depth??0,pair?.usgs.depth??0)+width*.09,-deepest*.01+width*.025);
  const renderer=new THREE.WebGLRenderer({alpha:true,antialias:true});
  renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));
  const canvas=renderer.domElement;
@@ -223,7 +235,9 @@ function drawBlock({view,find,event,nearby,heights,plan,signal,context,cutoff,sc
  controls.minPolarAngle=.06;controls.maxPolarAngle=Math.PI*.495;
  let volume=null,originActive=false,closeUp=false;
  const errorPanel=find('.origin-panel'),origin=find('[data-origin]'),zoom=find('[data-origin-zoom]');
+ const pairZoom=find('[data-pair-zoom]');
  function home(){
+   if(pairZoom)pairZoom.textContent='Zoom to pair';
    controls.target.set(0,-bottom*.33,0);
    closeUp=false;controls.maxZoom=5;zoom.textContent='Zoom to source';
    if(fault)camera.position.set(Math.sin(fault.heading)*1.8,1.24,Math.cos(fault.heading)*1.8).multiplyScalar(width).add(controls.target);
@@ -306,11 +320,34 @@ function drawBlock({view,find,event,nearby,heights,plan,signal,context,cutoff,sc
  halo.position.copy(source);halo.renderOrder=6;scene.add(halo);
  const stem=new THREE.Line(new THREE.BufferGeometry(),new THREE.LineDashedMaterial({color:0xffdc9a,dashSize:width*.012,gapSize:width*.006,transparent:true,depthTest:false}));
  stem.renderOrder=4;scene.add(stem);
+ let partner,connector,legs,corner,deltaLabels;
+ if(pair){
+   const {x,z}=plan.frame.project(pair.usgs);
+   partner=new THREE.Mesh(new THREE.SphereGeometry(1,24,16),new THREE.MeshBasicMaterial({
+     color:0x54eaff,transparent:true,depthTest:false,depthWrite:false
+   }));
+   partner.position.set(x,-pair.usgs.depth,z);partner.renderOrder=6;
+   connector=new THREE.Line(new THREE.BufferGeometry().setFromPoints([source,partner.position]),
+     new THREE.LineBasicMaterial({color:0xecffff,transparent:true,depthTest:false,depthWrite:false}));
+   connector.renderOrder=4;
+   corner=new THREE.Vector3(x,source.y,z);
+   legs=new THREE.Line(new THREE.BufferGeometry().setFromPoints([source,corner,partner.position]),
+     new THREE.LineDashedMaterial({color:0x92dff4,transparent:true,opacity:.76,depthTest:false,depthWrite:false}));
+   const dash=Math.max(.001,source.distanceTo(partner.position)/42);
+   legs.material.dashSize=dash;legs.material.gapSize=dash;legs.computeLineDistances();legs.renderOrder=3;
+   scene.add(partner,connector,legs);
+   deltaLabels=[[source,corner,pair.km,'horizontal'],[corner,partner.position,Math.abs(pair.depthKm),'depth']].map(([a,b,km,kind])=>{
+     const tag=document.createElement('div');tag.className='origin-delta';
+     tag.textContent=km.toFixed(2)+' km '+kind;view.append(tag);
+     return {tag,a,b,kind};
+   });
+   find('.terrain-summary').innerHTML='<b style="color:#ffae6b">● EMSC</b> &nbsp; <b style="color:#54eaff">● USGS</b>';
+ }
  const projection=fault?drawProjection(scene,renderer,fault,wallMaterial.uniforms.stepKm.value):null;
  if(fault)marker.visible=halo.visible=false;
  const cut=find('[data-cut]'),neighbors=find('[data-near]'),scale=find('select');
  const slider=find('.terrain-slice input'),distance=find('.terrain-slice output'),sweep=find('[data-sweep]');
- const initialRow=volcano||fault?steps:mid,initialGain=volcano&&!scientific?5:1;
+ const initialRow=partner?Math.min(steps,mid+Math.ceil(Math.max(0,partner.position.z)/spacing)+1):volcano||fault?steps:mid,initialGain=volcano&&!scientific?5:1;
  slider.max=steps;slider.value=initialRow;slider.disabled=false;scale.value=initialGain;
  sweep.hidden=reduced;sweep.disabled=false;
  const label=find('.terrain-source'),north=find('.terrain-north'),bar=find('.terrain-scale');
@@ -322,6 +359,23 @@ function drawBlock({view,find,event,nearby,heights,plan,signal,context,cutoff,sc
    halo.quaternion.copy(camera.quaternion);
    if(volcano)marker.quaternion.copy(camera.quaternion);
    const pixels=w*camera.zoom/(camera.right-camera.left);
+   if(partner){
+     partner.scale.setScalar(5/pixels);
+     marker.scale.setScalar(5/(pixels*width*.011));
+     halo.scale.setScalar(5/(pixels*width*.011));
+     camera.updateMatrixWorld();
+     for(const {tag,a,b,kind} of deltaLabels){
+       const p=a.clone().project(camera),q=b.clone().project(camera);
+       const horizontal=kind==='horizontal';
+       const x=w*(2+p.x+q.x)/4+(horizontal?0:(p.x>0?1:-1)*54);
+       const y=h*(2-p.y-q.y)/4+(horizontal?(p.y>0?-18:18):0);
+       tag.hidden=!legs.visible||Math.hypot((p.x-q.x)*w,(p.y-q.y)*h)<100||x<0||x>w||y<30||y>h-26;
+       if(!tag.hidden){
+         tag.style.left=Math.max(64,Math.min(w-64,x))+'px';
+         tag.style.top=y+'px';
+       }
+     }
+   }
    if(volume){
     volume.visible=originActive&&slider.valueAsNumber>=mid;
     const scale=volume.visible?Math.min(1,4/(pixels*width*.011)):1;
@@ -428,7 +482,11 @@ function drawBlock({view,find,event,nearby,heights,plan,signal,context,cutoff,sc
    if(!clouds.visible||!picker.value||Number(picker.value)>=count)pick(-1);
    if(!fault){
      marker.visible=halo.visible=rows>=mid;
-     label.hidden=ring.visible||rows<mid;
+     label.hidden=!!pair||ring.visible||rows<mid;
+     if(partner){
+       partner.visible=partner.position.z<=z+1e-7;
+       legs.visible=connector.visible=marker.visible&&partner.visible;
+     }
    }
    if(picker.length>count+1)picker.length=count+1;
    for(let i=picker.length-1;i<count;i++){
@@ -437,7 +495,7 @@ function drawBlock({view,find,event,nearby,heights,plan,signal,context,cutoff,sc
    }
    find('.terrain-note').textContent=(!fault&&rows<mid?'Selection outside cut. ':'')+
      `Depth grid every ${wallMaterial.uniforms.stepKm.value} km. `+
-     (neighbors.getAttribute('aria-pressed')==='true'?(nearby.length?`${count} of ${nearby.length} nearby earthquakes shown through terrain. `:'No earthquakes in this area match the active filters. '):'')+
+     (partner?(partner.visible?'USGS inside cut. ':'USGS outside cut. '):neighbors.getAttribute('aria-pressed')==='true'?(nearby.length?`${count} of ${nearby.length} nearby earthquakes shown through terrain. `:'No earthquakes in this area match the active filters. '):'')+
      'Depths stay at 1×.';
    stem.visible=!fault&&!volcano&&rows>=mid;
    render();
@@ -534,6 +592,22 @@ function drawBlock({view,find,event,nearby,heights,plan,signal,context,cutoff,sc
    neighbors.setAttribute('aria-pressed',String(neighbors.getAttribute('aria-pressed')!=='true'));slice();
  };
  scale.onchange=rebuild;
+ if(partner)pairZoom.onclick=()=>{
+   stop();slider.value=initialRow;
+   if(closeUp){home();slice();return;}
+   closeUp=true;pairZoom.textContent='Zoom out';
+   controls.target.lerpVectors(source,partner.position,.5);
+   const delta=partner.position.clone().sub(source);
+   const normal=new THREE.Vector3(-delta.z,0,delta.x);
+   if(normal.lengthSq()<1e-12)normal.z=1;
+   if(normal.z<0)normal.negate();
+   normal.normalize();normal.y=.22;
+   camera.position.copy(controls.target).addScaledVector(normal,width*2);
+   const span=Math.min(camera.top,camera.right);
+   controls.maxZoom=1000;
+   camera.zoom=THREE.MathUtils.clamp(span*.95/Math.max(delta.length(),.05),1,controls.maxZoom);
+   camera.updateProjectionMatrix();controls.update();slice();
+ };
  find('[data-home]').onclick=()=>{stop();pick(-1);crust.reset();slider.value=initialRow;scale.value=initialGain;home();rebuild();};
  canvas.onkeydown=e=>{
    if(e.key==='Home'){e.preventDefault();home();render();return;}

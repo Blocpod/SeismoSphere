@@ -1,4 +1,5 @@
 import {commonComparison,addComparisonModels} from './common-comparison.mjs';
+import {CatalogLinks} from './catalog-links.mjs';
 import {assessSwarm} from './swarm-assessment.mjs';
 import {boundaryReference} from './boundary-context.mjs';
 import {runProspectiveChecks} from './prospective-checks.mjs';
@@ -57,6 +58,7 @@ process.chdir(path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..'));
 const defaults=JSON.parse(readFileSync('config/default.json','utf8'));
 let routes=JSON.parse(readFileSync('config/routes.json','utf8'));
 const store=new Store(process.env.SEISMO_DB??'data/seismosphere.sqlite');
+const catalogLinks=new CatalogLinks(store);
 store.db.exec("CREATE TABLE IF NOT EXISTS common_comparisons(id TEXT PRIMARY KEY,body TEXT NOT NULL); CREATE TRIGGER IF NOT EXISTS frozen_common_update BEFORE UPDATE ON common_comparisons BEGIN SELECT RAISE(ABORT,'Comparisons are immutable'); END; CREATE TRIGGER IF NOT EXISTS frozen_common_delete BEFORE DELETE ON common_comparisons BEGIN SELECT RAISE(ABORT,'Comparisons are immutable'); END;");
 store.db.exec(`CREATE TABLE IF NOT EXISTS calibration_runs(id TEXT PRIMARY KEY,created_at INTEGER,body TEXT NOT NULL); CREATE TRIGGER IF NOT EXISTS frozen_calibration_update BEFORE UPDATE ON calibration_runs BEGIN SELECT RAISE(ABORT,'Calibration runs are immutable'); END; CREATE TRIGGER IF NOT EXISTS frozen_calibration_delete BEFORE DELETE ON calibration_runs BEGIN SELECT RAISE(ABORT,'Calibration runs are immutable'); END;`);
 const detectionReviews=new DetectionReviews(store);
@@ -210,6 +212,13 @@ const handler=async(req,res)=>{
     if(p==='/api/randomization-job')return send(res,200,randomizations.get(q.get('id')));
     if(p==='/api/randomization-export'){res.setHeader('Content-Disposition','attachment; filename="seismosphere-randomization.json"');return send(res,200,randomizations.export(q.get('id')));}
     if(p==='/api/import-jobs')return send(res,200,{activeId:importJobs.active?.id??null,jobs:importJobs.summaries()});
+    if(p==='/api/catalog-links'&&req.method==='GET')return send(res,200,catalogLinks.queue({
+      end:numberParam(q,'end',null),offset:numberParam(q,'offset',0)
+    }));
+    if(p==='/api/catalog-links-export'&&req.method==='GET'){
+      res.setHeader('Content-Disposition','attachment; filename="seismosphere-catalog-reviews.json"');
+      return send(res,200,catalogLinks.export(numberParam(q,'end',null)));
+    }
     if(p==='/api/import-export'){const id=q.get('id');res.setHeader('Content-Disposition','attachment; filename="seismosphere-import.json"');return send(res,200,{job:importJobs.summary(importJobs.get(id)),receipts:importJobs.receipts(id),policy:'Query coverage records successful catalog retrieval, not earthquake detection completeness. Historical data contains later revisions; receipt times are from this installation.'});}
     if(p==='/api/events'){const asOf=numberParam(q,'asOf',Date.now());const mode=q.get('mode')??'catalog-replay';const events=store.workspaceEvents({provider:config.catalogProvider,asOf,start:numberParam(q,'start',asOf-30*DAY),strict:mode==='strict'});return send(res,200,{events,asOf,mode,feed,catalogProvider:config.catalogProvider});}
     if(p==='/api/analysis'){
@@ -297,6 +306,7 @@ const handler=async(req,res)=>{
       if(p==='/api/weekly-volcanoes-refresh'){await body(req);const result=await weeklyVolcanoes.refresh({force:true});broadcast({type:'weekly-volcanoes'});return send(res,200,result);}
       if(p==='/api/volcano-status-refresh'){await body(req);const result=await volcanoStatus.refresh({force:true});broadcast({type:'volcano-status'});return send(res,200,result);}
       let b=await body(req);
+      if(p==='/api/catalog-links')return send(res,201,catalogLinks.save(b,req.access.local?'This PC':req.access.name));
       if(p==='/api/common-comparison'){
         const row=store.db.prepare('SELECT body FROM statistical_runs WHERE id=?').get(String(b.etasId??''));if(!row)throw new Error('Choose a saved spatial ETAS fit');
         const etas=JSON.parse(row.body),o=etas.fit.options,end=o.end+7*DAY;

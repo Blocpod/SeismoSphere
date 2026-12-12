@@ -6,6 +6,10 @@ The goal remains active. Do not describe this research build as the complete six
 
 ## Verified implementation
 
+USGS and EMSC comparison opened in Edge and phone-sized Windows WebKit. The archive held 25 EMSC earthquakes in the 31-day window ending September 7, 2026. Of these, 23 had one USGS candidate and two had none within 90 seconds and 120 km. The 3D comparison of EMSC 20260907_0000266 and USGS us7000tf1q showed 9.54 km of horizontal separation and a 12.51 km depth difference. The controls fit at 320 × 690 with no horizontal overflow or WebGL errors.
+
+A separate test database accepted a decision through the browser, retained both reports in a single group and reproduced the exported SHA-256 checksum. The unmodified local workspace had zero reviews and 9,607 independent reports in that export, including 25 EMSC records. The full suite passed 347 tests. The review queue uses the latest archive and has no effect on replay or forecast inputs.
+
 The D-SPF source pulse passed the 343-test suite. Edge at 1440 × 960 captured a draft citing USGS us6000ug1q. The exported JSON recorded a 1,075.257 km chord and 956.979 km radius at 89%. The matching SVG labeled the model shell. The recorded clip reached the same endpoint, with a radius for each submitted frame. Independent SHA-256 checks matched the downloaded figure evidence, recording evidence and video. Windows WebKit at 320 × 690 opened at full radius with reduced motion, allowed manual scrubbing and kept the timeline separate from the shell controls at 844 × 390. Closing the view returned to the surface. Browser checks reported no WebGL errors.
 
 Edge at 1440 × 960 and Windows WebKit at 320 × 690 opened the Americas from the command bar, rendered earthquake rings, then selected the deepest visible earthquake, USGS us7000u5im at 601.711 km. During replay the depth ruler followed the 3D cursor and reached the fixed catalog tick. The WebGL contexts reported no errors. Landscape checks at 844 × 390 and 640 × 360 kept the slab model and probe controls visible. These were browser checks on Windows. The full suite passed 340 tests.

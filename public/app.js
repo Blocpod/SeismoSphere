@@ -39,6 +39,7 @@ import {setupFlight} from './flight.js';
 import {Faults} from './faults.js';
 import {SpatialLayer,setupSpatialLab} from './spatial-lab.js';
 import {setupImports} from './imports.js';
+import {setupCatalogLinks} from './catalog-links.js';
 import {setupLearnedLab} from './learned-lab.js';
 import {setupCompletenessLab} from './completeness-lab.js';
 import {Instruments} from './instruments.js';
@@ -1059,6 +1060,7 @@ $('#play').onclick=()=>{
 };
 $('#settings-form').onsubmit=async e=>{e.preventDefault();const form=e.target,fd=new FormData(form),c={};for(const [k,v]of fd)c[k]=['triggerDepth','minMagnitude','lookbackDays','windowDays','radiusKm','magnitudeTolerance','deepEscalation'].includes(k)?Number(v):v;c.autoForecast=form.elements.autoForecast.checked;c.rules=Object.fromEntries($$('[data-rule]').map(el=>[el.dataset.rule,el.checked]));try{await api('config',c);$('#settings-result').textContent='Configuration saved. Existing issued forecasts retain their original settings.';await load();}catch(err){$('#settings-result').textContent=err.message;}};
 setupImports({api,onComplete:load});
+setupCatalogLinks({api,earth,canWrite:()=>deviceRole!=='viewer'});
 function openReplay(value,strict){
  const t=Date.parse(value+'Z');
  if(!Number.isFinite(t)||t>Date.now())return toast('Choose a valid past UTC time.',true);

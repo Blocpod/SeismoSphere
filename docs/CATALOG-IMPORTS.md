@@ -1,5 +1,17 @@
 # Durable historical catalog imports
 
+## Compare reports
+
+Open **Research → Compare USGS & EMSC** to compare the latest archived earthquake revisions across both providers. The archive view has its own UTC end date and does not follow Earth replay. The selected date is inclusive. Each page lists up to 50 EMSC reports, newest first. The candidate search uses a 90-second origin-time difference and 120 km surface separation, including across midnight and the date line. Those limits are local review settings. They do not establish event identity. Reports may be absent because of import coverage, magnitude thresholds, revisions or different classifications.
+
+Signed differences use USGS minus EMSC. Magnitudes may use different scales. **Zoom to pair** uses an azimuthal equidistant projection centered on EMSC. Orange marks EMSC, cyan marks USGS. The dashed lines separate the horizontal and depth differences. The solid line shows the offset in this projection. Reported depths share a visual zero even if the provider datums differ.
+
+Only the host and paired controllers may save decisions. Each review preserves the two source revisions, decision, reason, device name, receipt times and previous decision ID. A confirmed report cannot be linked to another current report until its earlier link is released. A revision or deletion invalidates the old link for export. The historical entry remains intact.
+
+**Export reviews** downloads the complete history and current status. **Export 31-day catalog** includes that history plus groups and independent reports. A confirmed group contains both reports if either member is within the window. The independent list includes unresolved, unmatched and distinct reports. Counting this list as unique earthquakes would overstate what was verified. Both downloads include a SHA-256 checksum over the canonical evidence JSON. Neither changes an observation, forecast or replay.
+
+## Import history
+
 Research → Historical catalog starts a persistent job. Choose USGS or EMSC, an elapsed interval from 1900 onward (up to 50 years), a minimum magnitude, and global or regional rectangle scope. West > east wraps across the dateline. Pause and Resume retain completed chunks. Cancel ends the job without deleting observations. Closing a browser has no effect on the job; unfinished running jobs resume when the backend restarts. Explicitly paused jobs remain paused.
 
 One sequential queue uses the existing SQLite store and Node fetch/AbortController. Requests span at most 31 days. Dense intervals are bisected when the provider reports its result cap; no capped response is accepted as coverage. Temporary network/408/429/5xx failures receive up to four attempts with exponential delay and Retry-After support (bounded to one day). Other failures stop at the first unfinished interval for inspection and manual resume. A request has a 45-second timeout and an 80 MB response-body limit. No new dependency or external queue service is required.

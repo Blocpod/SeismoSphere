@@ -225,6 +225,16 @@ A focused watch sheet keeps the globe in view while providing magnitude filters,
 
 > **Research status:** Actively developed experimental software. Model-match scores are not calibrated earthquake probabilities, and configured pressure-transfer routes remain illustrative unless documented as source-traced. This is not an official warning system. See the [implementation status and remaining work](docs/BUILD-STATUS.md).
 
+## Compare USGS and EMSC reports
+
+Choose **Research → Compare USGS & EMSC**. The review opens on the latest 31 days of imported EMSC reports. Choose a candidate to compare origin time, coordinates, depth, magnitude scale and local receipt time. **Compare in 3D → Zoom to pair** shows the two reported locations in an ETOPO cutaway.
+
+![USGS and EMSC origin comparison in the research workspace](docs/images/catalog-comparison.png)
+
+[View the zoomed 3D comparison on mobile](docs/images/catalog-comparison-mobile.png)
+
+Record a reason and mark the pair as the same earthquake, different earthquakes or unresolved. A provider revision calls for another review. The 31-day export groups confirmed pairs and retains each source report. Forecasts still use the configured single provider. See [how the review works](docs/CATALOG-IMPORTS.md#compare-reports).
+
 ## From rupture source to inspectable stress
 
 ![Verified Illapel static-stress samples at 10 km model depth in the Earth X-ray view](docs/images/static-stress-earth.png)
@@ -304,7 +314,9 @@ The hash chain detects local alteration relative to its retained head. It is not
 
 ## Still required by the full brief
 
-Evaluation of Unreal / Cesium for the visual quality target; continuous overturned-branch topology beyond the working Slab2 regional grids, uncertainty volumes and curved profiles; canonical craton-route integration beyond the implemented Hasterok reference and global volcanic report coverage beyond the Smithsonian weekly reports, Holocene reference and refreshed USGS U.S. status feed, phase analysis and broader network acceptance beyond the working archive/SeedLink waveform inspector, and measured subsurface geometry beyond the local fault projections; an authenticated canonical Dutchsinse route map; region/completeness validation beyond the working diagnostics and temporal/spatial ETAS experiments; stress models; event-graph/transformer discovery and analogue models beyond the working weekly cell-graph count model; prospective calibration and skill significance; cross-provider identity reconciliation; physical acceptance of secure phone access; physical XR acceptance and full in-headset research workflows; deployment/installer hardening and sustained device testing. These are not represented by fake active controls or fabricated results. See [the acceptance checklist](docs/BUILD-STATUS.md).
+The graphics assessment still includes evaluating Unreal and Cesium against the current renderer. Other engineering work includes deployment hardening, additional stress models, regional ETAS validation and transformer-based analogue research.
+
+Further work includes continuous overturned-branch geometry for subduction models, additional global volcano reports and seismic networks, and measured subsurface fault geometry. The Dutchsinse corridor layer still needs an authenticated route map. Research checks remain open for catalog completeness across regions, event-graph discovery, prospective calibration and skill significance. The USGS and EMSC comparison currently supports human review and grouped exports. Combined-provider model inputs remain disabled. Physical phone and XR acceptance, in-headset workflows and sustained device testing also remain open. See [the acceptance checklist](docs/BUILD-STATUS.md).
 
 ## Data and privacy
 
