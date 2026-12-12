@@ -1,5 +1,5 @@
 import {stressLegend} from './stress-geometry.js';
-export const eventMarkerLegend='EVENT SHAPES · Circles: earthquakes · Diamonds: other / unknown catalog types · Color: depth';
+export const eventMarkerLegend='Circles: earthquakes · Diamonds: other / unknown types · Color: depth · Gold rim: watch source';
 export function slabSurfaceLegend(slab){
  if(!slab)return [];
  return [`SLAB2 · ${slab.region} · STATIC MODEL · DEPTH ${slab.depthScale}×${slab.depthScale>1?' EXAGGERATED':''}`,...(slab.uncertaintyEnvelope?['ENVELOPE: DEPTH ±1 PDF STANDARD DEVIATION · NOT A CONFIDENCE INTERVAL']:[])];

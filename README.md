@@ -10,7 +10,7 @@
 
 ![SeismoSphere desktop interface showing a cinematic 3D Earth, live earthquake catalog, model watches and replay timeline](docs/images/live-earth-desktop.png)
 
-**Live Earth, in context.** Rotate the globe, inspect earthquake depths, follow configured paths and move through time. Observation markers and experimental watch regions stay visually distinct, with source information available for inspection.
+Use **Fly to…** to center the Americas, a region or a tectonic plate while keeping the current time and filters. Earthquake rings show relative magnitude and depth. A gold rim identifies an earthquake cited by a visible model watch. Select the earthquake and choose **Trace model paths** to inspect its link to the watch.
 
 ## Features at a glance
 

@@ -26,6 +26,7 @@ export function setupWorkbench(earth){
       <dt><i class="dot purple"></i> Deep earthquake</dt><dd>More than 300 km deep</dd>
       <dt>◇ Other event</dt><dd>Non-earthquake or unknown catalog type</dd>
       <dt><i class="ring"></i> Model watch</dt><dd>Select an amber forecast area to inspect its magnitude range, time window and evidence.</dd>
+      <dt>◎ Watch source</dt><dd>A gold rim around an earthquake links it to a displayed model watch. Select the earthquake and choose Trace model paths to inspect the link.</dd>
       <dt>Model intensity contours</dt><dd>In Scientific view, lines mark 0.25, 0.50 and 0.75 on the unitless watch field. Nearby watches can overlap.</dd>
       <dt>△ Volcano</dt><dd>Peach marks a reference volcano. USGS status markers use aviation colors. Teal marks a Smithsonian activity report.</dd>
     </dl>
@@ -39,5 +40,47 @@ export function setupWorkbench(earth){
   function sync(){const states=state(),count=states.filter(([,on])=>on).length+(earth.geology?.curvedPath?1:0)+(earth.spatialLayer?.active?1:0),hypotheses=earth.field.visible||earth.pathGroup.visible||earth.forecastGroup.visible||!!earth.spatialLayer?.active;for(const [id,on]of states){const b=controls.get(id);if(!b)continue;const value=String(on);if(b.getAttribute('aria-pressed')!==value)b.setAttribute('aria-pressed',value);b.classList.toggle('active',on);}const disabled=!!earth.geology?.section||!!earth.geology?.curvedPath||!!earth.spatialLayer?.active;if(watches.disabled!==disabled)watches.disabled=disabled;watches.title=disabled?'Watch volumes are hidden in this section or statistical view':'';summary.textContent=`Layers & key · ${count} · ${hypotheses?'hypotheses shown':'observations & reference'}`;summary.classList.toggle('hypotheses',hypotheses);summary.setAttribute('aria-label',`${count} displayed layers. ${hypotheses?'Experimental hypotheses are shown. ':''}Inspect the map symbol key, layers and sources.`);notes.hidden=!captions.some(c=>!c.hidden);}
   let scheduled=false;const schedule=()=>{if(scheduled)return;scheduled=true;requestAnimationFrame(()=>{scheduled=false;sync();});};const observer=new MutationObserver(schedule);for(const control of controls.values())observer.observe(control,{attributes:true,attributeFilter:['class','aria-pressed','disabled']});for(const caption of [...captions,...inspector.children])observer.observe(caption,{attributes:true,attributeFilter:['hidden'],childList:true,subtree:true});
   document.addEventListener('click',schedule);document.addEventListener('change',schedule);const reposition=()=>{for(const {panel,button}of Object.values(panels))if(panel.matches(':popover-open'))position(panel,button);};window.addEventListener('resize',reposition);window.visualViewport?.addEventListener('resize',reposition);window.visualViewport?.addEventListener('scroll',reposition);sync();
+  // Camera presets only move the viewpoint. Keep the active cutoff, filters and overlays.
+  const camera=document.createElement('select');
+  camera.id='camera-destination';
+  camera.setAttribute('aria-label','Fly to a region or tectonic plate');
+  camera.add(new Option('Fly to…',''));
+  const destinations=[];
+  function addViews(label,views){
+    const group=document.createElement('optgroup');
+    group.label=label;
+    for(const view of views){
+      const option=new Option(view.name,String(destinations.length));
+      group.append(option);
+      destinations.push(view);
+    }
+    camera.append(group);
+  }
+  addViews('Regions',[
+    {name:'Americas',lat:12,lon:-95,global:true},
+    {name:'Alaska & Aleutians',lat:56,lon:-157},
+    {name:'Western North America',lat:40,lon:-119},
+    {name:'Central America & Caribbean',lat:16,lon:-82},
+    {name:'Andes',lat:-22,lon:-71},
+    {name:'Pacific Rim',lat:8,lon:178,global:true},
+    {name:'Japan & Kuril Islands',lat:41,lon:144},
+    {name:'Indonesia',lat:-4,lon:119},
+    {name:'Fiji & Tonga',lat:-20,lon:-177},
+    {name:'New Zealand',lat:-41,lon:174},
+    {name:'Mediterranean',lat:37,lon:19},
+    {name:'Himalayas',lat:29,lon:86},
+    {name:'East African Rift',lat:-3,lon:35}
+  ]);
+  addViews('Tectonic plates',earth.labelPoints.map(({el,lat,lon})=>({
+    name:el.textContent.toLowerCase().replace(/\b\w/g,c=>c.toUpperCase()),lat,lon,global:true
+  })));
+  camera.onchange=()=>{
+    const view=destinations[camera.value];
+    if(!view)return;
+    earth.focus(view,view.global?earth.baseDistance:1+(earth.baseDistance-1)*0.46,false,{regional:true});
+    camera.value='';
+  };
+  document.querySelector('.scene-heading').prepend(camera);
   earth.workbench={sync};
+  earth.resize();
 }

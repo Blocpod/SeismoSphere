@@ -17,6 +17,21 @@ test('small earthquakes retain outlined surface markers on both hemispheres',()=
     for(const scientific of [false,true]){
       earth.scientific=scientific;earth.setEvents(events,0);
       const projected=earth.eventGroup.children.find(p=>p.userData.projection);
+      assert.equal(earth.eventGroup.children.filter(p=>p.isPoints).length,1);
+      assert.equal(projected.material.blending,THREE.NormalBlending);
+      assert.deepEqual([...projected.geometry.index.array],[2,1,0]);
+      earth.forecasts=[{sources:['Chile']}];
+      earth.forecastGroup=new THREE.Group();
+      earth.updateSourceHalos();
+      projected.onBeforeRender();
+      assert.deepEqual([...projected.geometry.attributes.watchSource.array],[1,0,0]);
+      assert.equal(projected.material.uniforms.showSources.value,1);
+      earth.forecastGroup.visible=false;
+      projected.onBeforeRender();
+      assert.equal(projected.material.uniforms.showSources.value,0);
+      earth.forecasts=[];
+      earth.updateSourceHalos();
+      assert.deepEqual([...projected.geometry.attributes.watchSource.array],[0,0,0]);
       assert.equal(projected.geometry.attributes.position.count,3);
       assert.equal(projected.material.uniforms.earthquakeOutline.value,scientific?0:1);
       projected.userData.events.forEach((event,i)=>{
@@ -27,6 +42,30 @@ test('small earthquakes retain outlined surface markers on both hemispheres',()=
     }
     earth.clear(earth.eventGroup);
   }finally{delete globalThis.document;}
+});
+
+test('surface picking uses screen distance, ignores the far side and respects nearby volcanoes',()=>{
+ const camera=new THREE.PerspectiveCamera(35,1,.01,100);
+ camera.position.z=4;
+ camera.updateMatrixWorld();
+ const rect={left:10,top:5,width:400,height:400};
+ const earth=Object.assign(Object.create(Earth.prototype),{
+  camera,eventGroup:new THREE.Group(),renderer:{domElement:{getBoundingClientRect:()=>rect}},
+  weeklyVolcanoes:{group:{visible:true},displayed:[{id:'report',lat:0,lon:-86}]}
+ });
+ const points=new THREE.Points(new THREE.BufferGeometry());
+ points.geometry.setAttribute('position',new THREE.Float32BufferAttribute([0,0,-1.009,0,0,1.009],3));
+ points.userData={projection:true,events:[{id:'far'},{id:'near'}]};
+ earth.eventGroup.add(points);
+ const tap={pointerType:'touch',clientX:210,clientY:205};
+ const hit=earth.nearestEarthquake(tap,rect);
+ assert.equal(hit.event.id,'near');
+ assert.equal(earth.pickVolcano(tap,hit.distance),false);
+ assert.equal(earth.nearestEarthquake({...tap,clientX:230},rect).event.id,'near');
+ assert.equal(earth.nearestEarthquake({...tap,clientX:230,pointerType:'mouse'},rect),null);
+ points.visible=false;
+ assert.equal(earth.nearestEarthquake(tap,rect),null);
+ earth.clear(earth.eventGroup);
 });
 
 test('deep inspection cursor descends without moving observations and cancels with selection',()=>{
@@ -221,6 +260,31 @@ test('resizing updates event shader scales outside the main event group',()=>{
  const scene=new THREE.Scene(),nested=new THREE.Group(),uniform={value:1};nested.add(new THREE.Points(new THREE.BufferGeometry(),new THREE.ShaderMaterial({uniforms:{pixelScale:uniform}})));scene.add(nested);
  const earth=Object.assign(Object.create(Earth.prototype),{scene,container:{clientWidth:800,clientHeight:600},renderer:{setSize(){},getPixelRatio:()=>2},camera:new THREE.PerspectiveCamera(35,1,.1,100),controls:{}});earth.camera.position.z=4;
  earth.resize();assert.ok(Math.abs(uniform.value-1200/(2*Math.tan(35*Math.PI/360)))<1e-9);
+});
+
+test('global camera fits the globe between panels and controls after rotation and resize',()=>{
+ const camera=new THREE.PerspectiveCamera(35,1,.01,100);
+ camera.position.z=4;
+ const nodes={'.event-panel':{offsetLeft:20,offsetWidth:295},'.globe-legend':{offsetTop:675},
+  '.command-wrap':{offsetTop:204},'.scene-layer-summary':{offsetLeft:136,offsetWidth:180}};
+ const container={parentElement:{querySelector:key=>nodes[key]}};
+ const earth=Object.assign(Object.create(Earth.prototype),{container,renderer:{setSize(){}},camera,controls:{}});
+ for(const [w,h,toolbar,bounds] of [
+  [1440,860,{offsetLeft:1041,offsetTop:179},[315,10,1041,675]],
+  [390,716,{offsetTop:489},[0,52,390,489]],
+  [844,262,{offsetLeft:20,offsetWidth:265,offsetTop:60},[316,10,844,204]]
+ ]){
+  nodes['.globe-toolbar']=toolbar;
+  Object.assign(container,{clientWidth:w,clientHeight:h});
+  earth.resize();
+  camera.updateMatrixWorld();
+  const center=new THREE.Vector3().project(camera);
+  const x=(center.x+1)*w/2,y=(1-center.y)*h/2;
+  const radius=h/(2*Math.tan(camera.fov*Math.PI/360)*Math.sqrt(camera.position.lengthSq()-1));
+  const [left,top,right,bottom]=bounds;
+  assert.ok(x-radius>left&&x+radius<right&&y-radius>top&&y+radius<bottom);
+  assert.ok(Math.abs(2*radius-Math.min(right-left,bottom-top)+26)<1e-6);
+ }
 });
 
 test('globe picking selects the visible watch and respects the Earth, filters and layer toggle',()=>{
