@@ -123,6 +123,14 @@ The replay shows observations in sequence. The time between frames does not repr
 
 ### Follow an earthquake below the surface
 
+![Depth shell highlighting the 455–655 km band across the Pacific in X-ray](docs/images/depth-shell.png)
+
+[View the depth shell on a phone-sized display](docs/images/depth-shell-mobile.png)
+
+Open **Layers → Depth shell** to sweep the visible catalog in X-ray. The blue grid marks the chosen depth. The histogram shows event counts on a logarithmic scale. Drag the slider, then choose a range from ±5 to ±100 km. Events outside that band fade. Lines join matching events deeper than 300 km to the reference surface.
+
+**Next** visits matching events in descending magnitude. **Explore this depth on Earth** centers the band on the selected event, rounded to the nearest kilometer. Depth exaggeration changes the display only. The count uses original catalog depths, including when the shell reaches the core limit and disappears.
+
 ![True-depth cutaway centered on a 601.7 km deep earthquake south of Fiji](docs/images/earthquake-cutaway.png)
 
 Choose **Deep** in the events list and select an earthquake. The X-ray view connects the epicenter on the surface to the earthquake’s recorded depth. Switch between west–east and south–north profiles to explore nearby events and USGS Slab2 reference contours.

@@ -7,6 +7,7 @@ import {measureWatch} from './watch-geometry.js';
 import {showDeepContext,sourceWatches,refreshedTarget} from './deep-context.js';
 import {showCrustContext} from './crust-context.js';
 import {depthRuler} from './depth-ruler.js';
+import {setupDepthShell} from './depth-shell.js';
 import {setupEventSection} from './event-section.js';
 import {freshCatalog,setupLiveEvents} from './live-events.js';
 import {RadialSpacing} from './radial-spacing.js';
@@ -394,6 +395,11 @@ function updateDepthReadout(){
  $('#inspect-depth').textContent=earth.xray&&!section?'Surface view':'Inspect depth';
  $('#inspect-scale').value=String(earth.depthScale);
  $('#inspect-scale').disabled=!!section;
+ const shell=$('#inspect-shell'),band=earth.depthShell?.evidence;
+ if(shell){
+   shell.disabled=!!section;
+   if(band)note.textContent+=' · Depth band '+band.center+' ± '+band.halfWidth+' km';
+ }
 }
 if(earth)earth.onDepthChange=updateDepthReadout;
 function refreshEventInspection(){
@@ -445,6 +451,7 @@ function selectEvent(e,pointIds=[]){
  </section>
  <div class="event-view"><button id="inspect-depth" class="secondary"></button><select id="inspect-scale" aria-label="Globe depth scale">${$('#depth-scale').innerHTML}</select></div>
  <p id="event-projection" role="status"></p>
+ <button id="inspect-shell" class="secondary full">Explore this depth on Earth</button>
  ${earth.relief?'<button id="terrain-block" class="secondary full">Explore 3D terrain ↗</button><button id="inspect-terrain" class="secondary full">Zoom to epicenter terrain</button><p id="terrain-reading" role="status" class="watch-note" hidden></p>':''}
  <button class="secondary full" id="end-inspection">Clear selection</button>`:depthRuler(e.depth)}
  <p class="muted">Catalog ID · ${esc(e.sourceId)} · ${esc(e.status)}<br>Observed here · ${date(e.observedAt)}</p></div>
@@ -462,6 +469,10 @@ function selectEvent(e,pointIds=[]){
    finally{terrain.disabled=false;}
  };
  if($('#inspect-depth')){
+   $('#inspect-shell').onclick=()=>{
+     if(earth.mobile)$('#selection').hidden=true;
+     earth.depthShell.open(e);
+   };
    $('#end-inspection').onclick=()=>{clearSelection();earth.renderer.domElement.focus({preventScroll:true});};
    $('#inspect-depth').onclick=()=>{
      const inspect=!earth.xray||earth.geology.section||!!earth.geology.curvedPath;
@@ -983,6 +994,7 @@ if(earth)setupFieldExplorer(earth,{
    earth.focus(point,2.25);
  }
 });
+if(earth)setupDepthShell(earth,selectEvent);
 setupWorkbench(earth);
 setupRandomizationLab({api,toast});
 setupCalibration({api});

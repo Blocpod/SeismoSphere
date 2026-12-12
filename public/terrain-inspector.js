@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {resizeDisplay,presentDisplay} from './webgl-display.js';
 import {OrbitControls} from '/vendor/OrbitControls.js';
 import {regionalManifest,loadTiles} from './regional-grid.js';
 import {terrainPlan,fillTerrain,terrainObservations} from './terrain-profile.js';
@@ -269,6 +270,7 @@ function drawBlock({view,find,event,nearby,heights,plan,signal,scientific,reduce
      readout.classList.toggle('outside',Math.max(Math.abs(point.x),Math.abs(point.y))>1);
    }
    renderer.render(scene,camera);
+   presentDisplay(renderer);
    const p=source.clone().project(camera);
    const offscreen=Math.abs(p.y)>1;
    label.classList.toggle('outside',offscreen);
@@ -281,7 +283,7 @@ function drawBlock({view,find,event,nearby,heights,plan,signal,scientific,reduce
  }
  function resize(){
    const w=view.clientWidth,h=view.clientHeight;if(!w||!h)return;
-   renderer.setSize(w,h,false);
+   resizeDisplay(renderer,w,h,false);
    const size=Math.max(fault?width*.45+bottom*.6:width*.43+bottom*.35,width*.73*h/w);
    camera.left=-size*w/h;camera.right=-camera.left;camera.top=size;camera.bottom=-size;
    camera.updateProjectionMatrix();render();

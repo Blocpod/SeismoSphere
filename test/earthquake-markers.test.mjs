@@ -9,6 +9,7 @@ import {pulseForecasts} from '../public/forecast-pulse.js';
 
 // Exercise the real geometry builder without constructing a browser/WebGL renderer.
 const source=readFileSync(new URL('../public/globe.js',import.meta.url),'utf8')
+  .replace("'./webgl-display.js'",JSON.stringify(new URL('../public/webgl-display.js',import.meta.url).href))
   .replace("'./watch-geometry.js'",JSON.stringify(new URL('../public/watch-geometry.js',import.meta.url).href))
   .replace("'three'",JSON.stringify(new URL('../public/vendor/three.module.js',import.meta.url).href))
   .replace("'./event-colors.js'",JSON.stringify(new URL('../public/event-colors.js',import.meta.url).href))

@@ -50,6 +50,8 @@ export function setupWorkbench(earth){
   descriptions[network.id]='Show direction and waypoints on model paths. Select a path on Earth to trace it.';
   groups.layers.find(([,ids])=>ids.includes('paths-toggle'))[1].splice(1,0,network.id);
   toolbar.append(network);
+  groups.layers[0][1].splice(1,0,'depth-shell-open');
+  descriptions['depth-shell-open']='Sweep a depth range in X-ray. The chart counts displayed events on a log scale. Faint markers lie outside the band.';
   const controls=new Map([...toolbar.querySelectorAll('button')].map(b=>[b.id,b])),panels={};
   for(const [name,sections]of Object.entries(groups)){
     const button=document.createElement('button');button.id=name+'-open';button.setAttribute('popovertarget',name+'-panel');button.setAttribute('aria-label',name==='layers'?'Earth layers':'Earth tools');button.innerHTML=`<svg class="orbit-icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-${name}"/></svg> <span>${name==='layers'?'Layers':'Tools'}</span>`;
@@ -69,6 +71,7 @@ export function setupWorkbench(earth){
     <dl>
       <dt class="event-key-label"></dt><dd class="event-key-bands"></dd>
       <dt>◇ Other event</dt><dd>Non-earthquake or unknown catalog type</dd>
+      <dt>Depth shell</dt><dd>The blue grid marks the center depth. Bright events fall within the chosen range. Lines connect events deeper than 300 km to the reference surface. Next visits matching events in descending magnitude. The shell hides when exaggeration reaches the core clamp.</dd>
       <dt><i class="ring"></i> Model watch</dt><dd>Overlapping watches appear fainter in cinematic view. Select an amber area to inspect its magnitude range, time window and evidence.</dd>
       <dt>◎ Watch source</dt><dd>A gold rim around an earthquake links it to a displayed model watch. Select the earthquake and choose a linked target to trace its path.</dd>
       <dt>Plate boundaries</dt><dd>Pink traces mark PB2002 boundaries tagged as subduction. Blue traces show the remaining boundaries. Both are static reference geometry. Ocean shading uses the NOAA ETOPO 2022 seafloor grid when available.</dd>
@@ -97,8 +100,11 @@ export function setupWorkbench(earth){
   const captions=[...document.querySelectorAll('.field-caption,.fault-caption,.station-caption,.mechanism-caption,.volcano-caption,.craton-caption,.gnss-caption,.relief-caption,.slab-surface-caption,.volcano-activity-caption,.weekly-volcanoes-caption,.stress-source-caption')];for(const caption of captions)notes.querySelector('.source-notes').append(caption);
   const inspector=document.createElement('aside');inspector.className='scene-inspector';inspector.setAttribute('aria-label','Active Earth inspection');for(const node of document.querySelectorAll('.geology-caption,.spatial-caption,.flight-panel,.section-pickbar,.sonification-panel,.gnss-selection,.recording-panel'))inspector.append(node);document.querySelector('#workspace').append(inspector);
   function position(panel,button){const viewport=window.visualViewport,width=viewport?.width??innerWidth,height=viewport?.height??innerHeight,left=viewport?.offsetLeft??0,top=viewport?.offsetTop??0,rect=button.getBoundingClientRect(),w=Math.min(480,width-24),above=rect.top-top-20,below=top+height-rect.bottom-20,useAbove=above>=below;panel.style.width=w+'px';panel.style.maxHeight=Math.max(120,useAbove?above:below)+'px';panel.style.left=Math.max(left+12,Math.min(left+width-w-12,rect.left+rect.width/2-w/2))+'px';panel.style.top=useAbove?'auto':rect.bottom+10+'px';panel.style.bottom=useAbove?innerHeight-rect.top+10+'px':'auto';}
-  function state(){return [['lithosphere-open',!!earth.lithosphere?.group.children.some(mesh=>mesh.visible)],['stress-open',!!earth.stressLayer?.group.visible],['weekly-volcanoes-open',!!earth.weeklyVolcanoes?.group.visible],['volcano-activity-open',!!earth.volcanoActivity?.group.visible],['slab-surfaces-open',!!earth.slabSurfaces?.group.visible],['relief-open',!!earth.relief?.enabled],['plates-toggle',earth.plates.visible],['slabs-toggle',!!earth.geology?.slabsEnabled],['section-toggle',!!earth.geology?.section],['faults-open',!!earth.faults?.enabled],['cratons-open',!!earth.cratons?.group.visible],['gnss-open',!!earth.geodesy?.group.visible],['instruments-open',!!earth.instruments?.group.visible],['mechanisms-open',!!earth.mechanisms?.group.visible],['volcanoes-open',!!earth.volcanoes?.group.visible],['paths-toggle',earth.pathGroup.visible],['field-toggle',earth.field.visible],['watches-toggle',earth.forecastGroup.visible]];}
+  function state(){return [['depth-shell-open',!!earth.depthShell?.evidence],['lithosphere-open',!!earth.lithosphere?.group.children.some(mesh=>mesh.visible)],['stress-open',!!earth.stressLayer?.group.visible],['weekly-volcanoes-open',!!earth.weeklyVolcanoes?.group.visible],['volcano-activity-open',!!earth.volcanoActivity?.group.visible],['slab-surfaces-open',!!earth.slabSurfaces?.group.visible],['relief-open',!!earth.relief?.enabled],['plates-toggle',earth.plates.visible],['slabs-toggle',!!earth.geology?.slabsEnabled],['section-toggle',!!earth.geology?.section],['faults-open',!!earth.faults?.enabled],['cratons-open',!!earth.cratons?.group.visible],['gnss-open',!!earth.geodesy?.group.visible],['instruments-open',!!earth.instruments?.group.visible],['mechanisms-open',!!earth.mechanisms?.group.visible],['volcanoes-open',!!earth.volcanoes?.group.visible],['paths-toggle',earth.pathGroup.visible],['field-toggle',earth.field.visible],['watches-toggle',earth.forecastGroup.visible]];}
   function sync(){
+    const shell=controls.get('depth-shell-open');
+    const hideShell=!!earth.geology?.section||!!earth.geology?.curvedPath||!!earth.spatialLayer?.active;
+    if(shell&&shell.disabled!==hideShell)shell.disabled=hideShell;
     const hideNetwork=earth.scientific||!earth.pathGroup.visible;
     if(network.disabled!==hideNetwork)network.disabled=hideNetwork;
     const showNetwork=earth.pathNetwork&&!hideNetwork;
