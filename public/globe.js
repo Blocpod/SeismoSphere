@@ -6,19 +6,54 @@ function position(p,r=1){return new THREE.Vector3(r*Math.cos(p.lat*RAD)*Math.cos
 function dest(p,b,km){const d=km/R,br=b*RAD,la=p.lat*RAD,lo=p.lon*RAD;const lat=Math.asin(Math.sin(la)*Math.cos(d)+Math.cos(la)*Math.sin(d)*Math.cos(br));return {lat:lat/RAD,lon:(lo+Math.atan2(Math.sin(br)*Math.sin(d)*Math.cos(la),Math.cos(d)-Math.sin(la)*Math.sin(lat)))/RAD};}
 function markerTexture(){const c=document.createElement('canvas');c.width=c.height=64;const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(32,32,12,0,Math.PI*2);ctx.fill();return new THREE.CanvasTexture(c);}
 function glowTexture(){const c=document.createElement('canvas');c.width=c.height=128;const ctx=c.getContext('2d'),g=ctx.createRadialGradient(64,64,0,64,64,64);g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.1,'rgba(255,255,255,.95)');g.addColorStop(.23,'rgba(255,255,255,.38)');g.addColorStop(.55,'rgba(255,255,255,.07)');g.addColorStop(1,'rgba(255,255,255,0)');ctx.fillStyle=g;ctx.fillRect(0,0,128,128);return new THREE.CanvasTexture(c);}
+export const homeView=Object.freeze({lat:4,lon:151});
 export class Earth {
   constructor(container,onSelect,onSelectForecast){
     this.onSelectForecast=onSelectForecast;
     this.container=container;this.onSelect=onSelect;this.depthScale=1;this.labelsEnabled=true;this.xray=false;this.scientific=false;this.events=[];this.forecasts=[];this.selected=null;this.motionPreference=matchMedia('(prefers-reduced-motion: reduce)');this.reduced=this.motionPreference.matches;
     this.renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,powerPreference:'high-performance'});this.renderer.setPixelRatio(Math.min(devicePixelRatio,innerWidth<820?1.5:2));this.renderer.setClearColor(0x050a10,0);this.renderer.outputColorSpace=THREE.SRGBColorSpace;this.renderer.toneMapping=THREE.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.15;container.appendChild(this.renderer.domElement);
     this.renderer.domElement.tabIndex=0;this.renderer.domElement.setAttribute('role','group');this.renderer.domElement.setAttribute('aria-label','Interactive Earth. Arrow keys rotate; plus and minus zoom; Home resets the view. Hold Shift for larger rotation steps.');this.renderer.domElement.addEventListener('keydown',event=>this.navigateKeyboard(event));
-    this.scene=new THREE.Scene();this.camera=new THREE.PerspectiveCamera(35,1,.01,100);this.camera.position.copy(position({lat:20,lon:143},3.35));
+    this.scene=new THREE.Scene();this.camera=new THREE.PerspectiveCamera(35,1,.01,100);this.camera.position.copy(position(homeView,3.35));
     this.controls=new OrbitControls(this.camera,this.renderer.domElement);this.controls.enableDamping=!this.reduced;this.controls.dampingFactor=.055;this.controls.enablePan=false;this.controls.minDistance=1.2;this.controls.maxDistance=6;this.controls.rotateSpeed=.45;this.controls.zoomSpeed=.6;this.controls.autoRotateSpeed=.18;
-    this.scene.add(new THREE.AmbientLight(0x9dc9ef,.5));this.sun=new THREE.DirectionalLight(0xffefd8,2.65);this.sun.position.copy(position({lat:28,lon:-150},5));this.scene.add(this.sun);const fill=new THREE.DirectionalLight(0x498dce,.55);fill.position.set(-2,-1,3);this.scene.add(fill);
+    this.scene.add(new THREE.AmbientLight(0x9dc9ef,.5));this.sun=new THREE.DirectionalLight(0xffefd8,2.65);this.sun.position.copy(position({lat:29,lon:-128},5));this.scene.add(this.sun);const fill=new THREE.DirectionalLight(0x498dce,.55);fill.position.set(-2,-1,3);this.scene.add(fill);
     const loader=new THREE.TextureLoader();const highResolution=innerWidth>820&&this.renderer.capabilities.maxTextureSize>=8192;const map=loader.load(highResolution?'/assets/earth-8k.jpg':'/assets/earth.jpg');map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=this.renderer.capabilities.getMaxAnisotropy();
     this.surfaceMaterial=new THREE.MeshPhongMaterial({map,normalMap:loader.load('/assets/earth-normal.jpg'),normalScale:new THREE.Vector2(.35,.35),specularMap:loader.load('/assets/earth-specular.jpg'),specular:new THREE.Color(0x182f42),shininess:45,transparent:true,opacity:1});
     this.night=loader.load('/assets/earth-night.jpg');this.night.colorSpace=THREE.SRGBColorSpace;
-    this.surfaceMaterial.onBeforeCompile=shader=>{this.nightShader=shader;shader.uniforms.nightMap={value:this.night};shader.uniforms.sunWorld={value:this.sun.position.clone().normalize()};shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 worldN;').replace('#include <beginnormal_vertex>','#include <beginnormal_vertex>\nworldN=normalize(mat3(modelMatrix)*normal);');shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nuniform sampler2D nightMap;uniform vec3 sunWorld;varying vec3 worldN;').replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n#ifdef USE_MAP\nfloat nightSide=1.0-smoothstep(-0.12,0.35,dot(normalize(worldN),sunWorld));totalEmissiveRadiance+=texture2D(nightMap,vMapUv).rgb*nightSide*1.5;\n#endif\n');};
+    this.oceanDepth={value:null};
+    this.surfaceMaterial.onBeforeCompile=shader=>{
+      this.nightShader=shader;
+      shader.uniforms.nightMap={value:this.night};
+      shader.uniforms.sunWorld={value:this.sun.position.clone().normalize()};
+      shader.uniforms.depthGrid=this.oceanDepth;
+      shader.vertexShader=shader.vertexShader
+        .replace('#include <common>','#include <common>\nvarying vec3 worldN;')
+        .replace('#include <beginnormal_vertex>','#include <beginnormal_vertex>\nworldN=normalize(mat3(modelMatrix)*normal);');
+      shader.fragmentShader=shader.fragmentShader
+        .replace('#include <common>','#include <common>\nuniform sampler2D nightMap,depthGrid;uniform vec3 sunWorld;varying vec3 worldN;')
+        .replace('#include <emissivemap_fragment>',`
+          #include <emissivemap_fragment>
+          #ifdef USE_MAP
+            float solar=dot(normalize(worldN),sunWorld);
+            float nightSide=1.0-smoothstep(-0.15,0.45,solar);
+            vec3 urban=texture2D(nightMap,vMapUv).rgb;
+            totalEmissiveRadiance+=urban*vec3(3.4,2.45,1.8)*nightSide;
+            #ifdef USE_SPECULARMAP
+              float depth=texture2D(depthGrid,vMapUv).r;
+              vec2 texel=1.0/vec2(textureSize(depthGrid,0));
+              float gradient=texture2D(depthGrid,vMapUv+texel).r-texture2D(depthGrid,vMapUv-texel).r;
+              float water=specularStrength*smoothstep(0.0,0.012,depth);
+              float shelf=1.0-smoothstep(0.02,0.48,depth);
+              float slope=clamp(gradient*3.2,-0.65,0.9);
+              vec3 basin=mix(vec3(0.005,0.033,0.095),vec3(0.001,0.006,0.024),smoothstep(0.25,0.64,depth));
+              vec3 sea=mix(basin,vec3(0.009,0.122,0.18),shelf*shelf);
+              diffuseColor.rgb=mix(diffuseColor.rgb,sea,water*0.84);
+              diffuseColor.rgb*=1.0+slope*water;
+              totalEmissiveRadiance+=sea*(0.10+0.08*slope)*water;
+              specularStrength*=0.35;
+            #endif
+          #endif
+        `);
+    };
     this.cinematicMaterial=this.surfaceMaterial;this.scientificMaterial=new THREE.MeshBasicMaterial({map,transparent:true,toneMapped:false});
     this.surface=new THREE.Mesh(new THREE.SphereGeometry(1,192,128),this.surfaceMaterial);this.scene.add(this.surface);
     this.clouds=new THREE.Mesh(new THREE.SphereGeometry(1.008,96,64),new THREE.ShaderMaterial({uniforms:{cloudMap:{value:loader.load('/assets/earth-clouds.jpg')},sun:{value:this.sun.position.clone().normalize()},opacity:{value:.78}},vertexShader:'varying vec2 tex;varying vec3 n;void main(){tex=uv;n=normalize(mat3(modelMatrix)*normal);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',fragmentShader:'uniform sampler2D cloudMap;uniform vec3 sun;uniform float opacity;varying vec2 tex;varying vec3 n;void main(){float c=smoothstep(0.24,0.9,texture2D(cloudMap,tex).b);float light=0.32+0.68*max(0.0,dot(normalize(n),sun));gl_FragColor=vec4(vec3(0.78,0.89,1.0)*light,c*opacity);}',transparent:true,depthWrite:false}));this.scene.add(this.clouds);
@@ -61,14 +96,28 @@ export class Earth {
         void main(){
           float altitude=rayRadius()-1.0;
           if(altitude<0.0)discard;
-          float density=exp(-altitude*100.0)*(1.0-smoothstep(0.035,0.055,altitude));
+          float density=(0.72*exp(-altitude*92.0)+0.28*exp(-altitude*26.0))*(1.0-smoothstep(0.05,0.115,altitude));
           float day=daylight();
-          gl_FragColor=vec4(mix(vec3(0.08,0.22,0.48),vec3(0.38,0.72,1.0),day),density*mix(0.32,0.9,day));
+          gl_FragColor=vec4(mix(vec3(0.08,0.22,0.48),vec3(0.38,0.72,1.0),day),density*mix(0.49,0.95,day));
         }`,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending
     });
-    this.halo=new THREE.Mesh(new THREE.SphereGeometry(1.055,128,80),haloMaterial);
+    this.halo=new THREE.Mesh(new THREE.SphereGeometry(1.115,128,80),haloMaterial);
     this.scene.add(this.atmosphere,this.halo);
-    const stars=[];let seed=71;const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};for(let i=0;i<2200;i++){const v=new THREE.Vector3(rand()-.5,rand()-.5,rand()-.5).normalize().multiplyScalar(25+rand()*20);stars.push(...v.toArray());}const sg=new THREE.BufferGeometry();sg.setAttribute('position',new THREE.Float32BufferAttribute(stars,3));this.stars=new THREE.Points(sg,new THREE.PointsMaterial({size:.028,color:0x9abbd2,transparent:true,opacity:.62,sizeAttenuation:true}));this.scene.add(this.stars);
+    const stars=[],colors=[];
+    let seed=71;
+    const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+    for(let i=0;i<9800;i++){
+      const latitude=Math.asin(rand()*2-1),angle=rand()*2*Math.PI,distance=24+rand()*18;
+      stars.push(distance*Math.cos(latitude)*Math.cos(angle),distance*Math.sin(latitude),distance*Math.cos(latitude)*Math.sin(angle));
+      const brightness=.055+.9*Math.pow(rand(),5);
+      colors.push(brightness*.67,brightness*.85,brightness);
+    }
+    const sg=new THREE.BufferGeometry();
+    sg.setAttribute('position',new THREE.Float32BufferAttribute(stars,3));
+    sg.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+    this.stars=new THREE.Points(sg,new THREE.PointsMaterial({size:.15,vertexColors:true,map:glowTexture(),transparent:true,opacity:.86,sizeAttenuation:true,depthWrite:false}));
+    this.stars.renderOrder=-1;
+    this.scene.add(this.stars);
     this.grid=new THREE.Group();const gm=new THREE.LineBasicMaterial({color:0x5b9bb7,transparent:true,opacity:.06});for(let lat=-60;lat<=60;lat+=30){const pts=[];for(let lon=-180;lon<=180;lon+=2)pts.push(position({lat,lon},1.003));this.grid.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),gm));}for(let lon=-180;lon<180;lon+=30){const pts=[];for(let lat=-90;lat<=90;lat+=2)pts.push(position({lat,lon},1.003));this.grid.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),gm));}this.scene.add(this.grid);
     this.plates=new THREE.Group();this.eventGroup=new THREE.Group();this.forecastGroup=new THREE.Group();this.pathGroup=new THREE.Group();this.selectionGroup=new THREE.Group();this.scene.add(this.plates,this.eventGroup,this.forecastGroup,this.pathGroup,this.selectionGroup);this.glow=glowTexture();this.disc=markerTexture();this.loadPlates();
     // One packed uniform per possible target under the engine's 40-watch limit.
@@ -108,7 +157,7 @@ export class Earth {
       transparent:true,depthWrite:false,blending:THREE.AdditiveBlending
     }));
     this.scene.add(this.field);
-    this.coordinates=document.querySelector('#coordinates');this.labels=document.createElement('div');this.labels.className='plate-labels';container.appendChild(this.labels);this.labelPoints=[['EURASIAN PLATE',47,93],['PACIFIC PLATE',8,-155],['AUSTRALIAN PLATE',-28,129],['PHILIPPINE SEA PLATE',21,132],['NORTH AMERICAN PLATE',52,-118],['NAZCA PLATE',-25,-98],['AFRICAN PLATE',8,21],['SOUTH AMERICAN PLATE',-10,-52]].map(([name,lat,lon])=>{const el=document.createElement('span');el.textContent=name;this.labels.appendChild(el);return {el,lat,lon,p:position({lat,lon},1.014)};});
+    this.coordinates=document.querySelector('#coordinates');this.labels=document.createElement('div');this.labels.className='plate-labels';container.appendChild(this.labels);this.labelPoints=[['EURASIAN PLATE',46,106],['PACIFIC PLATE',9,-166],['AUSTRALIAN PLATE',-28,129],['PHILIPPINE SEA PLATE',21,132],['NORTH AMERICAN PLATE',52,-118],['NAZCA PLATE',-25,-98],['AFRICAN PLATE',8,21],['SOUTH AMERICAN PLATE',-10,-52]].map(([name,lat,lon])=>{const el=document.createElement('span');el.textContent=name;this.labels.appendChild(el);return {el,lat,lon,p:position({lat,lon},1.014)};});
     this.raycaster=new THREE.Raycaster();this.raycaster.params.Points.threshold=.016;let start;this.renderer.domElement.addEventListener('pointerdown',e=>{start=[e.clientX,e.clientY];this.targetCamera=null;});this.renderer.domElement.addEventListener('pointerup',e=>{if(this.spatialView?.active)return;if(!start||Math.hypot(e.clientX-start[0],e.clientY-start[1])>6)return;const rect=container.getBoundingClientRect();const pointer=new THREE.Vector2((e.clientX-rect.left)/rect.width*2-1,-(e.clientY-rect.top)/rect.height*2+1);this.raycaster.setFromCamera(pointer,this.camera);if(this.onSurfacePick){const p=this.relief?.enabled?this.raycaster.intersectObject(this.surface,false).find(h=>!this.geology?.section||!this.geology.planes.every(plane=>plane.distanceToPoint(h.point)<0))?.point:this.raycaster.ray.intersectSphere(new THREE.Sphere(new THREE.Vector3(),1),new THREE.Vector3());if(p)this.onSurfacePick({lat:Math.asin(p.y/p.length())/RAD,lon:Math.atan2(-p.z,p.x)/RAD});return;}
       if(this.stressLayer?.pick(e))return;
       const hit=this.nearestEarthquake(e,rect);
@@ -135,7 +184,7 @@ export class Earth {
     if(event.key==='ArrowLeft')lon-=step;if(event.key==='ArrowRight')lon+=step;
     if(event.key==='ArrowUp')lat+=step;if(event.key==='ArrowDown')lat-=step;
     if(event.key==='+'||event.key==='=')distance=r/1.12;if(event.key==='-'||event.key==='_')distance=r*1.12;
-    if(event.key==='Home'){lat=20;lon=143;distance=this.baseDistance;}
+    if(event.key==='Home'){({lat,lon}=homeView);distance=this.baseDistance;}
     this.camera.position.copy(position({lat:Math.max(-89,Math.min(89,lat)),lon},Math.max(this.controls.minDistance,Math.min(this.controls.maxDistance,distance))));this.controls.update();
   }
   resize(){
@@ -179,7 +228,96 @@ export class Earth {
       if(scale)scale.value=focalLength*this.renderer.getPixelRatio();
     });
   }
-  async loadPlates(){try{const j=await(await fetch('/assets/plates.json')).json();const mat=new THREE.LineBasicMaterial({color:0x54d5f5,transparent:true,opacity:.62});for(const f of j.features){for(const line of f.geometry.type==='MultiLineString'?f.geometry.coordinates:[f.geometry.coordinates]){const points=line.map(c=>position({lat:c[1],lon:c[0]},1.005));this.plates.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(points),mat));}}}catch(e){console.warn('Plate data unavailable',e);}}
+  async loadPlates(){
+    try{
+      const data=await (await fetch('/assets/plates.json')).json();
+      const lines=data.features.flatMap(({geometry:g})=>g.type==='MultiLineString'?g.coordinates:[g.coordinates]);
+      const traces=lines.map(line=>line.map(([lon,lat])=>position({lat,lon},1.005)));
+      const mesh=this.ribbon(traces,0x4ec4ff,.76);
+      if(this.geology?.section){
+        mesh.material.clippingPlanes=this.geology.planes;
+        mesh.material.clipIntersection=true;
+      }
+      this.plates.add(mesh);
+    }catch(e){console.warn('Plate data unavailable',e);}
+  }
+  // Expand each centerline in screen space, keeping the same apparent width at
+  // different zoom levels. Each trace is independent, including across ±180°.
+  ribbon(traces,color,opacity,flow=null){
+    const vertices=[],indices=[],tangents=[],coords=[],tangent=new THREE.Vector3();
+    for(const points of traces){
+      const offset=vertices.length/3;
+      for(let i=0;i<points.length;i++){
+        tangent.subVectors(points[Math.min(i+1,points.length-1)],points[Math.max(i-1,0)]).normalize();
+        for(const side of [-1,1]){
+          vertices.push(...points[i].toArray());
+          tangents.push(...tangent.toArray());
+          coords.push(side,flow?THREE.MathUtils.lerp(flow.from,flow.to,i/(points.length-1)):0);
+        }
+      }
+      // Indices stay local to the current trace. No line between plate features.
+      for(let i=offset;i+3<vertices.length/3;i+=2)indices.push(i,i+1,i+2,i+2,i+1,i+3);
+    }
+    const geometry=new THREE.BufferGeometry();
+    geometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
+    geometry.setAttribute('along',new THREE.Float32BufferAttribute(tangents,3));
+    geometry.setAttribute('uv',new THREE.Float32BufferAttribute(coords,2));
+    geometry.setIndex(indices);
+    const uniforms={
+      viewport:{value:new THREE.Vector4()},tint:{value:new THREE.Color(color)},alpha:{value:opacity},
+      width:{value:1},cinematic:{value:false},clock:{value:-1},converge:{value:!!flow?.converge}
+    };
+    const material=new THREE.ShaderMaterial({
+      uniforms,transparent:true,opacity,depthWrite:false,side:THREE.DoubleSide,forceSinglePass:true,clipping:true,
+      vertexShader:`
+        #include <clipping_planes_pars_vertex>
+        uniform vec4 viewport;
+        uniform float width;
+        attribute vec3 along;
+        varying vec2 coord;
+        void main(){
+          coord=uv;
+          vec4 mvPosition=modelViewMatrix*vec4(position,1.0);
+          vec4 p=projectionMatrix*mvPosition;
+          vec4 d=projectionMatrix*modelViewMatrix*vec4(along,0.0);
+          vec2 axis=(d.xy*p.w-p.xy*d.w)*viewport.zw;
+          vec2 normal=vec2(-axis.y,axis.x)/max(length(axis),0.00001);
+          p.xy+=normal*uv.x*width*2.0*p.w/viewport.zw;
+          gl_Position=p;
+          #include <clipping_planes_vertex>
+        }`,
+      fragmentShader:`
+        #include <clipping_planes_pars_fragment>
+        uniform vec3 tint;
+        uniform float alpha,clock;
+        uniform bool cinematic,converge;
+        varying vec2 coord;
+        void main(){
+          #include <clipping_planes_fragment>
+          float r=abs(coord.x);
+          float edge=max(fwidth(coord.x)*0.55,0.01);
+          float core=1.0-smoothstep(0.145-edge,0.145+edge,r);
+          float pulse=0.0;
+          if(clock>=0.0){
+            float progress=converge?1.0-abs(2.0*coord.y-1.0):coord.y;
+            float phase=fract(progress-clock+0.5)-0.5;
+            pulse=exp(-abs(phase)*(phase<0.0?10.0:62.0));
+          }
+          float glow=cinematic?pow(1.0-min(r,1.0),2.5)*(0.27+0.65*pulse):0.0;
+          vec3 light=mix(tint,vec3(1.0),pulse*0.88*core);
+          gl_FragColor=vec4(light,alpha*min(1.0,core+glow));
+          #include <colorspace_fragment>
+        }`
+    });
+    const mesh=new THREE.Mesh(geometry,material);
+    mesh.onBeforeRender=renderer=>{
+      renderer.getCurrentViewport(uniforms.viewport.value);
+      uniforms.cinematic.value=!this.scientific;
+      uniforms.width.value=(this.scientific?3.8:flow?5.0:4.2)*renderer.getPixelRatio();
+      uniforms.clock.value=flow&&!this.scientific&&!this.reduced?performance.now()/3200%1:-1;
+    };
+    return mesh;
+  }
   clear(group){if(group===this.selectionGroup){delete group.userData.reviewEvent;this.resolvedWatch=null;}for(const child of [...group.children]){group.remove(child);child.traverse(part=>{part.geometry?.dispose();if(part.material&&!part.userData.sharedMaterial){for(const material of Array.isArray(part.material)?part.material:[part.material])material.dispose();}});}}
   setEvents(events,asOf,replayMode=null){
     if(this.spatialLayer?.active&&Math.abs(asOf-this.spatialLayer.report.fit.options.end)>1)this.spatialLayer.clear();
@@ -346,7 +484,7 @@ export class Earth {
     wallMesh.userData.forecast=f;this.forecastGroup.add(wallMesh);
     const verts=[];for(let i=0;i<96;i++){const a=position(dest(f.center,i/96*360,f.radiusKm),1.012),b=position(dest(f.center,(i+1)/96*360,f.radiusKm),1.012),c=position(f.center,1.009);verts.push(...a.toArray(),...b.toArray(),...c.toArray());}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));const capMesh=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:tint??0xe4ae65,transparent:true,opacity:faded?.02:.075,side:THREE.DoubleSide,depthWrite:false}));
     capMesh.userData.forecast=f;this.forecastGroup.add(capMesh);
-    this.drawForecastPath(this.pathGroup,f.path??[],tint,faded?.14:outcome?.95:.62);
+    this.drawForecastPath(this.pathGroup,f.path??[],tint,faded?.14:outcome?.95:.86,outcome?null:f.kind);
   }this.syncPresentation();}
   pickForecast(){
     if(!this.forecastGroup.visible||!this.onSelectForecast)return false;
@@ -360,8 +498,27 @@ export class Earth {
     this.onSelectForecast(hit.object.userData.forecast);
     return true;
   }
-  drawForecastPath(group,path,color=0x72ddd0,opacity=.62){
-    for(let i=1;i<path.length;i++){const a=position(path[i-1]),b=position(path[i]),angle=a.angleTo(b);if(angle>Math.PI-.01)continue;const pts=[];for(let n=0;n<=60;n++){const t=n/60;const v=a.clone().multiplyScalar(Math.sin((1-t)*angle)).addScaledVector(b,Math.sin(t*angle));if(v.length()<1e-7)continue;v.normalize().multiplyScalar(1.015+Math.sin(t*Math.PI)*Math.min(.12,angle*.1));pts.push(v);}const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color,transparent:true,opacity,depthWrite:false}));group.add(line);}
+  drawForecastPath(group,path,color=0x54ffe1,opacity=.86,kind=null){
+    const points=path.map(p=>position(p));
+    const angles=points.slice(1).map((p,i)=>p.angleTo(points[i]));
+    const total=angles.reduce((a,b)=>a+b,0);
+    const converge=kind==='midpoint'||kind==='path-midpoint';
+    const directional=['deep-cascade','craton-progression','equidistant-progression','reflection','swarm-redistribution'].includes(kind);
+    let distance=0;
+    for(const [i,angle] of angles.entries()){
+      if(angle<1e-7)continue;
+      const from=distance/total;
+      distance+=angle;
+      if(angle>Math.PI-.01)continue;
+      const arc=[];
+      for(let n=0;n<=60;n++){
+        const t=n/60;
+        const v=points[i].clone().multiplyScalar(Math.sin((1-t)*angle)).addScaledVector(points[i+1],Math.sin(t*angle));
+        arc.push(v.normalize().multiplyScalar(1.015+Math.sin(t*Math.PI)*Math.min(.12,angle*.1)));
+      }
+      const flow=converge||directional?{from,to:distance/total,converge}:null;
+      group.add(this.ribbon([arc],color,opacity,flow));
+    }
   }
   highlightSourceForecasts(watches,event){
     if(!event||event.depth<=300)return;
@@ -382,14 +539,14 @@ export class Earth {
     for(const segments of this.routeHighlights){
       segments.forEach((line,index)=>{
         const fraction=Math.min(1,Math.max(0,progress*segments.length-index));
-        line.geometry.setDrawRange(0,Math.ceil(line.geometry.attributes.position.count*fraction));
+        line.geometry.setDrawRange(0,6*Math.ceil(line.geometry.index.count/6*fraction));
       });
     }
     if(progress===1)this.routeHighlights=[];
   }
   highlightForecast(f){
     this.forecastGroup.add(this.ring(f.center,f.radiusKm,0xffefbd,1.045,1));
-    this.drawForecastPath(this.pathGroup,f.path??[],0xffefbd,1);
+    this.drawForecastPath(this.pathGroup,f.path??[],0xffda85,1,f.replayResult?null:f.kind);
   }
   showResolvedForecast(f,review,inspect){
     this.setXray(false);this.clear(this.selectionGroup);
@@ -515,6 +672,7 @@ export class Earth {
   setXray(value){if(!value)this.geology?.clearCurvedSection?.();if(value)this.spatialLayer?.clear();if(this.geology?.section)this.geology.setSection(false);this.xray=value;for(const child of this.selectionGroup.children)if(child.userData.inspectionCursor)child.visible=value;this.surfaceMaterial.opacity=value?.25:1;this.surfaceMaterial.depthWrite=!value;this.clouds.visible=!value;this.interior.visible=value;this.setEvents(this.events,this.asOf);if(this.geology)this.geology.updateCaption();const button=document.querySelector('#xray-toggle');button?.classList.toggle('active',this.xray);button?.setAttribute('aria-pressed',String(this.xray));}
   setScientific(value){
     this.scientific=!!value;
+    if(!this.scientific)this.relief?.prepareOcean();
     this.controls.enableDamping=!this.scientific&&!this.reduced;
     const old=this.surfaceMaterial,next=this.scientific?this.scientificMaterial:this.cinematicMaterial;
     for(const key of ['opacity','depthWrite','clippingPlanes','clipIntersection'])next[key]=old[key];next.needsUpdate=true;this.surface.material=this.surfaceMaterial=next;
@@ -554,7 +712,7 @@ export class Earth {
       const x=(v.x*.5+.5)*width,y=(-v.y*.5+.5)*height;
       const bounds=this.labelBounds??{left:0,right:width,top:0,bottom:height};
       const margin=this.mobile?52:67;
-      const visible=show&&p.dot(camera.position)>1.08&&x>bounds.left+margin&&x<bounds.right-margin&&y>bounds.top+20&&y<bounds.bottom-20;
+      const visible=show&&p.dot(camera.position)>1.32&&x>bounds.left+margin&&x<bounds.right-margin&&y>bounds.top+20&&y<bounds.bottom-20;
       if(el.hidden===visible)el.hidden=!visible;
       if(visible){el.style.left=x+'px';el.style.top=y+'px';}
     }

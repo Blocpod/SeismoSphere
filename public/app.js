@@ -20,7 +20,7 @@ import {VolcanoActivity} from './volcano-activity.js';
 import {Lithosphere} from './lithosphere.js';
 import {SlabSurfaces} from './slab-surfaces.js';
 import {FocusAnnotation} from './focus-annotation.js';
-import {Earth} from './globe.js';
+import {Earth,homeView} from './globe.js';
 import {setupStatisticalLab} from './research.js';
 import {Geology} from './geology.js';
 import {setupPhoneAccess} from './phone-access.js';
@@ -62,7 +62,7 @@ async function api(url,body){
 }
 let toastTimer;function toast(message,error=false){clearTimeout(toastTimer);const el=$('#toast');el.textContent=message;el.className=error?'error':'';el.hidden=false;toastTimer=setTimeout(()=>el.hidden=true,6500);}
 setupFigure({earth,getState:()=>state,toast});
-const scientificButton=document.createElement('button');scientificButton.id='scientific-toggle';scientificButton.innerHTML='◉ <span>Scientific</span>';scientificButton.setAttribute('aria-label','Scientific rendering without cinematic effects');$('.globe-toolbar').prepend(scientificButton);
+const scientificButton=document.createElement('button');scientificButton.id='scientific-toggle';scientificButton.innerHTML='<svg class="orbit-icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-scientific"/></svg> <span>Scientific</span>';scientificButton.setAttribute('aria-label','Scientific rendering without cinematic effects');$('.globe-toolbar').prepend(scientificButton);
 function scientificView(value){earth?.setScientific(value);scientificButton.classList.toggle('active',!!value);scientificButton.setAttribute('aria-pressed',String(!!value));document.documentElement.dataset.renderStyle=value?'scientific':'cinematic';}
 try{scientificView(localStorage.getItem('seismosphere-render-style')==='scientific');}catch{scientificView(false);}
 scientificButton.disabled=!earth;scientificButton.onclick=()=>{scientificView(!earth.scientific);try{localStorage.setItem('seismosphere-render-style',earth.scientific?'scientific':'cinematic');}catch{}toast(earth.scientific?'Scientific view · unlit Earth, crisp markers, manual camera motion.':'Cinematic view restored.');};
@@ -117,7 +117,38 @@ function renderForecasts(){const a=state.analysis;if(!a)return;const watches=vis
  routeNote.hidden=state.live||state.future||state.mode!=='strict';
  if(!routeNote.hidden)routeNote.textContent=a.routeVersion?'Route revision at cutoff · '+a.routeVersion.slice(0,12):'No routes had been saved by this cutoff.';
 }
-function updateTime(){resolutionHistory?.sync();const heading=document.querySelector('.event-panel h2');heading.firstChild.textContent=state.live?'Live events ':state.future?'Observations ':'Historical events ';document.body.classList.toggle('replaying',!state.live);const display=state.future?state.displayTime:state.asOf;$('#timeline-slider').value=Math.round((display-(state.timelineAnchor??Date.now()))/3600000);$('#timeline-slider').setAttribute('aria-label',state.timelineAnchor?'Timeline hours relative to replay cutoff':'Timeline hours relative to now');$('#timeline-slider').setAttribute('aria-valuetext',new Date(display).toISOString());$('#timeline-time').textContent=state.timelineAnchor?new Date(display).toISOString().slice(0,16).replace('T',' '):date(display);$('#timeline-time').title=new Date(display).toISOString();$('#timeline-mode').textContent=state.live?'LIVE CATALOG':state.future?'FUTURE · HYPOTHESES ONLY':state.mode==='strict'?'STRICT OBSERVATION REPLAY':'REVISED-CATALOG REPLAY';$('#scene-subtitle').textContent=state.live?'Global seismic activity, in depth.':state.future?'Future view contains model hypotheses only.':`Earth as of ${date(state.asOf)}`;$('[data-hours="0"]').textContent=state.timelineAnchor?'CUTOFF':'NOW';$('.timeline-caption span:last-child').textContent=state.timelineAnchor?'AFTER CUTOFF →':'HYPOTHESIS ONLY →';}
+function updateTime(){resolutionHistory?.sync();const heading=document.querySelector('.event-panel h2');heading.firstChild.textContent=state.live?'Live events ':state.future?'Observations ':'Historical events ';document.body.classList.toggle('replaying',!state.live);const display=state.future?state.displayTime:state.asOf;$('#timeline-slider').value=Math.round((display-(state.timelineAnchor??Date.now()))/3600000);$('#timeline-slider').setAttribute('aria-label',state.timelineAnchor?'Timeline hours relative to replay cutoff':'Timeline hours relative to now');$('#timeline-slider').setAttribute('aria-valuetext',new Date(display).toISOString());$('#timeline-time').textContent=timelineDate(display);$('#timeline-time').title=new Date(display).toISOString();$('#timeline-mode').textContent=state.live?'LIVE CATALOG':state.future?'FUTURE · HYPOTHESES ONLY':state.mode==='strict'?'STRICT OBSERVATION REPLAY':'REVISED-CATALOG REPLAY';$('#scene-subtitle').textContent=state.live?'Global seismic activity, in depth.':state.future?'Future view contains model hypotheses only.':`Earth as of ${date(state.asOf)}`;$('[data-hours="0"]').textContent=state.timelineAnchor?'CUTOFF':'NOW';drawTimeline();}
+function timelineDate(time){
+ return state.timelineAnchor?new Date(time).toISOString().slice(0,16).replace('T',' '):date(time);
+}
+function timelineActivity(events,asOf,anchor,size){
+ const start=anchor-30*DAY,span=40*DAY,bins=new Uint32Array(size);
+ let max=1,count=0;
+ for(const event of events){
+   if(event.type!=='earthquake'||event.time<start||event.time>asOf||event.time>start+span)continue;
+   const i=Math.max(0,Math.ceil((event.time-start)/span*bins.length)-1);
+   max=Math.max(max,++bins[i]);count++;
+ }
+ const from=Math.max(0,(asOf-30*DAY-start)/span*size);
+ const to=Math.max(0,Math.min(size,(asOf-start)/span*size));
+ return {bins,max,count,from,to};
+}
+function drawTimeline(){
+ const chart=$('#timeline-activity'),slider=$('#timeline-slider');
+ const anchor=state.timelineAnchor??(state.live?state.asOf:Date.now());
+ const size=chart.clientWidth<300?40:chart.clientWidth<600?120:240;
+ const {bins,max,count,from,to}=timelineActivity(state.events,state.asOf,anchor,size);
+ const bars=Array.from(bins,(n,i)=>n?`M${i+.5},20v-${(18*Math.sqrt(n/max)).toFixed(1)}`:'').join('');
+ chart.setAttribute('viewBox','0 0 '+size+' 20');
+ chart.innerHTML=`<path stroke="#4398be" opacity=".24" stroke-width="18" d="M${from},11H${to}"/>
+   <path stroke="#71d5ff" stroke-width=".67" d="${bars}"/>
+   <path stroke="#fff" opacity=".7" stroke-width=".35" d="M${size*.75},0V20"/>`;
+ const description=count.toLocaleString()+' earthquakes in the loaded part of the timeline. Each bar covers '+960/size+' hours. Height uses square root scaling.';
+ chart.setAttribute('aria-label',description);
+ slider.title=description;
+ $('.timeline-caption span:first-child').textContent='EARTHQUAKES · '+960/size+'H BINS · √COUNT';
+ $('.timeline-caption span:last-child').textContent=state.timelineAnchor?'AFTER CUTOFF →':'HYPOTHESES ONLY →';
+}
 function updateStatus(s){
  state.status=s;
  const feed=s.feed,imported=s.config.catalogProvider==='EMSC',fresh=freshCatalog(feed);
@@ -374,7 +405,7 @@ $('#research-ledger-open').onclick=()=>openForecastLedger().catch(e=>toast(e.mes
 $('#ledger-body').addEventListener('click',async e=>{const button=e.target.closest('[data-ledger-id]');if(!button)return;try{const ledger=await api('ledger');const f=ledger.forecasts.find(f=>f.id===button.dataset.ledgerId);if(f){$('#ledger-dialog').close();selectForecast(f);}}catch(err){toast(err.message,true);}});
 $$('[data-view]').forEach(b=>b.onclick=async()=>{try{if(b.dataset.view==='ledger')await openForecastLedger();if(b.dataset.view==='research'){openDialog('#research-dialog');}if(b.dataset.view==='earth'){$$('dialog[open]').forEach(d=>d.close());}}catch(e){toast(e.message,true);}});
 $$('.dialog-close').forEach(b=>b.onclick=()=>b.closest('dialog').close());
-$('#global-view').onclick=()=>earth?.focus({lat:20,lon:143},earth.baseDistance);$('#pacific-view').onclick=()=>earth?.focus({lat:8,lon:178},earth.baseDistance);
+$('#global-view').onclick=()=>earth?.focus(homeView,earth.baseDistance);$('#pacific-view').onclick=()=>earth?.focus({lat:8,lon:178},earth.baseDistance);
 $('#xray-toggle').onclick=()=>{earth?.setXray(!earth.xray);$('#xray-toggle').classList.toggle('active',earth.xray);$('#xray-toggle').setAttribute('aria-pressed',String(earth.xray));$('#view-label').textContent=earth.xray?'SUBSURFACE · X-RAY':'ORBITAL VIEW';};
 for(const [id,group] of [['plates-toggle','plates'],['paths-toggle','pathGroup']])$('#'+id).onclick=()=>{earth[group].visible=!earth[group].visible;$('#'+id).classList.toggle('active',earth[group].visible);$('#'+id).setAttribute('aria-pressed',String(earth[group].visible));};
 $('#orbit-toggle').onclick=()=>{earth.controls.autoRotate=!earth.controls.autoRotate;$('#orbit-toggle').classList.toggle('active',earth.controls.autoRotate);$('#orbit-toggle').setAttribute('aria-pressed',String(earth.controls.autoRotate));};
@@ -421,10 +452,13 @@ function setTimelinePlaying(playing){
  $('#play').setAttribute('aria-label',playing?'Pause timeline':'Play timeline');
 }
 let scrubTimer;
+$('#timeline-slider').insertAdjacentHTML('beforebegin','<svg id="timeline-activity" role="img" viewBox="0 0 240 20" preserveAspectRatio="none"></svg>');
+new ResizeObserver(drawTimeline).observe($('#timeline-activity'));
 $('#timeline-slider').oninput=e=>{
  setTimelinePlaying(false);
  clearTimeout(scrubTimer);
  const hours=Number(e.target.value);
+ $('#timeline-time').textContent=timelineDate((state.timelineAnchor??Date.now())+hours*3600000);
  scrubTimer=setTimeout(()=>timeline(hours),180);
 };
 $$('[data-hours]').forEach(b=>b.onclick=()=>{
@@ -469,7 +503,7 @@ async function replaySelectedAnalogues(){
 }
 $('#analogue-result').addEventListener('click',e=>{const b=e.target.closest('[data-analogue-replay]');if(b)analogueReplay.open(Number(b.dataset.analogueReplay));});
 $('#find-analogues').onclick=async()=>{try{const r=await api('analogues',{eventId:state.selectedEvent?.id,asOf:state.asOf,mode:state.mode});renderSourceAnalogues(r);}catch(e){$('#analogue-result').textContent=e.message;}};
-$('#find-analogues').insertAdjacentHTML('afterend','<button id="neural-analogues" class="secondary full" style="margin-top:9px">Search neural sequence graphs ✳</button>');
+$('#find-analogues').insertAdjacentHTML('afterend','<button id="neural-analogues" class="secondary full" style="margin-top:9px">Search neural sequence graphs</button>');
 $('#neural-analogues').onclick=async()=>{const button=$('#neural-analogues');button.disabled=true;$('#analogue-result').textContent='Encoding historical sequence graphs with your local embedding model…';try{const r=await api('neural-analogues',{eventId:state.selectedEvent?.id,asOf:state.asOf,mode:state.mode});renderNeuralAnalogues(r);}catch(e){$('#analogue-result').textContent=e.message;}finally{button.disabled=false;}};
 $('#settings-form').insertAdjacentHTML('afterend','<p class="muted" style="margin-top:24px">Data and rendering credits: <a href="https://earthquake.usgs.gov/" target="_blank" rel="noreferrer">USGS</a> · <a href="https://github.com/fraxen/tectonicplates" target="_blank" rel="noreferrer">Bird PB2002 / fraxen</a> · <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noreferrer">Solar System Scope (CC BY 4.0)</a> · <a href="https://threejs.org/" target="_blank" rel="noreferrer">Three.js</a>. Earth imagery and lighting are illustrative, not live satellite observations.</p>');
 const stream=new EventSource('/api/stream');stream.onmessage=e=>{try{const j=JSON.parse(e.data);if(j.type==='weekly-volcanoes')document.dispatchEvent(new CustomEvent('seismo-weekly-volcanoes'));if(j.type==='volcano-status')document.dispatchEvent(new CustomEvent('seismo-volcano-status'));if(j.type==='routes'){clearSelection();load();}if(j.type==='catalog'&&state.live&&!catalogSyncing)load();if(j.type==='ledger')loadLedger();if(j.type==='protocol'){loadLedger();document.dispatchEvent(new Event('seismo-protocol'));}if(j.type==='randomization')document.dispatchEvent(new CustomEvent('seismo-randomization',{detail:j}));if(j.type==='import')document.dispatchEvent(new CustomEvent('seismo-import',{detail:j.job}));}catch{}};

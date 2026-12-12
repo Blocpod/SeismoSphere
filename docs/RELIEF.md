@@ -1,5 +1,9 @@
 # Terrain and bathymetry
 
+Cinematic view shades the oceans from the pinned NOAA ETOPO 2022 grid. The shader uses depth and local slope to bring out shelves and trenches while leaving the globe surface and earthquake positions unchanged. The 8-bit depth texture is for display only. Measurements and terrain displacement use the signed elevation grid.
+
+Scientific view removes this shading. Browsers with data saving enabled skip the automatic grid download. Opening Terrain & seafloor loads the grid on demand. If the grid is unavailable, fails its checksum or exceeds the GPU texture limit, the base Earth imagery remains available. Figure evidence distinguishes ocean shading from displaced terrain.
+
 Layers → Terrain & seafloor loads a pinned NOAA ETOPO 2022 global elevation grid. Enable sourced relief, optionally expose below-datum terrain, and choose imagery or elevation colors. Height choices are 1×, 5×, 20× and 50×; X-ray and geological sections always use 1×. Presets locate the Himalaya, Tonga trench and Mid-Atlantic ridge. The point inspector reports both the nearest retained grid cell and the interpolated height at the requested coordinates.
 
 ## Source and restoration

@@ -157,6 +157,32 @@ test('section selection follows the real curved projection and ignores hidden or
  earth.selectEvent({...event,lat:40});assert.equal(earth.selectionGroup.children.length,0);geology.curvedPoints=null;assert.deepEqual(earth.pickableEventObjects(),[]);
 });
 
+test('plate ribbons never connect unrelated traces, and model motion follows the stored path',()=>{
+ const earth=Object.create(Earth.prototype);
+ const renderer={getCurrentViewport:v=>v.set(0,0,800,600),getPixelRatio:()=>1};
+ const p=new THREE.Vector3(1,0,0),q=new THREE.Vector3(0,1,0);
+ const plates=earth.ribbon([[p,q],[q,p]],0xffffff,.8);
+ assert.deepEqual([...plates.geometry.index.array],[0,1,2,2,1,3,4,5,6,6,5,7]);
+ plates.onBeforeRender(renderer);
+ assert.equal(plates.material.uniforms.clock.value,-1);
+ const group=new THREE.Group(),path=[170,170,175,-170].map(lon=>({lon,lat:0}));
+ earth.drawForecastPath(group,path,0xffffff,1,'path-midpoint');
+ const [a,b]=group.children;
+ assert.equal(group.children.length,2);
+ assert.equal(a.material.uniforms.converge.value,true);
+ assert.equal(a.geometry.attributes.uv.getY(121),.25);
+ assert.equal(b.geometry.attributes.uv.getY(0),.25);
+ assert.equal(b.geometry.attributes.uv.getY(121),1);
+ earth.drawForecastPath(group,path,0xffffff,1,'reflection');
+ const reflection=group.children[2];
+ assert.equal(reflection.material.uniforms.converge.value,false);
+ for(const key of ['reduced','scientific']){
+   earth[key]=true;reflection.onBeforeRender(renderer);
+   assert.equal(reflection.material.uniforms.clock.value,-1);
+   earth[key]=false;reflection.onBeforeRender(renderer);
+   assert.ok(reflection.material.uniforms.clock.value>=0);
+ }
+});
 test('watch highlights use retained geometry and honor existing layer visibility',()=>{
  const earth=Object.assign(Object.create(Earth.prototype),{forecastGroup:new THREE.Group(),pathGroup:new THREE.Group()});earth.forecastGroup.visible=false;earth.pathGroup.visible=false;
  const watch={center:{lat:10,lon:179},radiusKm:400,path:[{lat:0,lon:170},{lat:10,lon:-179},{lat:20,lon:-170}]};
@@ -195,7 +221,7 @@ test('deep-source highlights follow saved route order and complete immediately i
    routeHighlightStart:performance.now(),scientific:mode==='scientific',reduced:mode==='reduced'});
   earth.highlightSourceForecasts([watch],{id:'source',depth:500});
   const [first,second]=earth.pathGroup.children;
-  const count=first.geometry.attributes.position.count;
+  const count=first.geometry.index.count;
   if(mode==='cinematic'){
    earth.advanceRouteHighlights(earth.routeHighlightStart+550);
    assert.equal(first.geometry.drawRange.count,Math.ceil(count/2));assert.equal(second.geometry.drawRange.count,0);

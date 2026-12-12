@@ -16,7 +16,8 @@ Use **Fly to…** to center the Americas, a region or a tectonic plate while kee
 
 | Capability | What you can do |
 | --- | --- |
-| **Interactive 3D Earth** | Explore detailed Earth imagery, atmosphere, plate boundaries and cinematic or scientific rendering. |
+| **Interactive 3D Earth** | Explore continental shelves and trenches shaded from NOAA ETOPO 2022. Blue lines trace plate boundaries. Animated model paths follow configured routes or converge on a midpoint. The animation illustrates a hypothesis and carries no measured speed. Scientific view removes the motion and cinematic lighting. |
+| **Activity timeline** | Scrub the catalog or press Play. Bars show the number of earthquakes in the loaded interval using square-root scaling. The chart adapts its time bins to screen size and excludes events after the observation cutoff. |
 | **Live catalog and replay** | Filter earthquakes by region, magnitude and depth. Select an event to replay the revised catalog at its origin time or the locally recorded catalog when its revision arrived. Scrub from either point on desktop or mobile. Moving into the future shows active drafts and frozen prospective DS watches within their saved windows. |
 | **Play & test watches** | Choose a historical cutoff in Research with a full 7–10 day window in the past. In Model watches, select **Play & test watches**. The starting targets stay fixed as observations advance every six hours of replay time. At close, select a hit or partial hit to inspect its earthquake. Muted paths indicate a miss or ambiguous coverage. Rewind to hide results. This temporary test leaves the ledger and prospective scores unchanged. |
 | **Geological inspection** | Examine slab surfaces, mapped faults, cratons, terrain and true-depth hemisphere or radial cutaways. |

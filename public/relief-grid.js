@@ -1,4 +1,9 @@
 export const RELIEF_RADIUS_M=6371008.8;
+// Keep the original south-to-north order for the sphere's UV coordinates.
+// Only the cinematic shader uses this 8-bit copy. Measurements use the grid.
+export function depthPixels(values){
+ return Uint8ClampedArray.from(values,metres=>-metres*255/11000);
+}
 export function reliefGrid(bytes,metadata){
  const {width,height,latitudeStart,longitudeStart,latitudeStep,longitudeStep}=metadata;
  if(!Number.isInteger(width)||!Number.isInteger(height)||width<2||height<2||width*height>4000000||bytes.byteLength!==width*height*2||![latitudeStart,longitudeStart,latitudeStep,longitudeStep].every(Number.isFinite)||latitudeStep<=0||longitudeStep<=0||Math.abs(width*longitudeStep-360)>1e-7||Math.abs(height*latitudeStep-180)>1e-7)throw new Error('Invalid relief grid dimensions or global coverage.');

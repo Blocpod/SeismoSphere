@@ -3,7 +3,13 @@ import assert from 'node:assert/strict';
 import {reliefEvidence} from '../server/relief.mjs';
 import {commandActions} from '../server/ai.mjs';
 import {parseReliefDods} from '../server/relief-data.mjs';
-import {reliefGrid,reliefRadius,RELIEF_RADIUS_M} from '../public/relief-grid.js';
+import {depthPixels,reliefGrid,reliefRadius,RELIEF_RADIUS_M} from '../public/relief-grid.js';
+test('cinematic bathymetry preserves grid order and does not change signed source elevations',()=>{
+ const values=Int16Array.of(-11000,-5500,-100,0,100,7400);
+ const pixels=depthPixels(values);
+ assert.deepEqual([...pixels],[255,128,2,0,0,0]);
+ assert.equal(values[0],-11000);assert.equal(values[5],7400);
+});
 function source(){const parts=[Buffer.from('Dataset { Grid { ARRAY: Float32 z[lat = 2][lon = 4]; MAPS: Float64 lat[lat = 2]; Float64 lon[lon = 4]; } z; } test;\nData:\n')];for(const [values,size]of [[[-100.25,0,100.25,200,300,400,500,600],4],[[-45,45],8],[[-135,-45,45,135],8]]){const b=Buffer.alloc(8+values.length*size);b.writeUInt32BE(values.length);b.writeUInt32BE(values.length,4);values.forEach((v,i)=>size===4?b.writeFloatBE(v,8+i*size):b.writeDoubleBE(v,8+i*size));parts.push(b);}return Buffer.concat(parts);}
 test('ETOPO parser preserves signed source floats and rejects malformed DAP counts, missing cells and coordinates',()=>{
  const raw=source(),s=parseReliefDods(raw);assert.equal(s.elevations[0],-100.25);assert.equal(s.packed.readInt16LE(0),-100);assert.equal(s.maximumQuantizationErrorM,.25);assert.equal(s.latitudes[0],-45);assert.throws(()=>parseReliefDods(raw.subarray(0,-1)),/length/);assert.throws(()=>parseReliefDods(Buffer.concat([raw,Buffer.alloc(1)])),/trailing/);const bad=Buffer.from(raw),start=raw.indexOf('Data:\n')+6;bad.writeUInt32BE(9,start);assert.throws(()=>parseReliefDods(bad),/count/);bad.set(raw);bad.writeFloatBE(-99999,start+8);assert.throws(()=>parseReliefDods(bad),/missing/);

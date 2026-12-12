@@ -2,6 +2,18 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const source=readFileSync(new URL('../public/app.js',import.meta.url),'utf8');
+test('timeline activity uses the loaded catalog interval, with no events beyond the cutoff',()=>{
+ const activity=new Function('DAY',source.slice(source.indexOf('function timelineActivity('),source.indexOf('function drawTimeline('))+'return timelineActivity;')(24);
+ const events=[-721,-720,-716,-25,-24,-23,0].map(time=>({time,type:'earthquake'}));
+ events.push({time:-80,type:'explosion'});
+ const {bins,from,to,count}=activity(events,-24,0,240);
+ assert.equal(from,0);assert.equal(to,174);assert.equal(count,4);
+ assert.equal(bins[0],2);assert.equal(bins[1],0);
+ assert.equal(bins[173],2);assert.equal(bins[174],0);
+ assert.equal(activity(events,-24,0,40).count,count);
+ const later=activity([{time:240,type:'earthquake'}],240,0,40);
+ assert.equal(later.from,10);assert.equal(later.to,40);assert.equal(later.bins[39],1);
+});
 test('scrubbing during a live load renders only the latest requested historical cutoff',async()=>{
  const state={live:true,mode:'strict',asOf:1,analysis:{candidates:[]}};
  const applied=[],queries=[];

@@ -46,18 +46,23 @@ dialog .dialog-heading{background:linear-gradient(135deg,#17344afa,#0b1e30fa);ba
 }
 
 .scene-heading {pointer-events:auto;left:16px;top:8px}
-#camera-destination {
+#camera-destination,#watch-magnitude,#event-window {
+  appearance:none;
   height:44px;
-  width:114px;
-  padding:0 10px;
+  padding:0 26px 0 10px;
   border:1px solid #8edaff52;
-  background:linear-gradient(130deg,#1b4159b8,#081828eb);
+  background:linear-gradient(45deg,transparent 50%,#b6e6ff 50%) right 15px center / 5px 5px no-repeat,
+     linear-gradient(135deg,#b6e6ff 50%,transparent 50%) right 10px center / 5px 5px no-repeat,
+     linear-gradient(130deg,#1b4159b8,#081828eb);
   border-radius:14px;
   color:#cef2ff;
   font-size:13px;
   box-shadow:inset 0 1px #c5efff1f,0 5px 20px #0003;
 }
-#camera-destination option,#camera-destination optgroup {color:#daedf7;background:#0b1e2e}
+#camera-destination {width:114px}
+#event-window {width:68px;height:auto;flex:none;padding-left:8px}
+.filter-row input {flex:1;min-width:0}
+#camera-destination option,#camera-destination optgroup,#watch-magnitude option,#event-window option {color:#daedf7;background:#0b1e2e}
 .scene-heading p {display:none}
 .compact-toolbar>button {color:#caf0ff}
 .compact-toolbar>button>span {color:#c3dbea}
@@ -199,3 +204,46 @@ dialog .dialog-heading{background:linear-gradient(135deg,#17344afa,#0b1e30fa);ba
 .outcome[data-status="PARTIAL HIT"] {color:#87cfff}
 .outcome[data-status="MISS"] {color:#d5b7e9}
 @media(max-width:1024px){#track-watches {min-height:44px}}
+.timeline-track {position:relative;container-type:inline-size}
+.timeline-ticks {position:relative;height:25px;margin:0 8px}
+.timeline-ticks button {position:absolute;transform:translateX(-50%);color:#b6ccdc;min-width:32px}
+.timeline-ticks button:first-child {left:0;transform:translateX(-20%)}
+.timeline-ticks button:nth-child(2) {left:57.5%}
+.timeline-ticks button:nth-child(3) {left:67.5%}
+.timeline-ticks button:nth-child(4) {display:none}
+.timeline-ticks button:nth-child(5) {left:75%;font-weight:600}
+.timeline-ticks button:last-child {right:0;transform:translateX(20%)}
+@container (min-width:800px){
+ .timeline-ticks button:nth-child(4){display:block;left:calc(72.5% - 8px)}
+ .timeline-ticks button:nth-child(5){left:calc(75% + 8px)}
+}
+#timeline-activity {display:block;width:calc(100% - 16px);height:20px;margin:0 8px;pointer-events:none}
+#timeline-slider {position:relative;display:block;margin:-15px 0 -6px;height:30px;min-height:0;background:none;border:0;appearance:none;touch-action:pan-y}
+#timeline-slider::-webkit-slider-runnable-track {height:2px;background:linear-gradient(90deg,#4586a4,#9edfff 75%,#406078 75%);border-radius:2px}
+#timeline-slider::-moz-range-track {height:2px;background:linear-gradient(90deg,#4586a4,#9edfff 75%,#406078 75%);border-radius:2px}
+#timeline-slider::-webkit-slider-thumb {appearance:none;width:16px;height:16px;border-radius:50%;margin-top:-7px;background:#77dcff;border:2px solid #d8f8ff;box-shadow:0 0 12px #12baffc7,inset 0 -4px 6px #087ed0}
+#timeline-slider::-moz-range-thumb {width:12px;height:12px;border-radius:50%;background:#77dcff;border:2px solid #d8f8ff;box-shadow:0 0 12px #12baffc7,inset 0 -4px 6px #087ed0}
+.timeline-caption {color:#91acbe;font-size:8px;letter-spacing:.8px;margin:0 8px}
+#play {min-width:42px;min-height:42px;border-radius:50%;border-color:#7ccafa60;color:#b5ecff;background:linear-gradient(140deg,#49738c65,#10274038);box-shadow:inset 0 1px 1px #d0f5ff47}
+@media(max-width:1024px){
+ .timeline-ticks button:nth-child(3){display:none}
+ #timeline-activity {height:14px}
+ #timeline-slider {margin:-14px 0 -4px}
+}
+@media(max-width:600px) and (max-height:600px){
+ .timeline-controls {max-width:110px}
+ .replaying .timeline-track {min-width:64px}
+ .replaying .timeline {width:48vw;gap:6px}
+}
+@media(max-width:1024px){
+ #timeline-mode {line-height:1.15}
+ #timeline-time {line-height:1.1;margin-top:3px}
+ .replaying #timeline-mode {font-size:7px;letter-spacing:.4px}
+ #watch-magnitude,#event-window {font-size:16px}
+ #event-window {width:76px}
+ body:is(.mobile-events,.mobile-watches) :is(.timeline,.command-wrap,.compact-toolbar) {visibility:hidden}
+}
+.orbit-icon {width:20px;height:20px;vertical-align:middle;flex:none;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+.mobile-nav .orbit-icon,.copilot-icon .orbit-icon {width:22px;height:22px}
+.copilot-icon .orbit-icon {filter:drop-shadow(0 0 6px #50cfff6b)}
+@media(forced-colors:active){#timeline-slider,#camera-destination,#watch-magnitude,#event-window {appearance:auto}}
