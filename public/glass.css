@@ -360,7 +360,17 @@ dialog .dialog-heading{background:linear-gradient(135deg,#17344afa,#0b1e30fa);ba
 .volcano-record blockquote {font-size:13px;line-height:1.65;white-space:pre-line;margin:14px 0}
 .volcano-record .instrument-downloads {display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
 .volcano-record a {display:inline-flex;align-items:center}
-#volcano-activity-list,#weekly-list {max-height:min(48dvh,520px);overflow:auto;scrollbar-width:thin}
+#volcano-activity-list,#weekly-list,#nasa-list {max-height:min(48dvh,520px);overflow:auto;scrollbar-width:thin}
+#nasa-volcanoes-dialog {width:min(990px,100vw - 24px);max-height:calc(100dvh - 24px);overflow:auto;padding-top:0}
+#nasa-volcanoes-dialog .dialog-heading {position:sticky;top:0;z-index:2;padding:14px 0;background:linear-gradient(120deg,#152e43,#0a1b2e)}
+#nasa-volcanoes-dialog .dialog-heading h2 {margin:4px 0 0}
+#nasa-volcanoes-dialog .icon-btn {min-width:44px;min-height:44px}
+#nasa-volcanoes-dialog .eyebrow,#nasa-detail h3 {color:#d7bbff}
+#nasa-list [aria-pressed=true] {background:linear-gradient(115deg,#684fae69,#5580b130);border-color:#c09eff8a}
+#nasa-detail {scroll-margin-top:100px;overflow-wrap:anywhere}
+#nasa-detail button {margin:3px;min-height:44px}
+.nasa-links {display:flex;flex-wrap:wrap;gap:10px}
+.nasa-links a {display:inline-flex;align-items:center;min-height:44px;color:#bde4ff}
 #selection:has(.catalog-event,.watch-inspection) {
   --inset:15px;padding:var(--inset);background:linear-gradient(150deg,#102c42f5,#061527f5 56%,#121d36f7);
   border-color:#8ccefa59;overscroll-behavior:contain;overflow-wrap:anywhere;
@@ -640,6 +650,11 @@ dialog .dialog-heading{background:linear-gradient(135deg,#17344afa,#0b1e30fa);ba
 .terrain-slice button {min-height:44px;width:76px;border-radius:12px}
 .terrain-slice button[hidden] {display:none}
 .terrain-slice output {min-width:98px;text-align:right;font-size:12px;font-variant-numeric:tabular-nums}
+.terrain-sequence {display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:4px 10px;margin-bottom:6px;border-top:1px solid #9ae8ff30}
+.terrain-sequence[hidden] {display:none}
+.terrain-sequence :is(input,button) {min-width:0;min-height:44px;margin:0;accent-color:#e0bcff}
+.terrain-sequence button {padding:6px 10px;font-size:12px}
+.terrain-sequence output {grid-column:1/-1;color:#ddc4ff;font-size:12px;font-variant-numeric:tabular-nums}
 .crust-state {color:#ffd699}
 .crust-probe:not([hidden]) {display:grid;grid-template-columns:1fr auto;gap:0 10px;align-items:center;border-block:1px solid #91dfff38;margin-bottom:6px;font-size:12px}
 .crust-probe label {display:flex;gap:12px;align-items:center;margin:0;color:#c6ecff}
@@ -838,7 +853,7 @@ html[data-render-style=scientific] #workspace:has(#section-configure) .section-l
  #selection:has(#volcano-replay) {left:8px;right:auto;bottom:calc(124px + env(safe-area-inset-bottom));max-height:calc(100dvh - 130px);width:48vw;border-radius:14px}
 }
 @media(max-width:760px){
- #volcano-activity-list,#weekly-list {max-height:210px}
+ #volcano-activity-list,#weekly-list,#nasa-list {max-height:210px}
  #volcano-history {padding:14px}
  .history-tabs button {font-size:11px;padding:7px}
 }

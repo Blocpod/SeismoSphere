@@ -173,6 +173,16 @@ Open **Layers** and select a location in **Volcano activity**, **Global volcano 
 
 The image shows a saved observation. Check the date on the source before interpreting it. Nearby earthquakes alone do not establish a volcanic cause.
 
+### Track NASA volcano events
+
+Open **Layers → NASA volcano events** to search [NASA EONET](https://eonet.gsfc.nasa.gov/docs/v3) by volcano, country or event ID. Violet triangles show the latest dated locations in each open event. The default window covers 30 days. Switch to **All open events** to see older points. An open event can be years old. Only points dated within nine days pulse after a fresh check.
+
+Choose **Explore 3D terrain → Replay** to watch nearby earthquakes appear in catalog order. The violet ring follows the current earthquake time. Drag the time slider to step through observations or choose **All** to restore every point inside the cut. The control appears when at least two distinct earthquake times are visible. Playback uses equal steps and keeps the volcano report fixed.
+
+![3D terrain near Karangtang with a ring around the first of two catalog earthquakes](docs/images/volcano-quake-replay.png)
+
+[NASA snapshot retention, animation and replay limits](docs/VOLCANO-ACTIVITY.md#nasa-eonet)
+
 ### Replay volcano activity
 
 Choose **Activity history** and select **All**, **Status changes** or **Weekly reports**. With two or more mapped observations, press **Play** to step through the selected records from oldest to newest. Each frame returns Earth to the time this installation received the source. Pause to read the notice, compare ground and aviation changes or download the saved source.

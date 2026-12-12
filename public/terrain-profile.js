@@ -62,6 +62,18 @@ export function terrainObservations(plan,event,catalog,cutoff){
  return points;
 }
 
+// Only the north-to-south prefix through the current cut is visible.
+export function terrainSequence(points,count){
+ const order=Array.from({length:count},(_,i)=>i).sort((a,b)=>points[a].row.time-points[b].row.time);
+ const frames=[];
+ for(const [i,index] of order.entries()){
+  const time=points[index].row.time;
+  if(frames.at(-1)?.time!==time)frames.push({time,start:i,end:i+1});
+  else frames.at(-1).end=i+1;
+ }
+ return {frames,order};
+}
+
 // Keep a dated snapshot while the live feeds and the parent dialog refresh.
 export function volcanoTerrainCenter(kind,row,data,cutoff,failed=false){
  if(!row||!Number.isFinite(row.lat)||!Number.isFinite(row.lon)||Math.abs(row.lat)>90||Math.abs(row.lon)>180||!Number.isFinite(cutoff))return null;
@@ -74,8 +86,12 @@ export function volcanoTerrainCenter(kind,row,data,cutoff,failed=false){
  }
  const weekly=kind==='weekly',checked=data.checkedAt;
  if(!data.available||!Number.isFinite(checked)||checked>cutoff)return null;
- const stale=cutoff-checked>(weekly?4*3600000:30*60000);
+ const stale=cutoff-checked>(weekly||kind==='nasa'?4*3600000:30*60000);
  const warning=failed||data.feed?.error?' · Check failed':stale?' · Stale check':'';
+ if(kind==='nasa'){
+   if(!Number.isFinite(row.date)||row.date>checked)return null;
+   return {...center,summary:'NASA EONET · Open event location'+warning,date:'Point dated '+stamp(row.date)};
+ }
  if(weekly){
    const publication=data.publication.publishedAt;
    const dates=[publication,row.publishedAt].filter(Boolean).map(t=>Date.parse(t));

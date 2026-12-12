@@ -104,7 +104,7 @@ export class Relief{
  }
  drapeOverlays(){
   const e=this.earth;
-  const roots=[e.radialSpacing?.group,e.plates,e.grid,e.field,e.forecastGroup,e.pathGroup,e.travelGroup,e.faults?.group,e.faults?.highlight,e.instruments?.group,e.volcanoes?.group,e.volcanoActivity?.group,e.weeklyVolcanoes?.group,e.cratons?.group,e.geodesy?.group,e.spatialLayer?.group];if(!e.geology?.section)roots.push(e.selectionGroup);for(const group of roots.filter(Boolean))group.traverse(part=>this.drape(part));
+  const roots=[e.radialSpacing?.group,e.plates,e.grid,e.field,e.forecastGroup,e.pathGroup,e.travelGroup,e.faults?.group,e.faults?.highlight,e.instruments?.group,e.volcanoes?.group,e.volcanoActivity?.group,e.weeklyVolcanoes?.group,e.nasaVolcanoes?.group,e.cratons?.group,e.geodesy?.group,e.spatialLayer?.group];if(!e.geology?.section)roots.push(e.selectionGroup);for(const group of roots.filter(Boolean))group.traverse(part=>this.drape(part));
   for(const part of e.eventGroup.children)if(!part.userData.section&&!e.xray)this.drape(part);
   if(e.geology?.section)this.shapeCaps();
  }

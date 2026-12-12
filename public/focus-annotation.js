@@ -20,7 +20,10 @@ export class FocusAnnotation{
     const weekly=layer===e.weeklyVolcanoes;
     const checked=layer.data.checkedAt,now=state.live?Date.now():state.asOf;
     const failed=layer.lastError||layer.data.feed?.error;
-    const stale=failed||now-checked>(weekly?240:30)*60000;
+    const nasa=layer===e.nasaVolcanoes;
+    const stale=failed||now-checked>(weekly||nasa?240:30)*60000;
+    if(nasa)return {layer,volcano:v,point,title:v.name,anchor:'NASA EONET'+(stale?' · STALE':state.live?'':' · REPLAY'),
+     measure:'Point · '+new Date(v.date).toISOString().slice(0,10)};
     const stamp=weekly?Date.parse(v.publishedAt):checked;
     const date=Number.isFinite(stamp)?new Date(stamp).toISOString().slice(0,10):'Undated';
     return {layer,volcano:v,point,title:v.name,

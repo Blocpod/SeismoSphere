@@ -1596,7 +1596,7 @@ export class Earth {
   }
   captureFigure(width=2000,height=1300){
     this.sourcePulse?.sync(performance.now());
-    this.advanceDeepFocus();this.geology?.advanceSlabFade();this.stressLayer?.sync();this.relief?.sync();this.slabSurfaces?.sync();this.volcanoActivity?.sync();this.weeklyVolcanoes?.sync();
+    this.advanceDeepFocus();this.geology?.advanceSlabFade();this.stressLayer?.sync();this.relief?.sync();this.slabSurfaces?.sync();this.volcanoActivity?.sync();this.weeklyVolcanoes?.sync();this.nasaVolcanoes?.sync();
     const textures=this.scientific?[this.surfaceMaterial.map]:[this.surfaceMaterial.map,this.surfaceMaterial.normalMap,this.surfaceMaterial.specularMap,this.night,...(this.clouds.visible?[this.clouds.material.uniforms.cloudMap.value]:[])];
     if(textures.filter(Boolean).some(texture=>!texture.image?.complete||!texture.image.naturalWidth))throw new Error('Earth imagery is still loading or unavailable. Try again after the textures load.');
     const renderer=this.renderer,previous=renderer.getRenderTarget(),ratio=renderer.getPixelRatio();
@@ -1711,7 +1711,7 @@ export class Earth {
     const radius=Math.min(eventDistance,pointer.pointerType==='touch'?22:10);
     let nearest=null;
     // Preserve weekly, status, reference priority only for an exact screen-space tie.
-    for(const layer of [this.weeklyVolcanoes,this.volcanoActivity,this.volcanoes]){
+    for(const layer of [this.weeklyVolcanoes,this.volcanoActivity,this.nasaVolcanoes,this.volcanoes]){
       if(!layer?.group.visible)continue;
       for(const record of layer.displayed){
         const point=position(record,1.015);
@@ -1891,7 +1891,7 @@ export class Earth {
       if(this.sourcePulse?.playing||this.field?.visible&&this.fieldMode==='waves'&&this.fieldDrafts?.length||
          this.pathGroup.visible&&this.pathGroup.children.some(p=>p.visible&&p.userData.animatedPath)||
          this.forecastGroup.visible&&this.forecastGroup.children.some(p=>p.visible&&p.userData.forecastPulse)||
-         this.volcanoActivity?.pulses?.points?.visible||this.weeklyVolcanoes?.pulses?.points?.visible)return 1000/30;
+         this.volcanoActivity?.pulses?.points?.visible||this.nasaVolcanoes?.pulses?.points?.visible||this.weeklyVolcanoes?.pulses?.points?.visible)return 1000/30;
     }
     // Check asynchronous layer loads and source expiry even without DOM input.
     return 250;
@@ -1922,7 +1922,7 @@ export class Earth {
     this.sourcePulse?.sync(time);
     this.advanceDeepFocus();this.advanceRouteHighlights();this.updateWatchDisplay(time);
     this.geology?.advanceSlabFade();this.stressLayer?.sync();this.relief?.sync();this.slabSurfaces?.sync();
-    this.volcanoActivity?.sync();this.weeklyVolcanoes?.sync();
+    this.volcanoActivity?.sync();this.weeklyVolcanoes?.sync();this.nasaVolcanoes?.sync();
     this.surfaceMarkers?.update();
     const rings=this.points?.children[0];
     if(rings?.userData.arrivals){

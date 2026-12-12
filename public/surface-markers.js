@@ -84,7 +84,7 @@ export class SurfaceMarkers{
    const width=e.renderWidth,height=e.renderHeight;
    if(!width||!height)return;
    const show=this.enabled&&!e.onSurfacePick&&!e.watchInspection&&!e.selected&&!e.resolvedWatch&&!e.spatialLayer?.active&&!e.travelPoints?.length&&!e.selectionGroup.children.length;
-   const volcanoes=[e.volcanoActivity,e.weeklyVolcanoes,e.volcanoes].map(layer=>layer?.group.visible&&layer.group.children[0]?.geometry.attributes.position).filter(Boolean);
+   const volcanoes=[e.volcanoActivity,e.weeklyVolcanoes,e.nasaVolcanoes,e.volcanoes].map(layer=>layer?.group.visible&&layer.group.children[0]?.geometry.attributes.position).filter(Boolean);
    const filtered=this.filters&&!this.filters.hidden;
    const key=[attr.version,width,height,show,markerMode(e),e.expanded,e.labelsEnabled,e.plates.visible,filtered,...volcanoes.map(a=>a.id+'-'+a.version)].join('|');
    if(this.layout===points&&this.key===key&&this.view.equals(camera.matrixWorld)&&this.projection.equals(camera.projectionMatrix))return;

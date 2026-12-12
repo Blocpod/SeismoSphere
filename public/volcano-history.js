@@ -243,11 +243,15 @@ export function setupVolcanoHistory(earth,{api,getState,pause,showEarth,showSele
    const button=node('button','Activity history','secondary');
    button.classList.add('open-volcano-history');
    const selected=layer.selected;
+   if(layer===earth.nasaVolcanoes){
+    button.textContent='USGS & Smithsonian history';
+    button.hidden=!selected.number;
+   }
    button.onclick=()=>open(layer,selected);
    layer.detail.querySelector('h3').after(button);
    if(earth.relief&&Number.isFinite(selected.lat)&&Number.isFinite(selected.lon)){
      const terrain=node('button','Explore 3D terrain','secondary open-volcano-terrain');
-     const kind=layer===earth.volcanoActivity?'status':layer===earth.weeklyVolcanoes?'weekly':'reference';
+     const kind=layer===earth.volcanoActivity?'status':layer===earth.weeklyVolcanoes?'weekly':layer===earth.nasaVolcanoes?'nasa':'reference';
      terrain.onclick=()=>{
        const state=getState();
        const center=!state.future&&selected===layer.selected&&(kind==='reference'||layer.eligible())&&

@@ -8,6 +8,16 @@ The raised, rotating rim and pulse highlight fresh records. Their size, movement
 
 At launch, wake and reconnect, enabled layers read the latest saved checks. The host can request another check after 15 minutes for USGS or two hours for Smithsonian, or retry a failed check. Paired viewers only read saved results. An unchanged source keeps the current selection. When the source snapshot changes, select the report again to review the new evidence.
 
+## NASA EONET
+
+**Layers → NASA volcano events** reads the [NASA EONET open volcano feed](https://eonet.gsfc.nasa.gov/api/v3/events?category=volcanoes&status=open). The [event definitions](https://eonet.gsfc.nasa.gov/docs/v3) distinguish an event's closing date from its dated locations. Open entries may be old. A point date can have day-level precision even when the response supplies a midnight UTC timestamp. No eruption duration, current alert level or seismic cause is inferred.
+
+The host checks at startup when due and every two hours. Owners can request another check after 30 seconds. The local archive stores the original JSON by SHA-256 and records each successful or failed check separately. **Original NASA JSON** downloads the complete saved response, independent of the search and date filters. A failed check leaves the last good snapshot available. Replay selects only snapshots received by the cutoff. The map uses the latest valid point dated on or before each receipt. Records without an eligible point are counted separately.
+
+Violet markers use the last 30 days by default. The date filter can also show nine days, one year or all open entries. A pulse indicates a point dated within nine days while the feed is live and the last check succeeded within four hours. Errors, historical views, reduced motion and scientific presentation suppress animation. These are application settings. The NASA layer is independent of Smithsonian publication age and USGS ground alerts. A single unambiguous Smithsonian number in the source links enables the separate USGS and Smithsonian history.
+
+**Explore 3D terrain** uses the selected coordinates and holds the source record fixed. **Replay** steps through nearby earthquake times in the current cut, with simultaneous entries grouped together. These are catalog times, independent of when each entry arrived. The terrain sweep, a change of cut or **Reset** restores the complete visible subset. The time slider works without automatic movement in scientific and reduced-motion views. Proximity alone cannot establish a volcanic origin.
+
 ## Activity history
 
 Select a volcano from a globe marker or one of the three volcano layers. Choose **Activity history** to review the observations saved on this installation through the selected Earth time. The list combines USGS status checks and Smithsonian weekly reports by exact Global Volcanism Program number. Without a GVP number, a USGS volcano can still show its own history by observatory code. Similar names and nearby locations never establish a match.

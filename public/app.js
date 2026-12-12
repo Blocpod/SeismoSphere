@@ -22,6 +22,7 @@ import {workspaceCommand,rankedEarthquake,filterWatches,futureWatches,watchFilte
 import {setupProspective} from './prospective.js';
 import {setupVoiceInput} from './voice-input.js';
 import {setupResolutionHistory} from './resolution-history.js';
+import {NasaVolcanoes} from './nasa-volcanoes.js';
 import {WeeklyVolcanoes} from './weekly-volcanoes.js';
 import {VolcanoActivity} from './volcano-activity.js';
 import {setupVolcanoHistory} from './volcano-history.js';
@@ -808,6 +809,7 @@ function inventory(){
     ['Slab surfaces','USGS Slab2 regional grids · depth and uncertainty · static model','slab-surfaces-open'],
     ['Terrain / bathymetry','ETOPO 2022 sampled reference grid · elevation colors and relief','relief-open'],
     ['Volcano status','USGS ground alerts and aviation codes · source check times retained','volcano-activity-open'],
+    ['NASA volcano events','EONET locations with dated geometry and sources','nasa-volcanoes-open'],
     ['Global volcano reports','Smithsonian preliminary weekly reports · selective reporting','weekly-volcanoes-open'],
     ['Replay','Event-time hindcast + strict local observation history'],
     ['Forecast integrity','SQLite write guards + SHA-256 chain and snapshots']
@@ -1088,7 +1090,7 @@ $('#find-analogues').onclick=async()=>{try{const r=await api('analogues',{eventI
 $('#find-analogues').insertAdjacentHTML('afterend','<button id="neural-analogues" class="secondary full" style="margin-top:9px">Search neural sequence graphs</button>');
 $('#neural-analogues').onclick=async()=>{const button=$('#neural-analogues');button.disabled=true;$('#analogue-result').textContent='Encoding historical sequence graphs with your local embedding model…';try{const r=await api('neural-analogues',{eventId:state.selectedEvent?.id,asOf:state.asOf,mode:state.mode});renderNeuralAnalogues(r);}catch(e){$('#analogue-result').textContent=e.message;}finally{button.disabled=false;}};
 $('#settings-form').insertAdjacentHTML('afterend','<p class="muted" style="margin-top:24px">Data and rendering credits: <a href="https://earthquake.usgs.gov/" target="_blank" rel="noreferrer">USGS</a> · <a href="https://github.com/fraxen/tectonicplates" target="_blank" rel="noreferrer">Bird PB2002 / fraxen</a> · <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noreferrer">Solar System Scope (CC BY 4.0)</a> · <a href="https://threejs.org/" target="_blank" rel="noreferrer">Three.js</a>. Earth imagery and lighting are illustrative, not live satellite observations.</p>');
-const stream=new EventSource('/api/stream');stream.onmessage=e=>{try{const j=JSON.parse(e.data);if(j.type==='weekly-volcanoes')document.dispatchEvent(new CustomEvent('seismo-weekly-volcanoes'));if(j.type==='volcano-status')document.dispatchEvent(new CustomEvent('seismo-volcano-status'));if(j.type==='routes'){clearSelection();load();}if(j.type==='catalog'&&state.live&&!catalogSyncing)load();if(j.type==='ledger')loadLedger();if(j.type==='protocol'){loadLedger();document.dispatchEvent(new Event('seismo-protocol'));}if(j.type==='randomization')document.dispatchEvent(new CustomEvent('seismo-randomization',{detail:j}));if(j.type==='import')document.dispatchEvent(new CustomEvent('seismo-import',{detail:j.job}));}catch{}};
+const stream=new EventSource('/api/stream');stream.onmessage=e=>{try{const j=JSON.parse(e.data);if(j.type==='eonet')document.dispatchEvent(new CustomEvent('seismo-eonet'));if(j.type==='weekly-volcanoes')document.dispatchEvent(new CustomEvent('seismo-weekly-volcanoes'));if(j.type==='volcano-status')document.dispatchEvent(new CustomEvent('seismo-volcano-status'));if(j.type==='routes'){clearSelection();load();}if(j.type==='catalog'&&state.live&&!catalogSyncing)load();if(j.type==='ledger')loadLedger();if(j.type==='protocol'){loadLedger();document.dispatchEvent(new Event('seismo-protocol'));}if(j.type==='randomization')document.dispatchEvent(new CustomEvent('seismo-randomization',{detail:j}));if(j.type==='import')document.dispatchEvent(new CustomEvent('seismo-import',{detail:j.job}));}catch{}};
 stream.onerror=()=>{if(location.protocol==='https:')fetch('/api/access',{cache:'no-store'}).then(r=>r.json()).then(a=>{if(!a.authenticated)location.replace('/pair.html?expired=1');}).catch(()=>{});};
 $$('[data-mobile]').forEach(b=>b.onclick=()=>{const tab=b.dataset.mobile;document.body.classList.remove('mobile-events','mobile-watches','mobile-copilot');$$('[data-mobile]').forEach(x=>x.classList.toggle('active',x===b));if(tab==='events'){document.body.classList.add('mobile-events');revealEventRow();}if(tab==='watches'){earth?.spatialLayer?.clear();document.body.classList.add('mobile-watches');}if(tab==='copilot'){document.body.classList.add('mobile-copilot');$('#chat-panel').hidden=false;$('#command-input').focus();}else $('#chat-panel').hidden=true;if(tab==='earth')$('#selection').hidden=true;if(tab==='research'){openDialog('#research-dialog');}});
 setupStatisticalLab(api);
@@ -1118,6 +1120,7 @@ if(earth)new Instruments(earth,{api,getState:()=>state,toast,canWrite:()=>device
 if(earth)new Mechanisms(earth,{api,getState:()=>state,toast,selectEvent});
 if(earth)new Volcanoes(earth,{api,getState:()=>state,toast});
 if(earth){earth.clearForVolcano=clearSelection;new VolcanoActivity(earth,{api,getState:()=>state,toast,viewer:deviceRole==='viewer'});}
+if(earth)new NasaVolcanoes(earth,{api,getState:()=>state,viewer:deviceRole==='viewer'});
 if(earth)new WeeklyVolcanoes(earth,{api,getState:()=>state,toast,viewer:deviceRole==='viewer'});
 if(earth)setupVolcanoHistory(earth,{api,getState:()=>state,showTerrain:center=>openTerrain(earth,center,visibleEvents(),state.asOf),pause:()=>{
   clearTimeout(scrubTimer);setTimelinePlaying(false);
@@ -1174,7 +1177,7 @@ resolutionHistory=setupResolutionHistory({api,getState:()=>state,toast,reloadLed
 labelDialogs();
 function resumeVolcanoFeeds(){
  if(!state.live||!earth)return;
- for(const layer of [earth.volcanoActivity,earth.weeklyVolcanoes]){
+ for(const layer of [earth.volcanoActivity,earth.weeklyVolcanoes,earth.nasaVolcanoes]){
   if(layer&&(layer.enabled||layer.dialog.open))layer.load({resume:true,viewer:deviceRole==='viewer'});
  }
 }

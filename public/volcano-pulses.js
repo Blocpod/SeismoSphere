@@ -4,9 +4,9 @@ import {volcanoBeacons} from './volcano-beacons.js';
 import {volcanoAnimationState,weeklyPulseRange} from './volcano-animation-state.js';
 export class VolcanoPulses{
  constructor(owner,weekly=false){
-  this.owner=owner;this.weekly=weekly;this.enabled=true;
+  this.owner=owner;this.weekly=weekly;this.nasa=owner===owner.earth.nasaVolcanoes;this.enabled=true;
   const canvas=document.createElement('canvas');canvas.width=canvas.height=64;const ctx=canvas.getContext('2d');ctx.strokeStyle='white';ctx.lineWidth=3;ctx.beginPath();ctx.arc(32,32,26,0,Math.PI*2);ctx.stroke();this.texture=new THREE.CanvasTexture(canvas);
-  const label=document.createElement('label');label.className='check';const input=document.createElement('input');input.type='checkbox';input.checked=true;input.id=weekly?'weekly-animate':'volcano-activity-animate';label.append(input,document.createTextNode('Animate fresh source markers'));owner.dialog.querySelector('.form-grid').append(label);
+  const label=document.createElement('label');label.className='check';const input=document.createElement('input');input.type='checkbox';input.checked=true;input.id=this.nasa?'nasa-animate':weekly?'weekly-animate':'volcano-activity-animate';label.append(input,document.createTextNode('Animate fresh source markers'));owner.dialog.querySelector('.form-grid').append(label);
   this.note=document.createElement('p');this.note.className='muted';this.note.setAttribute('role','status');label.parentElement.after(this.note);input.onchange=()=>{this.enabled=input.checked;this.tick();};
  }
  locate(record){
@@ -19,8 +19,8 @@ export class VolcanoPulses{
   earth.volcanoFocus={layer,record};
  }
  draw(rows,color){
-  if(this.weekly){
-   const dated=rows.map(row=>({row,time:Date.parse(row.publishedAt)})).filter(item=>Number.isFinite(item.time)).sort((a,b)=>a.time-b.time);
+  if(this.weekly||this.nasa){
+   const dated=rows.map(row=>({row,time:this.nasa?row.date:Date.parse(row.publishedAt)})).filter(item=>Number.isFinite(item.time)).sort((a,b)=>a.time-b.time);
    this.times=dated.map(item=>item.time);
    rows=dated.map(item=>item.row);
    this.range=null;
@@ -33,14 +33,14 @@ export class VolcanoPulses{
  }
  state(){
   const now=Date.now(),o=this.owner,s=o.getState();
-  if(this.weekly&&this.points&&(!this.range||now<this.range.checkedAt||now>=this.range.nextChange)){
+  if((this.weekly||this.nasa)&&this.points&&(!this.range||now<this.range.checkedAt||now>=this.range.nextChange)){
    this.range={...weeklyPulseRange(this.times,now),checkedAt:now};
    this.points.geometry.setDrawRange(this.range.start,this.range.count);
    const stride=this.beacons.userData.verticesPerSite;
    this.beacons.geometry.setDrawRange(this.range.start*stride,this.range.count*stride);
   }
-  const markerCount=this.weekly?this.range?.count:this.points?.geometry.attributes.position.count;
-  const state=volcanoAnimationState({enabled:this.enabled&&o.enabled,eligible:o.eligible(),live:s.live,scientific:o.earth.scientific,reduced:o.earth.reduced,checkedAt:o.data?.checkedAt,weekly:this.weekly,publishedAt:Date.parse(o.data?.publication?.publishedAt),markerCount:markerCount??0,error:o.lastError||o.data?.feed?.error,now});
+  const markerCount=this.weekly||this.nasa?this.range?.count:this.points?.geometry.attributes.position.count;
+  const state=volcanoAnimationState({enabled:this.enabled&&o.enabled,eligible:o.eligible(),live:s.live,scientific:o.earth.scientific,reduced:o.earth.reduced,checkedAt:o.data?.checkedAt,nasa:this.nasa,weekly:this.weekly,publishedAt:Date.parse(o.data?.publication?.publishedAt),markerCount:markerCount??0,error:o.lastError||o.data?.feed?.error,now});
   return {...state,animatedMarkers:state.active?markerCount:0};
  }
  tick(){
@@ -55,5 +55,5 @@ export class VolcanoPulses{
   const text=state.reason+'. '+state.meaning;
   if(this.note.textContent!==text)this.note.textContent=text;
  }
- evidence(){return {...this.state(),source:this.weekly?'Smithsonian weekly reports':'USGS elevated ground alert or aviation code',periodSeconds:4,sizeCssPixels:[22,52]};}
+ evidence(){return {...this.state(),source:this.nasa?'NASA EONET point dates within nine days':this.weekly?'Smithsonian weekly reports':'USGS elevated ground alert or aviation code',periodSeconds:4,sizeCssPixels:[22,52]};}
 }

@@ -19,6 +19,7 @@ import {Speech} from './speech.mjs';
 import {spatialQuestion} from './spatial-question.mjs';
 import {ResolutionReviews,resolutionReviewEvidence} from './resolution-reviews.mjs';
 import {WeeklyVolcanoes,weeklyVolcanoEvidence} from './weekly-volcanoes.mjs';
+import {Eonet} from './eonet.mjs';
 import {VolcanoStatus,volcanoStatusEvidence} from './volcano-status.mjs';
 import {volcanoHistory} from './volcano-history.mjs';
 import {slabSurfaces,slabSource,slabSample} from './slab-surfaces.mjs';
@@ -73,6 +74,11 @@ const ruptureInputs=new RuptureInputs(store,mechanisms);
 const gnss=new GNSS(store);
 const volcanoStatus=new VolcanoStatus(store);
 const weeklyVolcanoes=new WeeklyVolcanoes(store);
+const eonet=new Eonet(store);
+async function checkNasa(force=false){
+ try{if(await eonet.refresh({force}))broadcast({type:'eonet'});}
+ catch(e){console.error(e.message);broadcast({type:'eonet'});}
+}
 const resolutionReviews=new ResolutionReviews(store);
 const prospective=new ProspectiveExperiments(store);
 let config={catalogProvider:'USGS',midpointMode:'both',...store.get('config',defaults),rules:{swarm:true,...store.get('config',defaults).rules}},feed=store.get('feed',{status:'empty'}),refreshing=false,aiBusy=false;
@@ -201,6 +207,12 @@ const handler=async(req,res)=>{
     if(p==='/api/volcano-history')return send(res,200,await volcanoHistory(volcanoStatus,weeklyVolcanoes,{
       asOf:numberParam(q,'asOf',Date.now()),code:q.get('code'),number:q.get('number')
     }));
+    if(p==='/api/eonet')return send(res,200,eonet.view(q.has('asOf')?Number(q.get('asOf')):Date.now()));
+    if(p==='/api/eonet-export'){
+      const raw=eonet.get(q.get('id'));
+      res.writeHead(200,{'Content-Type':'application/json','Content-Disposition':'attachment; filename=nasa-eonet-volcanoes.json'});
+      return res.end(raw);
+    }
     if(p==='/api/weekly-volcanoes'){const cutoff=q.has('asOf')?Number(q.get('asOf')):Date.now();if(q.has('asOf')&&!q.get('asOf').trim())throw new Error('Provide a weekly report cutoff');return send(res,200,weeklyVolcanoes.view(cutoff,q.get('id')));}
     if(p==='/api/weekly-volcanoes-export'){const record=weeklyVolcanoes.get(q.get('id'));res.setHeader('Content-Disposition','attachment; filename=smithsonian-weekly.'+(q.has('raw')?'xml':'json'));if(q.has('raw')){res.writeHead(200,{'Content-Type':'application/xml'});return res.end(Buffer.from(record.rawBase64,'base64'));}return send(res,200,record);}
     if(p==='/api/volcano-status'){const cutoff=q.has('asOf')?Number(q.get('asOf')):Date.now();if(q.has('asOf')&&!q.get('asOf').trim())throw new Error('Provide a volcano status cutoff');return send(res,200,volcanoStatus.view(cutoff,q.get('id')));}
@@ -303,6 +315,7 @@ const handler=async(req,res)=>{
     if(p==='/api/snapshot'){const record=store.db.prepare('SELECT body FROM snapshots WHERE id=?').get(q.get('id'));return record?send(res,200,JSON.parse(record.body)):send(res,404,{error:'Snapshot not found'});}
     if(req.method==='POST'){
       if(p==='/api/transcribe')return send(res,200,await speech.transcribe(await body(req,1500000)));
+      if(p==='/api/eonet-refresh'){await body(req);await checkNasa(true);return send(res,200,eonet.view());}
       if(p==='/api/weekly-volcanoes-refresh'){await body(req);const result=await weeklyVolcanoes.refresh({force:true});broadcast({type:'weekly-volcanoes'});return send(res,200,result);}
       if(p==='/api/volcano-status-refresh'){await body(req);const result=await volcanoStatus.refresh({force:true});broadcast({type:'volcano-status'});return send(res,200,result);}
       let b=await body(req);
@@ -557,8 +570,8 @@ const handler=async(req,res)=>{
   }catch(e){console.error(e.message);if(!res.headersSent)send(res,400,{error:e.message});else res.end();}
 };
 const server=http.createServer(handler);
-server.listen(port,'127.0.0.1',()=>{console.log(`SeismoSphere running at http://127.0.0.1:${port}`);if(!process.env.SEISMO_TEST_MODE){importJobs.kick();refresh();weeklyVolcanoes.refresh().then(()=>broadcast({type:'weekly-volcanoes'})).catch(e=>{console.error(e.message);broadcast({type:'weekly-volcanoes'});});volcanoStatus.refresh().then(()=>broadcast({type:'volcano-status'})).catch(e=>{console.error(e.message);broadcast({type:'volcano-status'});});if(access.settings.enabled)access.start(handler).catch(e=>{access.lastError=e.message;console.error('Phone access: '+e.message);});}});
-const interval=setInterval(()=>{if(!process.env.SEISMO_TEST_MODE){refresh();weeklyVolcanoes.refresh().then(()=>broadcast({type:'weekly-volcanoes'})).catch(e=>{console.error(e.message);broadcast({type:'weekly-volcanoes'});});volcanoStatus.refresh().then(()=>broadcast({type:'volcano-status'})).catch(e=>{console.error(e.message);broadcast({type:'volcano-status'});});}},5*60000);interval.unref();
+server.listen(port,'127.0.0.1',()=>{console.log(`SeismoSphere running at http://127.0.0.1:${port}`);if(!process.env.SEISMO_TEST_MODE){importJobs.kick();refresh();checkNasa();weeklyVolcanoes.refresh().then(()=>broadcast({type:'weekly-volcanoes'})).catch(e=>{console.error(e.message);broadcast({type:'weekly-volcanoes'});});volcanoStatus.refresh().then(()=>broadcast({type:'volcano-status'})).catch(e=>{console.error(e.message);broadcast({type:'volcano-status'});});if(access.settings.enabled)access.start(handler).catch(e=>{access.lastError=e.message;console.error('Phone access: '+e.message);});}});
+const interval=setInterval(()=>{if(!process.env.SEISMO_TEST_MODE){refresh();checkNasa();weeklyVolcanoes.refresh().then(()=>broadcast({type:'weekly-volcanoes'})).catch(e=>{console.error(e.message);broadcast({type:'weekly-volcanoes'});});volcanoStatus.refresh().then(()=>broadcast({type:'volcano-status'})).catch(e=>{console.error(e.message);broadcast({type:'volcano-status'});});}},5*60000);interval.unref();
 async function checkProspective(){
  const result=await runProspectiveChecks({schedules:countSchedules,assessments:countForecasts,protocols:prospective},feed,()=>broadcast({type:'protocol'}));
  for(const name of ['schedules','assessments','protocols'])if(result[name].error)console.error(`Prospective ${name}: ${result[name].error}`);
@@ -566,5 +579,5 @@ async function checkProspective(){
 }
 const protocolInterval=setInterval(async()=>{if(!process.env.SEISMO_TEST_MODE)try{await checkProspective();}catch(e){console.error('Prospective schedule: '+e.message);}},30000);protocolInterval.unref();
 let closing=false;
-function shutdown(){if(closing)return;closing=true;clearInterval(interval);clearInterval(protocolInterval);clearTimeout(reviewTimer);learned.close();speech.close();const importsStopped=Promise.all([seedlink.close(),closeResponseWorkers(),importJobs.shutdown(),randomizations.shutdown(),gnss.shutdown(),volcanoStatus.shutdown(),weeklyVolcanoes.shutdown()]);access.close();for(const client of clients)client.end();server.close(async()=>{await importsStopped;store.close();process.exit(0);});server.closeAllConnections();setTimeout(()=>process.exit(0),3000).unref();}
+function shutdown(){if(closing)return;closing=true;clearInterval(interval);clearInterval(protocolInterval);clearTimeout(reviewTimer);learned.close();speech.close();const importsStopped=Promise.all([seedlink.close(),closeResponseWorkers(),importJobs.shutdown(),randomizations.shutdown(),gnss.shutdown(),volcanoStatus.shutdown(),weeklyVolcanoes.shutdown(),eonet.shutdown()]);access.close();for(const client of clients)client.end();server.close(async()=>{await importsStopped;store.close();process.exit(0);});server.closeAllConnections();setTimeout(()=>process.exit(0),3000).unref();}
 process.on('SIGINT',shutdown);process.on('SIGTERM',shutdown);
