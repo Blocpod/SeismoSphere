@@ -102,13 +102,16 @@ const randomizations=new RandomizationJobs(store,{onChange:job=>broadcast({type:
 function analysisAt(asOf=Date.now(),mode='catalog-replay'){
   const strict=mode==='strict';
   const events=researchEvents({asOf,strict});
+  const network=strict&&asOf<routes.createdAt
+    ? routeHistory.at(asOf)??{version:null,status:'No route network recorded by this cutoff',routes:[]}
+    : routes;
   const frozenWatches=store.ledger();
-  const key=hash({asOf,mode,config,routeVersion:routes.version,last:feed.fetchedAt,count:events.length,ledgerCount:frozenWatches.length});
+  const key=hash({asOf,mode,config,routeVersion:network.version,last:feed.fetchedAt,count:events.length,ledgerCount:frozenWatches.length});
   if(cache?.key===key)return cache.value;
-  const value=generate(events,asOf,config,routes,boundaries);
-  for(const swarm of value.swarms)swarm.assessment=assessSwarm(swarm,events,frozenWatches,routes,asOf);
-  value.analysisId=hash({key,asOf,config,routeVersion:routes.version});
-  drafts.set(value.analysisId,{analysis:value,events,config:structuredClone(config),routes:structuredClone(routes),mode});
+  const value=generate(events,asOf,config,network,boundaries);
+  for(const swarm of value.swarms)swarm.assessment=assessSwarm(swarm,events,frozenWatches,network,asOf);
+  value.analysisId=hash({key,asOf,config,routeVersion:network.version});
+  drafts.set(value.analysisId,{analysis:value,events,config:structuredClone(config),routes:structuredClone(network),mode});
   while(drafts.size>16)drafts.delete(drafts.keys().next().value);
   cache={key,value};return value;
 }

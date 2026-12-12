@@ -45,5 +45,17 @@ test('HTTP preview-to-issue preserves reviewed config, snapshots and valid time;
     for(const change of [{analysisId:'expired'},{asOf:a.asOf+1},{mode:'catalog-replay'},{eventId:'unknown'},{brain:'external-provider'},{spatialQuestion:'unknown'},{forecastId:issued.issued[0].id},{selectedKey:a.candidates[0].key},{learnedRunId:'mixed'}])assert.equal((await post('/api/chat',{...spatialRequest,...change})).status,400,JSON.stringify(change));
     const watch=await(await post('/api/chat',{...spatialRequest,eventId:undefined,spatialQuestion:'challenge',selectedKey:a.candidates[0].key})).json();assert.deepEqual(watch.actions,[]);assert.equal((await(await fetch(root+'/api/ledger')).json()).forecasts.length,3);
     const exportData=await(await fetch(root+'/api/export')).json();assert.equal(exportData.snapshots.length,1);
+    const initial=(await(await fetch(root+'/api/routes')).json()).network;
+    const revision=await post('/api/routes-save',{network:{...initial,maxHops:initial.maxHops===4?3:4},baseVersion:initial.version,note:'Check historical route isolation'});
+    assert.equal(revision.status,200);const edited=(await revision.json()).network;
+    const replay=async(t,mode)=>(await fetch(root+'/api/analysis?asOf='+t+'&mode='+mode)).json();
+    const historical=await replay(a.asOf,'strict');
+    assert.equal(historical.routeVersion,initial.version);
+    const hindcast=await(await post('/api/issue',{mode:'hindcast',analysisId:historical.analysisId,includeBaselines:false})).json();
+    assert.ok(hindcast.issued.length);assert.ok(hindcast.issued.every(f=>f.routeConfig.version===initial.version));
+    assert.equal((await replay(edited.createdAt,'strict')).routeVersion,edited.version);
+    assert.equal((await replay(a.asOf,'catalog-replay')).routeVersion,edited.version);
+    const early=await replay(initial.createdAt-1,'strict');assert.equal(early.routeVersion,null);
+    assert.ok(early.candidates.every(c=>!c.routeIds.length));
   }finally{child.kill();}
 });
