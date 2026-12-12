@@ -6,7 +6,13 @@ Select a volcano from a globe marker or one of the three volcano layers. Choose 
 
 **Status changes** shows differences between observations in the ground alert, aviation color or both. The first saved observation provides a baseline. Updated notices with unchanged status appear in **All**. Repeated identical checks are omitted. Returning to an earlier status produces a new entry. **Weekly reports** preserves revisions and excludes reports that had not been published by the check time.
 
-Expand an entry to download the archived source. **Replay on Earth** uses the receipt time of the local check, which can be later than the source publication. The replay uses strict earthquake observation history and marks the reported location with a white ring. The ring is a selection symbol. Reports without coordinates remain readable and downloadable. Use **Go live** to leave replay. Neither gaps in local polling nor absence from a weekly report establish inactivity.
+Expand an entry to download the archived source. **Replay on Earth** opens that entry paused. When two or more mapped observations are available, **Play** starts with the oldest record in the selected filter. The arrows move one saved observation at a time. Pause during a load to stop after the requested frame. **Restart** returns to the first observation. Use **Go live** to leave replay.
+
+Each frame uses the time of the local check, which can be later than the source publication. Earth loads strict earthquake observation history at that instant. The replay waits 3.5 seconds after each frame loads. The spacing between frames has no physical meaning. Reports without coordinates and observations whose publication dates are later than their receipt times are excluded from playback. Gaps in local polling and absence from a weekly report cannot establish inactivity.
+
+The white ring marks the saved location. USGS triangles use the aviation color, with a separate ground alert in the inspector. Weekly reports have a teal triangle and retain the source category and period. The selection stays visible when a layer filter would hide the underlying volcano. These symbols do not model lava flow or plume height.
+
+![Mobile replay of a saved USGS status change at Kilauea](images/volcano-replay-mobile.png)
 
 **Layers → Volcano activity** displays the official U.S. Volcano Hazards Program status feed. The app checks it on startup when due and every 15 minutes while running. The inspector shows the latest successful check, source notice publication, original date strings, ground alert and aviation code separately. A manual check is available, with a 30-second minimum between attempts. The last valid snapshot remains available after a failed request and is marked stale after 30 minutes without a successful check.
 

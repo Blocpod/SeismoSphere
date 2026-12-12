@@ -913,7 +913,7 @@ if(earth)new VolcanoActivity(earth,{api,getState:()=>state,toast});
 if(earth)new WeeklyVolcanoes(earth,{api,getState:()=>state,toast});
 if(earth)setupVolcanoHistory(earth,{api,getState:()=>state,showTerrain:center=>openTerrain(earth,center,visibleEvents(),state.asOf),pause:()=>{
   clearTimeout(scrubTimer);setTimelinePlaying(false);
-},showEarth:(at,show)=>showModelEarth(at,'strict',show),showSelection});
+},showEarth:(at,show)=>showModelEarth(at,'strict',show),showSelection,toast});
 if(earth)new Cratons(earth,{api,getState:()=>state,toast});
 if(earth)new Geodesy(earth,{api,getState:()=>state,toast});
 if(earth)new SlabSurfaces(earth,{api,getState:()=>state,toast});

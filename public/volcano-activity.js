@@ -2,7 +2,7 @@ import {VolcanoPulses} from './volcano-pulses.js';
 import * as THREE from 'three';
 import {unit} from './fault-geometry.js';
 const elevated=v=>['ADVISORY','WATCH','WARNING'].includes(v.alertLevel)||['YELLOW','ORANGE','RED'].includes(v.aviationColor);
-const colors={GREEN:0x83d7b6,YELLOW:0xf2ce62,ORANGE:0xffa25e,RED:0xff667a,UNASSIGNED:0x98a8b2};
+import {aviationColors as colors} from './volcano-animation-state.js';
 export class VolcanoActivity{
  constructor(earth,{api,getState,toast}){
   Object.assign(this,{earth,api,getState,toast});earth.volcanoActivity=this;this.enabled=true;this.group=new THREE.Group();this.group.visible=false;earth.scene.add(this.group);this.displayed=[];

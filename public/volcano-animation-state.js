@@ -1,5 +1,20 @@
 const weeklyLifetime=9*86400000;
 
+export const aviationColors={GREEN:0x83d7b6,YELLOW:0xf2ce62,ORANGE:0xffa25e,RED:0xff667a,UNASSIGNED:0x98a8b2};
+
+export function volcanoSequence(entries,cutoff){
+ return entries.filter(e=>{
+  if(!Number.isSafeInteger(e.at)||e.at>cutoff||!Number.isFinite(e.lat)||Math.abs(e.lat)>90||
+     !Number.isFinite(e.lon)||Math.abs(e.lon)>180)return false;
+  const published=e.source==='USGS'?e.noticeTime:e.publishedAt?Date.parse(e.publishedAt):null;
+  return published==null||Number.isFinite(published)&&published<=e.at;
+ }).sort((a,b)=>a.at-b.at);
+}
+
+export function activeReceipt(entry,state){
+ return !state.playing&&!state.future&&!state.live&&state.mode==='strict'&&state.asOf===entry.at;
+}
+
 // Publication times are sorted oldest first in the pulse geometry.
 export function weeklyPulseRange(times,now){
  let start=0;

@@ -86,6 +86,14 @@ Open **Layers** and select a location in **Volcano activity**, **Global volcano 
 
 The image shows a saved observation. Check the date on the source before interpreting it. Nearby earthquakes alone do not establish a volcanic cause.
 
+### Replay volcano activity
+
+Choose **Activity history** and select **All**, **Status changes** or **Weekly reports**. With two or more mapped observations, press **Play** to step through the selected records from oldest to newest. Each frame returns Earth to the time this installation received the source. Pause to read the notice, compare ground and aviation changes or download the saved source.
+
+![Kilauea replay showing a saved ground alert and a separate aviation color on the globe](docs/images/volcano-replay.png)
+
+The replay shows observations in sequence. The time between frames does not represent the time between reports. [How the replay handles dates and gaps](docs/VOLCANO-ACTIVITY.md)
+
 ### Follow an earthquake below the surface
 
 ![True-depth cutaway centered on a 601.7 km deep earthquake south of Fiji](docs/images/earthquake-cutaway.png)
