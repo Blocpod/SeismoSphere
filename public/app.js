@@ -17,6 +17,7 @@ import {setupVoiceInput} from './voice-input.js';
 import {setupResolutionHistory} from './resolution-history.js';
 import {WeeklyVolcanoes} from './weekly-volcanoes.js';
 import {VolcanoActivity} from './volcano-activity.js';
+import {setupVolcanoHistory} from './volcano-history.js';
 import {Lithosphere} from './lithosphere.js';
 import {SlabSurfaces} from './slab-surfaces.js';
 import {FocusAnnotation} from './focus-annotation.js';
@@ -154,10 +155,10 @@ function updateStatus(s){
  const feed=s.feed,imported=s.config.catalogProvider==='EMSC',fresh=freshCatalog(feed);
  const badge=$('#feed-status'),updated=$('#updated-time');
  const cached=Number.isFinite(feed.fetchedAt);
- badge.className='status '+(fresh&&!imported?'':'stale');
- const label=imported?'IMPORTED · EMSC':fresh?'LIVE DATA':cached?'CACHED · USGS':feed.status==='stale'?'SYNC FAILED':'CONNECTING';
+ badge.className='status '+(state.live&&fresh&&!imported?'':'stale');
+ const label=state.future?'MODEL VIEW':!state.live?'REPLAY':imported?'IMPORTED · EMSC':fresh?'LIVE DATA':cached?'CACHED · USGS':feed.status==='stale'?'SYNC FAILED':'CONNECTING';
  badge.innerHTML=`<i></i> ${label}`;
- updated.textContent=imported?'Historical catalog':cached?date(feed.fetchedAt):'Awaiting first sync';
+ updated.textContent=!state.live?'Cutoff '+date(state.asOf):imported?'Historical catalog':cached?date(feed.fetchedAt):'Awaiting first sync';
  badge.title=imported?'Imported EMSC catalog':cached?`Last successful USGS sync: ${new Date(feed.fetchedAt).toISOString()}`:'No successful USGS sync recorded';
  $('#catalog-health').textContent=`${s.config.catalogProvider} · ${s.catalogCount.toLocaleString()} associated events · ${s.integrity.valid?'ledger verified':'integrity error'}`;$('#brain-label').textContent=s.config.aiProvider==='ollama'?'LOCAL AI':s.config.aiProvider==='codex'?'ASTRA':'RULE ENGINE';if($('#research-dialog').open)inventory();}
 let loadPending=null;
@@ -531,6 +532,9 @@ if(earth)new Mechanisms(earth,{api,getState:()=>state,toast,selectEvent});
 if(earth)new Volcanoes(earth,{api,getState:()=>state,toast});
 if(earth)new VolcanoActivity(earth,{api,getState:()=>state,toast});
 if(earth)new WeeklyVolcanoes(earth,{api,getState:()=>state,toast});
+if(earth)setupVolcanoHistory(earth,{api,getState:()=>state,pause:()=>{
+  clearTimeout(scrubTimer);setTimelinePlaying(false);
+},showEarth:(at,show)=>showModelEarth(at,'strict',show),showSelection});
 if(earth)new Cratons(earth,{api,getState:()=>state,toast});
 if(earth)new Geodesy(earth,{api,getState:()=>state,toast});
 if(earth)new SlabSurfaces(earth,{api,getState:()=>state,toast});

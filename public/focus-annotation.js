@@ -5,10 +5,19 @@ export class FocusAnnotation{
   Object.assign(this,{earth,getState,selectEvent});earth.focusAnnotation=this;
   this.root=document.createElement('div');this.root.className='focus-annotation';this.root.hidden=true;
   this.root.innerHTML='<svg aria-hidden="true"><path/><circle r="3"/></svg><button class="focus-label"><span class="focus-kind"></span><strong></strong><span class="focus-measure"></span></button>';
-  earth.container.append(this.root);this.button=this.root.querySelector('button');this.button.onclick=()=>{const sample=this.sample();if(sample?.resolved)sample.resolved.inspect?.();else if(sample?.event)this.selectEvent(sample.event);};
+  earth.container.append(this.root);this.button=this.root.querySelector('button');this.button.onclick=()=>{const sample=this.sample();if(sample?.marker)sample.marker.inspect();else if(sample?.resolved)sample.resolved.inspect?.();else if(sample?.event)this.selectEvent(sample.event);};
  }
  sample(){
   const e=this.earth,state=this.getState(),id=state.selectedEvent?.id;if(state.future)return null;
+  const marker=e.selectionGroup?.visible&&e.selectionGroup.children.find(c=>c.visible&&c.userData?.volcanoObservation);
+  if(marker&&!e.geology?.section&&!e.geology?.curvedPath){
+   const volcano=marker.userData.volcanoObservation;
+   if(volcano.at!==e.asOf)return null;
+   const point=new Vector3().setFromSphericalCoords(1.022,(90-volcano.lat)*rad,(90+volcano.lon)*rad);
+   e.relief?.liftVector(point);
+   return {marker,volcano,point,title:volcano.name,anchor:volcano.source+' · REPLAY',
+    measure:volcano.source==='USGS'?volcano.ground+' / '+volcano.aviation:'Weekly report'};
+  }
   const resolved=e.resolvedWatch;
   if(resolved&&e.selectionGroup.visible&&!e.geology?.section&&!e.geology?.curvedPath){
    const {forecast,review}=resolved,{lat,lon}=forecast.center;
@@ -33,7 +42,7 @@ export class FocusAnnotation{
  }
  update(){
   const p=this.project(),e=this.earth;if(!p||document.querySelector('dialog[open]')){if(!this.root.hidden)this.root.hidden=true;return;}
-  const text=[p.resolved?.review.id??p.event.id,p.title,p.measure,p.anchor,p.scale].join('|');if(this.text!==text){this.text=text;this.button.querySelector('.focus-kind').textContent=p.anchor;this.button.querySelector('strong').textContent=p.title;this.button.querySelector('.focus-measure').textContent=p.measure;this.button.setAttribute('aria-label',`Inspect ${p.title}, ${p.measure}, ${p.anchor.toLowerCase()}${p.scale>1?', depth display '+p.scale+' times exaggerated':''}`);}
+  const text=[p.volcano?.id??p.resolved?.review.id??p.event.id,p.title,p.measure,p.anchor,p.scale].join('|');if(this.text!==text){this.text=text;this.button.querySelector('.focus-kind').textContent=p.anchor;this.button.querySelector('strong').textContent=p.title;this.button.querySelector('.focus-measure').textContent=p.measure;this.button.setAttribute('aria-label',`Inspect ${p.title}, ${p.measure}, ${p.anchor.toLowerCase()}${p.scale>1?', depth display '+p.scale+' times exaggerated':''}`);}
   const width=e.container.clientWidth,height=e.container.clientHeight,w=e.mobile?164:210,h=72,bounds=e.container.getBoundingClientRect();
   const obstacles=[...document.querySelectorAll('.event-panel,.forecast-panel,#selection,#chat-panel,.scene-inspector,.globe-toolbar,.command-wrap,.timeline,.scene-layer-summary,.scene-heading,.scene-meta')].filter(n=>!n.hidden&&n.getClientRects().length&&getComputedStyle(n).visibility!=='hidden').map(n=>{const r=n.getBoundingClientRect();return {left:r.left-bounds.left,right:r.right-bounds.left,top:r.top-bounds.top,bottom:r.bottom-bounds.top};});
   const candidates=[[p.x+22,p.y-h-16],[p.x-w-22,p.y-h-16],[p.x+22,p.y+16],[p.x-w-22,p.y+16],[p.x-w/2,p.y-h-28],[p.x-w/2,p.y+28]];
@@ -44,6 +53,7 @@ export class FocusAnnotation{
  }
  evidence(camera,width,height){const p=this.project(camera,width,height);if(!p)return null;
   const label={place:p.title,measure:p.measure,anchor:p.anchor,world:p.point.toArray(),x:p.x,y:p.y};
+  if(p.volcano)return {...label,volcanoRecord:p.volcano.id,observedAt:p.volcano.at};
   if(p.resolved)return {...label,forecastId:p.resolved.forecast.id,reviewId:p.resolved.review.id,status:p.resolved.review.result.status};
   return {...label,eventId:p.event.id,provider:p.event.provider,sourceId:p.event.sourceId,observedAt:p.event.observedAt,time:p.event.time,depthScale:p.scale};}
 }

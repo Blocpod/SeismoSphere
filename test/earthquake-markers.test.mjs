@@ -117,6 +117,15 @@ test('saved review selection is frozen in export evidence and cleared with geome
   earth.selectionGroup.visible=true;earth.clear(earth.selectionGroup);
   assert.equal(evidence().savedReviewEvent,null);assert.equal(earth.selectionGroup.userData.reviewEvent,undefined);
   assert.equal(frozen.savedReviewEvent.reportHash,'retained-result-hash');
+  const marker=new THREE.Group();
+  marker.userData.volcanoObservation={id:'source-archive',name:'Kilauea',at:1000,source:'GVP'};
+  earth.selectionGroup.add(marker);
+  const captured=evidence();
+  assert.match(reviewEventLegend(null,captured.volcanoObservation).join(' '),/Kilauea.*GVP.*White location ring/);
+  marker.visible=false;assert.equal(evidence().volcanoObservation,null);
+  earth.clear(earth.selectionGroup);
+  assert.equal(evidence().volcanoObservation,null);
+  assert.equal(captured.volcanoObservation.at,1000);
 });
 
 
@@ -397,4 +406,11 @@ test('a resolved watch label retains the assessment, including a miss with no as
  }
  earth.resolvedWatch.forecast.center.lon=90;assert.equal(annotation.evidence(camera,300,300),null);
  earth.clear(group);assert.equal(annotation.sample(),null);
+ const marker=new THREE.Group();
+ marker.userData.volcanoObservation={source:'USGS',id:'saved',name:'Example',lat:0,lon:-90,at:120,ground:'NORMAL',aviation:'GREEN'};
+ group.add(marker);earth.asOf=120;
+ const label=annotation.evidence(camera,300,300);
+ assert.equal(label.volcanoRecord,'saved');assert.equal(label.measure,'NORMAL / GREEN');
+ assert.equal(label.eventId,undefined);assert.equal(label.observedAt,120);
+ earth.asOf=119;assert.equal(annotation.sample(),null);
 });

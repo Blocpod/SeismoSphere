@@ -1,5 +1,13 @@
 # Refreshed USGS volcano status
 
+## Activity history
+
+Select a volcano from a globe marker or one of the three volcano layers. Choose **Activity history** to review the observations saved on this installation through the selected Earth time. The list combines USGS status checks and Smithsonian weekly reports by exact Global Volcanism Program number. Without a GVP number, a USGS volcano can still show its own history by observatory code. Similar names and nearby locations never establish a match.
+
+**Status changes** shows differences between observations in the ground alert, aviation color or both. The first saved observation provides a baseline. Updated notices with unchanged status appear in **All**. Repeated identical checks are omitted. Returning to an earlier status produces a new entry. **Weekly reports** preserves revisions and excludes reports that had not been published by the check time.
+
+Expand an entry to download the archived source. **Replay on Earth** uses the receipt time of the local check, which can be later than the source publication. The replay uses strict earthquake observation history and marks the reported location with a white ring. The ring is a selection symbol. Reports without coordinates remain readable and downloadable. Use **Go live** to leave replay. Neither gaps in local polling nor absence from a weekly report establish inactivity.
+
 **Layers → Volcano activity** displays the official U.S. Volcano Hazards Program status feed. The app checks it on startup when due and every 15 minutes while running. The inspector shows the latest successful check, source notice publication, original date strings, ground alert and aviation code separately. A manual check is available, with a 30-second minimum between attempts. The last valid snapshot remains available after a failed request and is marked stale after 30 minutes without a successful check.
 
 The initial actual feed contains 161 U.S. volcanoes. Four match elevated ground or aviation status: Great Sitkin and Kilauea are WATCH/ORANGE; Shishaldin and Ahyi Seamount are ADVISORY/YELLOW. These are values in the saved September 13, 2026 snapshot, not timeless status assertions. The source may change on subsequent polls.

@@ -247,3 +247,44 @@ dialog .dialog-heading{background:linear-gradient(135deg,#17344afa,#0b1e30fa);ba
 .mobile-nav .orbit-icon,.copilot-icon .orbit-icon {width:22px;height:22px}
 .copilot-icon .orbit-icon {filter:drop-shadow(0 0 6px #50cfff6b)}
 @media(forced-colors:active){#timeline-slider,#camera-destination,#watch-magnitude,#event-window {appearance:auto}}
+#volcano-history {width:min(740px,calc(100vw - 24px));max-height:calc(100dvh - 32px);overscroll-behavior:contain;margin:auto;border-radius:22px;background:linear-gradient(145deg,#153047fa,#071621fa)}
+#volcano-history .dialog-heading {position:sticky;top:0;z-index:1}
+#volcano-history .icon-btn {min-width:44px;min-height:44px}
+#volcano-history p {line-height:1.55}
+#volcano-history [role=status] {color:#badbed;font-size:12px;margin:10px 0}
+.history-tabs {display:flex;gap:6px;flex-wrap:wrap;margin-top:14px}
+.history-tabs button,.open-volcano-history,.volcano-record .instrument-downloads>* {min-height:44px}
+.history-tabs [aria-pressed=true],.open-volcano-history {border-color:#5ddfffa1;color:#acf2ff;background:#17516d87}
+.open-volcano-history {margin:6px 0 12px}
+.history-list {display:grid;gap:10px}
+.volcano-record {border:1px solid #99dbf530;border-left:3px solid #699fba;border-radius:12px;background:linear-gradient(120deg,#24476169,#07132266);padding:0 15px;min-width:0;overflow-wrap:anywhere}
+.volcano-record[data-kind=change] {border-left-color:#ffc183}
+.volcano-record[data-kind=report] {border-left-color:#68e5ca}
+.volcano-record summary {cursor:pointer;padding:14px 0;line-height:1.5}
+.volcano-record strong,.volcano-record small {display:block;margin-top:5px}
+.volcano-record small {color:#a6c6da}
+.volcano-record blockquote {font-size:13px;line-height:1.65;white-space:pre-line;margin:14px 0}
+.volcano-record .instrument-downloads {display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.volcano-record a {display:inline-flex;align-items:center}
+#volcano-activity-list,#weekly-list {max-height:min(48dvh,520px);overflow:auto;scrollbar-width:thin}
+:is(#volcano-detail,#weekly-detail,#volcano-activity-detail) {scroll-margin-top:145px}
+#selection:has(#volcano-replay) {top:75px;left:auto;right:20px;width:var(--panel-width);transform:none;max-height:calc(100% - 180px);background:#0b2032fa}
+@media(min-width:1025px){
+ #workspace:has(#selection:not([hidden]) #volcano-replay) .forecast-panel {visibility:hidden}
+}
+#volcano-replay .volcano-record {padding:0 10px}
+#volcano-replay .volcano-record strong {font-size:13px}
+@media(max-width:1024px){
+ #selection:has(#volcano-replay) {left:0;right:0;top:auto;bottom:calc(129px + env(safe-area-inset-bottom));max-height:34dvh;width:100%;padding:16px}
+ #selection:has(#volcano-replay) .selection-header {top:-16px;margin:-16px -16px 8px;padding:4px 14px}
+ #volcano-replay h2 {font-size:16px;margin:6px 0}
+ #workspace:has(#selection:not([hidden]) #volcano-replay) :is(.command-wrap,.compact-toolbar) {visibility:hidden}
+}
+@media(min-width:540px) and (max-width:1024px) and (max-height:600px){
+ #selection:has(#volcano-replay) {left:8px;right:auto;bottom:calc(124px + env(safe-area-inset-bottom));max-height:calc(100dvh - 130px);width:48vw;border-radius:14px}
+}
+@media(max-width:760px){
+ #volcano-activity-list,#weekly-list {max-height:210px}
+ #volcano-history {padding:14px}
+ .history-tabs button {font-size:11px;padding:7px}
+}

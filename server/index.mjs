@@ -19,6 +19,7 @@ import {spatialQuestion} from './spatial-question.mjs';
 import {ResolutionReviews,resolutionReviewEvidence} from './resolution-reviews.mjs';
 import {WeeklyVolcanoes,weeklyVolcanoEvidence} from './weekly-volcanoes.mjs';
 import {VolcanoStatus,volcanoStatusEvidence} from './volcano-status.mjs';
+import {volcanoHistory} from './volcano-history.mjs';
 import {slabSurfaces,slabSource,slabSample} from './slab-surfaces.mjs';
 import {crustSample,crustProfile} from './crust.mjs';
 import http from 'node:http';
@@ -195,6 +196,9 @@ const handler=async(req,res)=>{
     if(p==='/api/relief')return send(res,200,(await reliefDataset()).metadata);
     if(p==='/api/relief-export'){const raw=await reliefSource();res.writeHead(200,{'Content-Type':'application/octet-stream','Content-Disposition':'attachment; filename=etopo-2022-surface-9arcmin.dods'});return res.end(raw);}
     if(p==='/api/cratons')return send(res,200,await cratonDataset());
+    if(p==='/api/volcano-history')return send(res,200,await volcanoHistory(volcanoStatus,weeklyVolcanoes,{
+      asOf:numberParam(q,'asOf',Date.now()),code:q.get('code'),number:q.get('number')
+    }));
     if(p==='/api/weekly-volcanoes'){const cutoff=q.has('asOf')?Number(q.get('asOf')):Date.now();if(q.has('asOf')&&!q.get('asOf').trim())throw new Error('Provide a weekly report cutoff');return send(res,200,weeklyVolcanoes.view(cutoff,q.get('id')));}
     if(p==='/api/weekly-volcanoes-export'){const record=weeklyVolcanoes.get(q.get('id'));res.setHeader('Content-Disposition','attachment; filename=smithsonian-weekly.'+(q.has('raw')?'xml':'json'));if(q.has('raw')){res.writeHead(200,{'Content-Type':'application/xml'});return res.end(Buffer.from(record.rawBase64,'base64'));}return send(res,200,record);}
     if(p==='/api/volcano-status'){const cutoff=q.has('asOf')?Number(q.get('asOf')):Date.now();if(q.has('asOf')&&!q.get('asOf').trim())throw new Error('Provide a volcano status cutoff');return send(res,200,volcanoStatus.view(cutoff,q.get('id')));}
