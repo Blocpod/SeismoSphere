@@ -378,8 +378,22 @@ resolutionHistory=setupResolutionHistory({api,getState:()=>state,toast,reloadLed
  });$('#ledger-dialog').close();
 }});
 labelDialogs();
-await load();refreshCatalogOnOpen();loadLedger().catch(()=>{});setInterval(()=>{if(state.live)load();},60000);
-
-// Resume only the live workspace; historical cutoffs remain under user control.
-window.addEventListener('online',()=>{if(state.live)refreshCatalogOnOpen();});
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&state.live&&Date.now()-lastCatalogSync>60000)refreshCatalogOnOpen();});
+function resumeLiveCatalog(){
+ if(!state.live)return;
+ if(deviceRole==='viewer')return load();
+ return refreshCatalogOnOpen();
+}
+let lastCatalogTick=Date.now();
+setInterval(()=>{
+ const now=Date.now(),wokeFromSleep=now-lastCatalogTick>90000;
+ lastCatalogTick=now;
+ if(document.visibilityState!=='visible'||!state.live)return;
+ if(wokeFromSleep)resumeLiveCatalog();
+ else load();
+},60000);
+window.addEventListener('online',resumeLiveCatalog);
+window.addEventListener('pageshow',event=>{if(event.persisted)resumeLiveCatalog();});
+document.addEventListener('visibilitychange',()=>{
+ if(document.visibilityState==='visible'&&Date.now()-lastCatalogSync>60000)resumeLiveCatalog();
+});
+load();if(deviceRole!=='viewer')refreshCatalogOnOpen();loadLedger().catch(()=>{});

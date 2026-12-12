@@ -43,3 +43,21 @@ test('launch refresh waits for older workspace requests and only marks rendered 
  const empty=harness({saved:false,feed:{status:'stale'}});await empty.run();assert.equal(empty.elements['#feed-status'].textContent,'SYNC FAILED');assert.match(empty.messages[0],/No successful USGS sync/);
  const viewer=harness({role:'viewer'});await viewer.run();assert.deepEqual(viewer.calls,[]);
 });
+
+test('resuming a live workspace refreshes the owner feed and immediately reloads paired viewers',()=>{
+ const hooks=source.slice(source.indexOf('function resumeLiveCatalog(){'),source.indexOf("load();if(deviceRole!=='viewer')"));
+ function simulate(role){
+  const handlers={},calls=[],state={live:true},doc={visibilityState:'visible',addEventListener:(key,fn)=>handlers[key]=fn};
+  let now=100000;
+  new Function('state','deviceRole','load','refreshCatalogOnOpen','window','document','setInterval','Date','lastCatalogSync',hooks)(
+   state,role,()=>calls.push('read'),()=>calls.push('refresh'),doc,doc,fn=>handlers.tick=fn,{now:()=>now},now
+  );
+  const tick=ms=>{now+=ms;handlers.tick();};
+  tick(60000);tick(1800000);handlers.online();handlers.pageshow({persisted:false});handlers.pageshow({persisted:true});
+  doc.visibilityState='hidden';tick(1800000);handlers.visibilitychange();doc.visibilityState='visible';handlers.visibilitychange();
+  state.live=false;tick(1800000);handlers.online();handlers.pageshow({persisted:true});handlers.visibilitychange();
+  return calls;
+ }
+ assert.deepEqual(simulate('owner'),['read','refresh','refresh','refresh','refresh']);
+ assert.deepEqual(simulate('viewer'),Array(5).fill('read'));
+});
