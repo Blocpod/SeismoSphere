@@ -20,6 +20,8 @@ Newly observed earthquakes pulse once in live view. Replay pulses follow the sel
 
 The event browser opens with the newest observations first. Sort by magnitude, depth or priority and jump to any range of 100 results. Every page shares the same globe. Selecting a marker reveals the matching row.
 
+When several markers overlap, tap or click the cluster. The nearest marker opens first. Use **Near original pick** to switch between observations by magnitude, depth, UTC time and catalog ID. The list follows screen distance from your original tap. It does not imply a geological relationship. Zooming in separates nearby events, and switching between surface events keeps your close-up view.
+
 ### Expand Earth
 
 ![Expanded Earth centered on the Americas with earthquake rings, volcano reports, watch volumes and the UTC replay timeline](docs/images/expanded-americas.png)

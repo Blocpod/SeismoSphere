@@ -128,7 +128,10 @@ function renderEvents(reveal=false){
   if(!reveal&&$('#event-section')&&state.selectedEvent){
     if(!events.some(e=>e.id===state.selectedEvent.id)){
       clearSelection({preserveMidpoint:$('#selection').hidden});
-    }else if(!$('#selection').hidden)$('#event-section').drawSection?.();
+    }else if(!$('#selection').hidden){
+      $('#event-section').drawSection?.();
+      updatePointChoices();
+    }
   }
 }
 $('#event-sort').onchange=()=>{sortEventRows();renderEventPage(0);};
@@ -337,16 +340,42 @@ function refreshEventInspection(){
  const event=state.events.find(row=>row.id===state.selectedEvent.id);
  if(!event){clearSelection();return;}
  const changed=['lat','lon','depth','mag','type','time','place','status','magType','observedAt'].some(key=>event[key]!==state.selectedEvent[key]);
- if(changed){selectEvent(event);return;}
+ if(changed){selectEvent(event,state.pointIds);return;}
  $('#selection .deep-context')?.remove();
  if(event.depth>300)void showDeepContext(event,{earth,getState:()=>state,selectForecast,autoSlabs:!earth.geology.features||!!earth.geology.loading});
 }
-function selectEvent(e){
+function updatePointChoices(){
+ const picker=$('#point-choices');
+ if(!picker||!state.selectedEvent)return;
+ const rows=new Map(eventRows.map(row=>[row.id,row]));
+ // Keep the original screen pick order but always resolve against current
+ // revisions and remove anything that has since left the visible catalog.
+ const choices=state.pointIds.map(id=>rows.get(id)).filter(Boolean);
+ const index=choices.findIndex(row=>row.id===state.selectedEvent.id);
+ if(choices.length<2||index<0){picker.remove();return;}
+ const select=picker.querySelector('select');
+ picker.querySelector('span').textContent=`Near original pick · ${index+1} of ${choices.length}`;
+ select.replaceChildren(...choices.map((row,i)=>{
+   const utc=new Date(row.time).toISOString().slice(5,19).replace('T',' ');
+   const type=row.type==='earthquake'?'':(row.type??'Unknown')+' · ';
+   return new Option(`${i+1}. ${type}M${row.mag.toFixed(1)} · ${row.depth.toFixed(1)} km · ${utc} UTC · ${row.place} · ${row.id}`,row.id);
+ }));
+ select.value=state.selectedEvent.id;
+ select.onchange=()=>{
+   const row=eventRows.find(r=>r.id===select.value);
+   if(!row)return;
+   selectEvent(row,state.pointIds);
+   $('#point-choices select')?.focus({preventScroll:true});
+ };
+}
+function selectEvent(e,pointIds=[]){
+ state.pointIds=pointIds;
  if(earth?.mobile)$('[data-mobile="earth"]').click();
- setTimelinePlaying(false);state.selectedEvent=e;state.selectedForecast=null;earth?.selectEvent(e);$('#xray-toggle').classList.toggle('active',earth?.xray);$('#xray-toggle').setAttribute('aria-pressed',String(earth?.xray));sound?.selected(e);renderEvents(true);renderForecasts();showSelection(`<div class="catalog-event"><span class="eyebrow">${esc((e.type??'unknown event').toUpperCase())} · ${esc(e.provider)}</span>
+ setTimelinePlaying(false);state.selectedEvent=e;state.selectedForecast=null;earth?.selectEvent(e,{keepZoom:pointIds.length>1});$('#xray-toggle').classList.toggle('active',earth?.xray);$('#xray-toggle').setAttribute('aria-pressed',String(earth?.xray));sound?.selected(e);renderEvents(true);renderForecasts();showSelection(`<div class="catalog-event"><span class="eyebrow">${esc((e.type??'unknown event').toUpperCase())} · ${esc(e.provider)}</span>
  <h2>${esc(e.place)}</h2>
  <div class="event-measures"><b>M${e.mag.toFixed(1)} <small>${esc(e.magType.toUpperCase())}</small></b><b>${e.depth.toFixed(1)} km</b><span>${e.depth>300?'Deep':e.depth>=70?'Intermediate':'Shallow'}</span></div>
  <p class="event-origin">${date(e.time)} · ${e.lat.toFixed(3)}°, ${e.lon.toFixed(3)}°</p>
+ ${pointIds.length>1?'<label id="point-choices"><span></span><select></select></label>':''}
  ${earth?.geology?`<section id="event-section">
   <div class="section-heading"><h3>Cross-section</h3><button data-bearing="90" aria-label="West to east">W–E</button><button data-bearing="0" aria-label="South to north">S–N</button></div>
   <div class="section-plot"></div><p class="section-description"></p>
@@ -358,6 +387,7 @@ function selectEvent(e){
  <button class="secondary full" id="end-inspection">Clear selection</button>`:depthRuler(e.depth)}
  <p class="muted">Catalog ID · ${esc(e.sourceId)} · ${esc(e.status)}<br>Observed here · ${date(e.observedAt)}</p></div>
  <div class="selection-actions">${earth?'<button id="event-replay" class="secondary">Replay at event time</button>':''}${earth&&Number.isFinite(e.observedAt)?'<button id="event-observed-replay" class="secondary">Replay when observed here</button>':''}<button id="event-cascade" class="secondary">Trace model paths</button><button id="event-radial" class="secondary">Inspect radial spacing</button>${e.url&&/^https:\/\/earthquake\.usgs\.gov\//.test(e.url)?`<a class="secondary" href="${esc(e.url)}" target="_blank" rel="noreferrer">USGS event ↗</a>`:''}</div>`);$('#event-radial').onclick=()=>earth?.radialSpacing?.open(e);$('#event-cascade').onclick=()=>{if(!state.analysis)return toast(loading?'Model watches are still loading.':'Refresh to load model watches.');const f=visibleWatches().find(f=>f.sources.includes(e.id))??state.analysis.candidates.find(f=>f.sources.includes(e.id));if(f)selectForecast(f);else toast('This event has no candidate under the current corridor and trigger rules.');};const replay=$('#event-replay'),observedReplay=$('#event-observed-replay');
+ updatePointChoices();
  if($('#inspect-depth')){
    $('#end-inspection').onclick=()=>{clearSelection();earth.renderer.domElement.focus({preventScroll:true});};
    $('#inspect-depth').onclick=()=>{
@@ -648,6 +678,7 @@ $('#command-form').onsubmit=e=>{e.preventDefault();ask($('#command-input').value
 setupVoiceInput({api,canWrite:()=>deviceRole!=='viewer'});
 function clearEventSelection(){
   state.selectedEvent=null;
+  state.pointIds=[];
   const row=$('#event-rows .selected');
   row?.classList.remove('selected');
   row?.setAttribute('aria-current','false');

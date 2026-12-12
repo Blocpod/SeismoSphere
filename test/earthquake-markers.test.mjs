@@ -11,7 +11,62 @@ const source=readFileSync(new URL('../public/globe.js',import.meta.url),'utf8')
   .replace("'./event-colors.js'",JSON.stringify(new URL('../public/event-colors.js',import.meta.url).href))
   .replace("'./forecast-pulse.js'",JSON.stringify(new URL('../public/forecast-pulse.js',import.meta.url).href))
   .replace("import {OrbitControls} from '/vendor/OrbitControls.js';",'');
-const {Earth,subsolarPoint,starClouds}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
+const {Earth,subsolarPoint,starClouds,globeGrid}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
+test('indexed grid preserves all independent parallels and meridians',()=>{
+ const grid=globeGrid(),{index,attributes}=grid.geometry;
+ assert.ok(grid.isLineSegments);
+ assert.equal(index.count,2*(5*180+12*90));
+ const a=new THREE.Vector3(),b=new THREE.Vector3();
+ for(let i=0;i<index.count;i+=2){
+   a.fromBufferAttribute(attributes.position,index.getX(i));
+   b.fromBufferAttribute(attributes.position,index.getX(i+1));
+   assert.ok(Math.abs(a.length()-1.003)<1e-6);
+   assert.ok(a.angleTo(b)<=2*Math.PI/180+1e-6);
+ }
+});
+test('idle drawing follows elapsed time while gestures, recording and XR stay responsive',()=>{
+ let draws=0,updates=0,captures=0,xr=0,delta;
+ const earth=Object.assign(Object.create(Earth.prototype),{
+   controls:{update(dt){updates++;delta=dt;return false;}},renderer:{render(){draws++;}},
+   updateGlobeLabels(){},updateWatchDisplay(){},pathGroup:new THREE.Group(),forecastGroup:new THREE.Group()
+ });
+ const path=new THREE.Group();path.userData.animatedPath=true;earth.pathGroup.add(path);
+ for(let i=0;i<144;i++)earth.animate(1000*i/144);
+ assert.equal(draws,30);
+ assert.equal(updates,144);
+ assert.ok(Math.abs(delta-1/144)<1e-8);
+ earth.scientific=true;draws=0;
+ for(let i=0;i<60;i++)earth.animate(1000+1000*i/60);
+ assert.equal(draws,4);
+ earth.needsFrame=true;earth.animate(1990);assert.equal(draws,5);
+ earth.controls.update=()=>true;
+ earth.animate(2000);assert.equal(draws,6);
+ earth.controls.update=()=>false;
+ earth.onRecordingFrame=()=>captures++;
+ earth.animate(2010);earth.animate(2020);
+ assert.equal(captures,2);
+ earth.paused=true;earth.animate(2030);assert.equal(draws,8);
+ earth.spatialView={active:true,render(t,frame){assert.equal(frame,'XR');xr++;}};
+ earth.animate(2040,'XR');earth.animate(2050,'XR');
+ assert.equal(xr,2);
+ assert.equal(draws,8);
+});
+test('only visible animations and active arrivals request extra draws',()=>{
+ const earth=Object.assign(Object.create(Earth.prototype),{
+   controls:{},pathGroup:new THREE.Group(),forecastGroup:new THREE.Group(),
+   points:{visible:true,userData:{hasArrivals:true,started:10}}
+ });
+ assert.equal(earth.frameInterval(11),0);
+ assert.equal(earth.frameInterval(1660),250);
+ earth.weeklyVolcanoes={pulses:{points:{visible:true}}};
+ assert.equal(earth.frameInterval(1660),1000/30);
+ earth.reduced=true;assert.equal(earth.frameInterval(11),250);
+ earth.reduced=false;earth.weeklyVolcanoes.pulses.points.visible=false;
+ const beacon=new THREE.Group();beacon.userData.forecastPulse={};earth.forecastGroup.add(beacon);
+ assert.equal(earth.frameInterval(1660),1000/30);
+ earth.forecastGroup.visible=false;assert.equal(earth.frameInterval(1660),250);
+ earth.targetCamera=new THREE.Vector3();assert.equal(earth.frameInterval(1660),0);
+});
 test('the illustrative sky wraps at the meridian and fades out above and below the belt',()=>{
  let seed=71;
  const cloud=starClouds(()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;});
@@ -207,6 +262,20 @@ test('surface picking uses screen distance, ignores the far side and respects ne
  earth.clear(earth.eventGroup);
 });
 
+test('overlapping observations resolve in screen-distance order with one entry per event ID',()=>{
+ const camera=new THREE.PerspectiveCamera(35,1,.01,100);
+ camera.position.z=4;camera.updateMatrixWorld();
+ const earth=Object.assign(Object.create(Earth.prototype),{camera,eventGroup:new THREE.Group()});
+ const points=new THREE.Points(new THREE.BufferGeometry());
+ points.geometry.setAttribute('position',new THREE.Float32BufferAttribute([
+   .07,0,1, 0,0,1, .02,0,1, .01,0,1, 0,0,-1, .25,0,1
+ ],3));
+ points.userData={projection:true,events:['touch','nearest','other','nearest','back','outside'].map(id=>({id}))};
+ earth.eventGroup.add(points);
+ const rect={left:0,top:0,width:400,height:400},pointer={clientX:200,clientY:200};
+ assert.deepEqual(earth.nearestEarthquake(pointer,rect).ids,['nearest','other']);
+ assert.deepEqual(earth.nearestEarthquake({...pointer,pointerType:'touch'},rect).ids,['nearest','other','touch']);
+});
 test('deep inspection separates the datum and the hypocenter in the actual screen projection',()=>{
  const previous=globalThis.document;
  globalThis.document={querySelector:()=>null};
