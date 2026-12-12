@@ -112,14 +112,40 @@ for(const phone of [false,true]){
     assert.ok(await terrain.evaluate(d=>d.scrollWidth<=d.clientWidth+1&&
       d.querySelector('.terrain-view').getBoundingClientRect().bottom<=d.querySelector('.terrain-picked').getBoundingClientRect().top));
     await page.screenshot({path:'artifacts/volcano-depths-'+name+'.png',scale:'css'});
+    const cut=terrain.locator('[data-cut]'),full=terrain.locator('.terrain-slice input');
+    const cuttable=await page.evaluate(async rows=>{
+      const {terrainFrame}=await import('/terrain-profile.js');
+      const origin=document.querySelector('.vd-card[aria-pressed=true]').item.center;
+      const frame=terrainFrame(origin);
+      return rows.find(e=>Math.abs(frame.project(e).z)<51&&e.depth>=5)??rows.find(e=>Math.abs(frame.project(e).z)<51);
+    },events);
+    if(cuttable){
+      const pick=terrain.locator('.terrain-picker');
+      const idx=await pick.evaluate((s,e)=>Array.from(s.options).findIndex(o=>o.text.includes(e)),new Date(cuttable.time).toISOString().slice(0,19).replace('T',' '));
+      assert.ok(idx>0);
+      await pick.selectOption({index:idx});
+      assert.equal(await cut.innerText(),'Cut to quake');
+      await cut.click();
+      await page.waitForTimeout(820);
+      assert.ok(await full.evaluate(el=>el.valueAsNumber<Number(el.max)));
+      assert.ok((await terrain.locator('.terrain-picked').innerText()).includes(cuttable.id));
+      assert.ok(!await terrain.locator('.terrain-picked').evaluate(el=>el.classList.contains('outside')));
+      await page.screenshot({path:'artifacts/volcano-cut-'+name+'.png',scale:'css'});
+      await cut.click();
+      assert.equal(await terrain.locator('.terrain-picker option').count(),events.length+1);
+    }
     if(selected.time<events[0].time){
       await terrain.locator('.terrain-sequence input').press('Home');
       const count=events.filter(e=>e.time===selected.time).length;
       assert.equal(await terrain.locator('.terrain-picker option').count(),count+1);
+      await cut.click();
+      assert.ok(await terrain.locator('.terrain-picker option').count()<=count+1);
+      await cut.click();
+      assert.equal(await terrain.locator('.terrain-picker option').count(),count+1);
     }
     await terrain.locator('header button').click();
     await terrain.waitFor({state:'detached'});
-    assert.equal(await epicenters.inputValue(),selected.id);
+    assert.equal(await epicenters.inputValue(),cuttable?.id??selected.id);
     console.log(name,events.length,'epicenters, picking and depth inspection passed');
   }
   await d.locator('.vd-card[data-kind=weekly]').click();
@@ -147,7 +173,12 @@ for(const phone of [false,true]){
   await d.locator('input').fill(String(match.number));
   await d.locator('.vd-row').first().click();
   await d.locator('.vd-actions .primary').click();
-  await page.waitForFunction(()=>earth.volcanoFocus&&!earth.targetCamera);
+  await page.waitForFunction(()=>earth.volcanoFocus&&!earth.targetCamera,null,{timeout:10000}).catch(async error=>{
+    console.log(await page.evaluate(()=>({focus:earth.volcanoFocus?.record?.id,moving:!!earth.targetCamera,
+      dialogs:[...document.querySelectorAll('dialog[open]')].map(d=>d.id),
+      note:document.querySelector('.vd-note')?.textContent,terrain:earth.terrainOpen,paused:earth.paused})),errors);
+    throw error;
+  });
   assert.equal(await page.evaluate(()=>earth.volcanoFocus.record.id),match.id);
   // Fixed fixture at an actual site so this test also covers a deep origin
   // when the current catalog has only shallow nearby events.
@@ -162,6 +193,10 @@ for(const phone of [false,true]){
   await deep.locator('.terrain-picked').waitFor({timeout:15000});
   assert.equal(await deep.locator('.terrain-picker option').count(),2);
   assert.ok((await deep.locator('.terrain-picked').innerText()).includes('fixture-deep'));
+  assert.ok(!await deep.locator('.terrain-picked').evaluate(el=>el.classList.contains('outside')));
+  await deep.locator('[data-cut]').click();
+  await page.waitForTimeout(820);
+  assert.equal(await deep.locator('.terrain-slice input').inputValue(),'90');
   assert.ok(!await deep.locator('.terrain-picked').evaluate(el=>el.classList.contains('outside')));
   await deep.locator('header button').click();
   assert.deepEqual(errors,[]);

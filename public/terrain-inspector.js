@@ -5,7 +5,7 @@ import {clusterMeans,clusterMaterial,clusterPlot} from './swarm-view.js';
 import {resizeDisplay,presentDisplay} from './webgl-display.js';
 import {OrbitControls} from '/vendor/OrbitControls.js';
 import {regionalManifest,loadTiles} from './regional-grid.js';
-import {terrainPlan,fillTerrain,terrainObservations,terrainSequence,terrainFloor} from './terrain-profile.js';
+import {terrainPlan,fillTerrain,terrainObservations,terrainSequence,terrainFloor,terrainCutRow} from './terrain-profile.js';
 import {faultSummary} from './fault-surface.js';
 import {terrainMesh,terrainWalls} from './terrain-mesh.js';
 import {crustControls} from './terrain-crust.js';
@@ -282,10 +282,11 @@ function drawBlock({view,find,event,nearby,heights,plan,signal,context,cutoff,sl
  const controls=new OrbitControls(camera,canvas);
  controls.enablePan=false;controls.minZoom=.7;controls.maxZoom=5;
  controls.minPolarAngle=.06;controls.maxPolarAngle=Math.PI*.495;
- let volume=null,originActive=false,closeUp=false;
+ let volume=null,originActive=false,closeUp=false,facing=false;
  const errorPanel=find('.origin-panel'),origin=find('[data-origin]'),zoom=find('[data-origin-zoom]');
  const pairZoom=find('[data-pair-zoom]');
  function home(){
+   facing=false;
    if(cluster)find('[data-focus]').textContent='Focus';
    if(pairZoom)pairZoom.textContent='Zoom to pair';
    controls.target.set(0,-bottom*(deepBlock?.5:.33),0);
@@ -365,6 +366,11 @@ function drawBlock({view,find,event,nearby,heights,plan,signal,context,cutoff,sl
  if(fault||cluster)marker.visible=halo.visible=false;
  const cut=find('[data-cut]'),neighbors=find('[data-near]'),scale=find('select');
  const slider=find('.terrain-slice input'),distance=find('.terrain-slice output'),sweep=find('[data-sweep]');
+ function cutLabel(){
+   if(!volcano)return;
+   cut.textContent=slider.valueAsNumber!==steps?'Full block':!ring.visible?'Cutaway':
+     terrainCutRow(plan,ring.position.z)===steps?'Face quake':'Cut to quake';
+ }
  const initialRow=partner?Math.min(steps,mid+Math.ceil(Math.max(0,partner.position.z)/spacing)+1):volcano||fault||cluster?steps:mid,initialGain=volcano&&!scientific?5:1;
  slider.max=steps;slider.value=initialRow;slider.disabled=false;scale.value=initialGain;
  sweep.hidden=reduced;sweep.disabled=false;
@@ -424,6 +430,7 @@ function drawBlock({view,find,event,nearby,heights,plan,signal,context,cutoff,sl
    }
    if(ring.visible){
      ring.quaternion.copy(camera.quaternion);ring.scale.setScalar(1/pixels);
+     camera.updateMatrixWorld();
      const point=ring.position.clone().project(camera);
      readout.classList.toggle('outside',Math.max(Math.abs(point.x),Math.abs(point.y))>1);
    }
@@ -459,7 +466,7 @@ function drawBlock({view,find,event,nearby,heights,plan,signal,context,cutoff,sl
  const utc=row=>new Date(row.time).toISOString().slice(0,19).replace('T',' ')+' UTC';
  const sequence=find('.terrain-sequence'),play=sequence.querySelector('[data-play]');
  const timeBar=sequence.querySelector('input'),timeLabel=sequence.querySelector('output');
- let timeline=null,selectedTime=null,timeFrame=0,timeRing=null,timeSprite=null;
+ let timeline=null,selectedTime=null,timeFrame=0,timeRing=null,timeSprite=null,replayTime=null;
  const plot=cluster&&clusterPlot(sequence,context.swarm??context.overlap??context.activity,points,i=>{stop();showTime(i);},signal,dotColor);
  const paint=find('[data-period-color]');
  if(paint){
@@ -505,29 +512,31 @@ function drawBlock({view,find,event,nearby,heights,plan,signal,context,cutoff,sl
    play.textContent=selectedTime!=null&&selectedTime<timeline.frames.length-1?'Resume':'Replay';
    if(timeRing){timeRing.material.size=28;timeRing.material.opacity=1;}
  }
- function showTime(index){
+ function showTime(index,redraw=true){
    const {frames,order}=timeline;
    const current=frames[index],count=current?.end??order.length;
    selectedTime=current?index:null;
+   if(volcano)replayTime=current?.time??null;
    if(plot){
      plot(timeline,current);
      means.visible=order.length===points.length&&count===points.length;
    }
    timeBar.value=current?index:frames.length-1;
-   timeRing.visible=!!current;
+   timeRing.visible=!!current&&current.start!==current.end;
    if(current)timeRing.geometry.setDrawRange(current.start,current.end-current.start);
    clouds.geometry.setDrawRange(0,count);
    pick(-1);
    const label=current?utc(current)+' · '+count+' / '+order.length:(context?.activity?'Activity · ':context?.overlap?'Overlap · ':cluster?'Cluster · ':'Nearby quakes · ')+order.length+' · Catalog order';
    timeLabel.textContent=label;timeBar.setAttribute('aria-valuetext',label);
    find('.terrain-note').textContent=current?'Ring marks this catalog time. Playback uses equal steps.'+(volcano?' The volcano report stays fixed.':''):timeline.note;
+   if(current&&current.start===current.end)find('.terrain-note').textContent='No event at this time inside the cut. The volcano report stays fixed.';
    if(!timeline.sorted){picker.length=1;timeline.sorted=true;}
    if(picker.length>count+1)picker.length=count+1;
    for(let j=picker.length-1;j<count;j++){
     const i=order[j],{row}=points[i];
     picker.add(new Option(format(row)+' · '+utc(row)+' · '+(row.place||row.id),String(i)));
    }
-   if(!timeFrame){pauseTime();render();}
+   if(!timeFrame){pauseTime();if(redraw)render();}
  }
  function updateSequence(count){
    if(plot){plot(null);means.visible=clouds.visible&&count===points.length;}
@@ -536,15 +545,16 @@ function drawBlock({view,find,event,nearby,heights,plan,signal,context,cutoff,sl
    const index=clouds.geometry.index;
    index.needsUpdate=true;
    for(let i=0;i<count;i++)index.array[i]=i;
-   if(!clouds.visible||count<2||frame)return;
-   const result=terrainSequence(points,count);
-   if(result.frames.length<2)return;
+   if(!clouds.visible||(count<2||frame)&&replayTime==null)return;
+   const result=terrainSequence(points,count,replayTime);
+   if(result.frames.length<2&&replayTime==null)return;
    timeline={...result,note:find('.terrain-note').textContent};
    index.array.set(result.order);
    if(plot)plot(timeline);
    sequence.hidden=false;timeBar.max=result.frames.length-1;
    timeBar.value=timeBar.max;timeLabel.textContent=(context?.activity?'Activity · ':context?.overlap?'Overlap · ':cluster?'Cluster · ':'Nearby quakes · ')+count+' · Catalog order';
    timeBar.setAttribute('aria-valuetext',timeLabel.textContent);play.textContent='Replay';
+   if(replayTime!=null)showTime(result.frames.findIndex(f=>f.time===replayTime),false);
  }
  timeBar.oninput=()=>{stop();showTime(timeBar.valueAsNumber);};
  sequence.querySelector('[data-all]').onclick=()=>{stop();showTime(null);};
@@ -593,8 +603,13 @@ function drawBlock({view,find,event,nearby,heights,plan,signal,context,cutoff,sl
      title.style.color=dotColor(row);
      readout.replaceChildren(title,document.createElement('br'),row.place||row.id,document.createElement('br'),utc(row)+' · '+row.id);
    }
+   cutLabel();
  }
- picker.onchange=()=>{stop();pick(picker.value);render();};
+ function inspect(index){
+   stop();pick(index);render();
+   if(volcano&&points[index])context?.onInspect?.(points[index].row.id);
+ }
+ picker.onchange=()=>inspect(picker.value);
  let press=null;
  canvas.addEventListener('pointerdown',e=>{
    press=e.isPrimary&&e.button===0?{x:e.clientX,y:e.clientY,id:e.pointerId}:null;
@@ -625,15 +640,17 @@ function drawBlock({view,find,event,nearby,heights,plan,signal,context,cutoff,sl
        pick(-1);slice();return;
      }
    }
-   if(index>=0||ring.visible){stop();pick(index);render();}
+   if(index>=0||ring.visible)inspect(index);
  });
  function slice(){
+   const keep=volcano&&ring.visible?picker.value:'';
    const rows=slider.valueAsNumber,z=(rows-mid)*spacing;
    if(projection)projection.plane.constant=z;
    const position=rows===steps?'Full surface':rows===mid?(fault||cluster?'Center':volcano?'Volcano':'Epicenter'):Math.round(Math.abs(z))+' km '+(z<0?'north':'south');
    distance.textContent=position;
    slider.setAttribute('aria-valuetext',position);
    cut.setAttribute('aria-pressed',String(rows!==steps));
+   cutLabel();
    lighting?.cut(rows,Number(scale.value));
    terrain.setDrawRange(0,rows*steps*6);
    front(rows*stride,1,steps);west(0,stride,rows);east(steps,stride,rows);
@@ -659,11 +676,12 @@ function drawBlock({view,find,event,nearby,heights,plan,signal,context,cutoff,sl
      const {row}=points[i];
      picker.add(new Option(format(row)+' · '+utc(row)+' · '+(row.place||row.id),String(i)));
    }
-   find('.terrain-note').textContent=(!fault&&!cluster&&rows<mid?'Selection outside cut. ':'')+
+   find('.terrain-note').textContent=(!fault&&!cluster&&rows<mid?(volcano?'Volcano outside cut. ':'Selection outside cut. '):'')+
      `Depth grid every ${wallMaterial.uniforms.stepKm.value} km. `+
      (partner?(partner.visible?'USGS inside cut. ':'USGS outside cut. '):neighbors.getAttribute('aria-pressed')==='true'?(nearby.length?`${count} of ${nearby.length} nearby earthquakes shown through terrain. `:'No earthquakes in this area match the active filters. '):'')+
      'Depths stay at 1×.';
    updateSequence(count);
+   if(keep&&clouds.visible&&Number(keep)<count&&(replayTime==null||points[keep].row.time<=replayTime))pick(keep);
    if(!cluster&&!volcano)stem.visible=!fault&&rows>=mid;
    render();
  }
@@ -738,7 +756,30 @@ function drawBlock({view,find,event,nearby,heights,plan,signal,context,cutoff,sl
      camera.updateProjectionMatrix();controls.update();slice();
    };
  }
+ // Swing to the south face without moving the reported hypocenter.
+ let flight=0;
+ function cancelFlight(){cancelAnimationFrame(flight);flight=0;}
+ controls.addEventListener('start',cancelFlight);
+ function faceOrigin(hit){
+   facing=true;
+   const start=performance.now(),from=controls.target.clone(),zoom=camera.zoom;
+   const offset=new THREE.Spherical().setFromVector3(camera.position.clone().sub(from));
+   const target=new THREE.Vector3(hit.x,-hit.row.depth*.5,hit.z);
+   const span=Math.max(width*.24,Math.abs(hit.row.depth)*.8+width*.1);
+   const endZoom=THREE.MathUtils.clamp(Math.min(camera.top,camera.right)/span,.7,3);
+   function move(now){
+     const t=reduced||scientific?1:THREE.MathUtils.smootherstep(now-start,0,740);
+     controls.target.lerpVectors(from,target,t);
+     camera.position.setFromSphericalCoords(offset.radius,THREE.MathUtils.lerp(offset.phi,1.32,t),
+       offset.theta*(1-t)).add(controls.target);
+     camera.zoom=THREE.MathUtils.lerp(zoom,endZoom,t);
+     camera.updateProjectionMatrix();controls.update();
+     flight=t<1?requestAnimationFrame(move):0;
+   }
+   move(start);
+ }
  function stop(paused=false){
+   cancelFlight();
    pauseTime();
    const restore=frame&&timeRing;
    cancelAnimationFrame(frame);frame=0;sweep.textContent=paused?'Resume':'Sweep';
@@ -758,7 +799,14 @@ function drawBlock({view,find,event,nearby,heights,plan,signal,context,cutoff,sl
    frame=requestAnimationFrame(tick);
  };
  slider.oninput=()=>{stop();slice();};
- cut.onclick=()=>{stop();slider.value=slider.valueAsNumber===steps?mid:steps;slice();};
+ cut.onclick=()=>{
+   stop();
+   const hit=volcano&&ring.visible&&slider.valueAsNumber===steps?points[picker.value]:null;
+   slider.value=hit?terrainCutRow(plan,hit.z):slider.valueAsNumber===steps?mid:steps;
+   if(hit)faceOrigin(hit);
+   else if(facing)home();
+   slice();
+ };
  neighbors.onclick=()=>{
    neighbors.setAttribute('aria-pressed',String(neighbors.getAttribute('aria-pressed')!=='true'));slice();
  };
@@ -779,8 +827,9 @@ function drawBlock({view,find,event,nearby,heights,plan,signal,context,cutoff,sl
    camera.zoom=THREE.MathUtils.clamp(span*.95/Math.max(delta.length(),.05),1,controls.maxZoom);
    camera.updateProjectionMatrix();controls.update();slice();
  };
- find('[data-home]').onclick=()=>{stop();pick(-1);crust.reset();slab?.reset();lighting?.reset();slider.value=initialRow;scale.value=initialGain;home();rebuild();};
+ find('[data-home]').onclick=()=>{stop();replayTime=null;pick(-1);crust.reset();slab?.reset();lighting?.reset();slider.value=initialRow;scale.value=initialGain;home();rebuild();};
  canvas.onkeydown=e=>{
+   cancelFlight();
    if(e.key==='Home'){e.preventDefault();home();render();return;}
    if(!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','+','=','-'].includes(e.key))return;
    e.preventDefault();

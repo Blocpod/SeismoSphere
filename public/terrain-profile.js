@@ -106,13 +106,25 @@ export function previewTerrain(event,grid){
 }
 
 // Only the north-to-south prefix through the current cut is visible.
-export function terrainSequence(points,count){
+// First complete grid row on the camera side of a north-to-south cut.
+export function terrainCutRow({steps,spacing},z){
+ return Math.max(1,Math.min(steps,Math.ceil(steps/2+(z-1e-7)/spacing)));
+}
+
+export function terrainSequence(points,count,retainTime){
  const order=Array.from({length:count},(_,i)=>i).sort((a,b)=>points[a].row.time-points[b].row.time);
  const frames=[];
  for(const [i,index] of order.entries()){
   const time=points[index].row.time;
   if(frames.at(-1)?.time!==time)frames.push({time,start:i,end:i+1});
   else frames.at(-1).end=i+1;
+ }
+ // A cut may remove every event at the cursor, even the first one.
+ // Keep a zero-event step so moving the section never advances replay.
+ if(Number.isFinite(retainTime)&&!frames.some(f=>f.time===retainTime)){
+   const next=frames.findIndex(f=>f.time>retainTime);
+   const start=frames[next]?.start??count;
+   frames.splice(next<0?frames.length:next,0,{time:retainTime,start,end:start});
  }
  return {frames,order};
 }

@@ -10,6 +10,8 @@ The goal remains active. Do not describe this research build as the complete six
 
 The directory projects the filtered earthquake catalog onto the terrain mesh for each report location. The depth inspector retains the selected ID and catalog cutoff. Its floor includes the deepest eligible earthquake in the footprint, even in a narrow block. The terrain scale changes surface relief alone.
 
+**Cut to quake** opens the nearest grid face south of the selected earthquake and turns the camera toward it. Reduced motion and scientific mode skip the flight. The last earthquake chosen in the inspector is highlighted on return to the directory if it still matches the catalog. Moving a cut preserves the replay time, including a time with no remaining events in the cut.
+
 `node scripts/volcano-directory-check.mjs` checks the live directory, projected marker picking, catalog ID and count continuity, rewind, and report changes in Edge and narrow WebKit. A separate synthetic 601.7 km origin exercises deep framing and exclusion of a later event. These fixtures exist only in the test browser.
 
 ### Historical sequences

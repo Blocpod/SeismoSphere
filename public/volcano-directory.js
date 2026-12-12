@@ -169,7 +169,7 @@ export function setupVolcanoDirectory(earth,getState,pause){
      note.textContent='The observations changed. Review this site before opening depths.';return;
    }
    const center={...active.center,blockWidth:104,interpolate:true};
-   openTerrain(earth,center,nearby.map(p=>p.row),asOf,{selectedId:id});
+   openTerrain(earth,center,nearby.map(p=>p.row),asOf,{selectedId:id,onInspect:highlight});
    document.getElementById('terrain-inspector').addEventListener('close',()=>{
      if(d.open){refresh();preview();}
    },{once:true});

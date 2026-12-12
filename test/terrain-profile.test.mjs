@@ -1,9 +1,27 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {terrainFrame,terrainPlan,terrainObservations,fillTerrain,volcanoTerrainCenter,previewTerrain,terrainFloor,terrainHeight} from '../public/terrain-profile.js';
+import {terrainFrame,terrainPlan,terrainObservations,fillTerrain,volcanoTerrainCenter,previewTerrain,terrainFloor,terrainHeight,terrainSequence,terrainCutRow} from '../public/terrain-profile.js';
 import {tileSize} from '../public/regional-grid.js';
 
 const quake={id:'center',lat:0,lon:0,depth:3,type:'earthquake',time:100};
+
+test('cut to quake keeps the selected origin immediately behind the exposed face',()=>{
+ const plan={steps:180,spacing:104/180};
+ for(const z of [-52,-37.32,-.005,0,1,49.56,52]){
+   const row=terrainCutRow(plan,z),face=(row-90)*plan.spacing;
+   assert.ok(row>=1&&row<=180&&face>=z-1e-7&&face-z<=plan.spacing+1e-7);
+ }
+});
+
+test('a section that removes the replay event retains the cutoff even before its first event',()=>{
+ const points=[80,20,50,5].map(time=>({row:{time}}));
+ for(const time of [5,20,30,80,90]){
+   const {frames,order}=terrainSequence(points,3,time);
+   const cursor=frames.find(f=>f.time===time);
+   assert.deepEqual(order.slice(0,cursor.end).map(i=>points[i].row.time),[20,50,80].filter(t=>t<=time));
+   assert.equal(cursor.end-cursor.start,Number([20,50,80].includes(time)));
+ }
+});
 
 test('volcano cutaway fits every eligible origin, including a deep quake across the date line',()=>{
  const center={lat:0,lon:179.9,volcano:true};

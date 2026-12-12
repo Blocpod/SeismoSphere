@@ -307,7 +307,9 @@ Open **Live events → Volcanoes**, or tap a volcano with multiple reports on th
 
 Choose a report to center the terrain on its own coordinates. Drag to orbit, pinch or scroll to zoom, and use **Reset** to return home. Keyboard controls include the arrow keys, **+**, **−** and **Home**. Choose **Source details** for the underlying record or **Locate on Earth** to fly to the marker.
 
-Tap an epicenter on the terrain or choose it from the list. **3D depths** opens the same 104 km square with the earthquake selected at its reported depth. Use **Cutaway** to expose the interior and **Replay** to step through local observations when multiple times are available. The volcano report stays fixed. Nearby earthquakes alone cannot establish a volcanic cause.
+Tap an epicenter on the terrain or choose it from the list. **3D depths** opens the same 104 km square with the earthquake selected at its reported depth. **Cut to quake** turns the camera toward the selected origin and removes the terrain in front of it. **Full block** restores the surrounding terrain. If the event already lies along the front edge, **Face quake** centers it.
+
+**Replay** steps through nearby earthquakes by catalog time. Moving the cut preserves the time you reached. Use **All** to restore all observations in the cut. The volcano report stays fixed. Nearby earthquakes alone cannot establish a volcanic cause.
 
 ![Kīlauea terrain with the selected earthquake at catalog depth and a timeline for nearby earthquakes](docs/images/volcano-depths.png)
 
