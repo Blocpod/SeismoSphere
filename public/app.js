@@ -7,6 +7,7 @@ import {setupModelComparison} from './model-comparison.js';
 import {setupWatchMaps} from './watch-map.js';
 import {forecastSources,forecastRoutes,replaySources,watchLayout,watchDiagram} from './forecast-sources.js';
 import {measureWatch,coveringWatches} from './watch-geometry.js';
+import {compareBranches,branchSources} from './branch-map.js';
 import {showDeepContext,sourceWatches,refreshedTarget} from './deep-context.js';
 import {showCrustContext} from './crust-context.js';
 import {depthRuler,inspectionRuler} from './depth-ruler.js';
@@ -208,6 +209,24 @@ function updateSourcePaths(){
  const linked=sourceWatches(earth.forecasts??[],event);
  const all=sourceWatches(state.track?.candidates??state.analysis?.candidates??[],event);
  root.hidden=!linked.length;
+ const compare=root.querySelector('[data-compare]');
+ compare.hidden=linked.length<2||!!state.track;
+ compare.textContent='Compare '+linked.length+' targets on Earth';
+ compare.onclick=()=>{
+   if(earth.geology?.section||earth.geology?.curvedPath)earth.setXray(false);
+   if(!earth.pathGroup.visible)$('#paths-toggle').click();
+   if(!earth.forecastGroup.visible)$('#watches-toggle').click();
+   earth.seekDepth(event.depth);
+   if(earth.sourceTarget||event.depth<=300&&earth.pathGroup.children.some(line=>line.userData.sourceHighlight))renderForecasts();
+   if(event.depth<=300)earth.highlightSourceForecasts(linked,event,null,true);
+   compareBranches(earth,event,linked,{
+     inspect:watch=>selectForecast(watch,{framePath:true}),
+     back:()=>{
+       if(earth.xray)earth.focusDepth(event);else earth.focus(event,2.25);
+       compare.focus();
+     }
+   });
+ };
  const trace=$('#event-cascade');
  trace.hidden=linked.length>0;
  if(!linked.length){
@@ -278,10 +297,38 @@ function renderTrack(watches){
    (scored?hits+' hits / '+scored+' scored':'Incomplete coverage'):
    elapsed+' / '+track.hours+' h')+' · Exit test';
 }
+function updateBranchSources(watches){
+ const sources=$('#branch-sources');
+ if(earth&&sources){
+   const groups=state.future||state.track?[]:branchSources(watches,state.events,state.asOf);
+   sources.hidden=!groups.length;
+   sources.replaceChildren(new Option('Compare paths by source…',''));
+   for(const {event,count} of groups){
+     const older=event.time<state.asOf-state.hours*3600000;
+     sources.add(new Option(count+' targets · M'+event.mag.toFixed(1)+' · '+event.place+' · '+Math.round(event.depth)+' km'+(older?' · expand to 30d':''),event.id));
+   }
+   sources.onchange=()=>{
+     const event=groups.find(g=>g.event.id===sources.value)?.event;
+     if(!event)return;
+     if(event.time<state.asOf-state.hours*3600000){
+       state.hours=720;$('#event-window').value='720';
+     }
+     if(!visibleEvents().some(e=>e.id===event.id)){
+       state.filter='all';state.search='';$('#event-search').value='';filterUI();
+       toast('Cleared event filters to show the selected source.');
+     }
+     selectEvent(event);
+     $('#source-paths [data-compare]')?.click();
+   };
+ }
+}
 function renderForecasts(sourceTarget=null){
+ const previousMap=earth?.branchView;
+ previousMap?.close();
  $('#match-shortcut').classList.toggle('outside-live',!state.live);
  const a=state.analysis;if(!a)return;const watches=visibleWatches();renderTrack(watches);$('#watch-filter-status').textContent=watchFilterText(state.watchFilter);$('#watch-filter-reset').hidden=!state.watchFilter;const selector=$('#watch-magnitude');selector.querySelector('[data-custom]')?.remove();const value=state.watchFilter?.magnitude;selector.value=value!==undefined&&!state.watchFilter.inclusive&&[5,6,7].includes(value)?String(value):'';if(state.watchFilter&&selector.value===''){const option=new Option(watchFilterText(state.watchFilter),'custom');option.dataset.custom='true';option.disabled=true;selector.add(option);selector.value='custom';}$('#forecast-count').textContent=watches.length;$('#forecast-list').innerHTML=watches.length?watches.map((f,i)=>`<button class="forecast-row ${(state.selectedForecast?.id??state.selectedForecast?.key)===(f.id??f.key)?'selected':''}" data-forecast="${esc(f.id??f.key)}"><canvas width="144" height="144" aria-hidden="true"></canvas><div class="row-title"><strong>${esc(f.region)}</strong><span class="match" aria-label="Model match ${f.modelMatch} out of 100">${f.modelMatch}<small>/100</small></span></div><div class="row-detail"><span>M${f.magnitude.min.toFixed(1)}–${f.magnitude.max.toFixed(1)}</span><span>${date(f.validUntil,true)} · ${f.radiusKm} km</span></div><div class="score-bar"><i style="width:${f.modelMatch}%"></i></div><div class="kind">${esc(f.kind.replaceAll('-',' '))} · ${f.tracked?trackLabel(f):f.id?'frozen':'draft'}</div></button>`).join(''):state.future?'<div class="empty">No matching watches cover this time.</div>':'<div class="empty">No watches match this view. Reset the filter to see all generated drafts.</div>';$('#issue-all').disabled=deviceRole==="viewer"||state.issuing||!watches.length||state.future;$('#issue-all').innerHTML=state.watchFilter?'Freeze visible watches + controls <span>↗</span>':'Freeze watches + controls <span>↗</span>';const displayTime=state.future?state.displayTime:state.asOf;
  watchMaps.bind(watches);
+ updateBranchSources(watches);
  drawTimeline();
  const fieldDrafts=state.track?filterWatches(a.candidates,state.watchFilter):state.future?filterWatches(a.candidates.filter(f=>f.validFrom<=displayTime&&displayTime<f.validUntil),state.watchFilter):watches;
  const selected=state.selectedForecast,prior=earth?.watchInspection;
@@ -305,6 +352,14 @@ function renderForecasts(sourceTarget=null){
  }else{
    earth?.highlightSourceForecasts(watches,state.selectedEvent,sourceTarget);
    updateSourcePaths();
+   // Keep a comparison open through a live refresh only when all sources
+   // and target geometries still agree. Use the freshly scored records.
+   if(previousMap&&state.live&&state.selectedEvent===previousMap.event&&!$('#selection').hidden){
+     const current=sourceWatches(watches,state.selectedEvent);
+     if(current.length===previousMap.watches.length&&previousMap.watches.every(f=>refreshedTarget(current,state.selectedEvent,f))){
+       $('#source-paths [data-compare]')?.click();
+     }else toast('Linked watches changed. Review the updated source paths.');
+   }
  }
  const routeNote=$('#watch-route-cutoff');
  if(state.track){
@@ -498,7 +553,7 @@ async function loadWorkspace(key,previewOnly=false){
 function showSelection(html){const panel=$('#selection'),origin=document.activeElement,originSelector=state.selectedEvent?`[data-event="${CSS.escape(state.selectedEvent.id)}"]`:state.selectedForecast?`[data-forecast="${CSS.escape(state.selectedForecast.id??state.selectedForecast.key??'')}"]`:null;panel.innerHTML=`<div class="selection-header"><span>EARTH INSPECTION</span><button class="close-selection icon-btn" aria-label="Close selection">×</button></div>${html}`;panel.hidden=false;panel.scrollTop=0;panel.setAttribute('aria-label','Selected earthquake or model watch');
 const replay=panel.querySelector('[data-replay-result]');
 if(replay&&(earth.reduced||earth.scientific))replay.textContent='Refocus result';
-const close=()=>{panel.hidden=true;const target=origin?.isConnected&&origin!==document.body?origin:originSelector?document.querySelector(originSelector):null;(target?.getClientRects().length?target:earth?.renderer.domElement)?.focus();};panel.querySelector('.close-selection').onclick=close;panel.onkeydown=event=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();close();}};}
+const close=()=>{earth?.branchView?.close();panel.hidden=true;const target=origin?.isConnected&&origin!==document.body?origin:originSelector?document.querySelector(originSelector):null;(target?.getClientRects().length?target:earth?.renderer.domElement)?.focus();};panel.querySelector('.close-selection').onclick=close;panel.onkeydown=event=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();close();}};}
 let midpointA=null;
 $('#selection').addEventListener('click',async e=>{
   if(e.target.closest('[data-replay-result]')){earth.replayAssessment();return;}
@@ -578,6 +633,7 @@ function updatePointChoices(){
  };
 }
 function selectEvent(e,pointIds=[]){
+ earth?.branchView?.close();
  earth?.sourcePulse?.close();
  if(earth)earth.volcanoFocus=null;
  state.pointIds=pointIds;
@@ -607,7 +663,7 @@ function selectEvent(e,pointIds=[]){
  ${earth?.lithosphere&&e.type==='earthquake'&&e.depth>=0?'<button class="secondary full" id="event-mantle">Fly to hypocenter · 1× ↗</button>':''}
  ${e.type==='earthquake'&&['EMSC','USGS'].includes(e.provider)?'<button class="secondary full" id="event-reports">Compare with '+(e.provider==='EMSC'?'USGS':'EMSC')+' ↗</button>':''}
  ${coverageBox}
- ${earth?'<section id="source-paths" hidden><label for="source-target"></label><select id="source-target"></select><p role="status"></p><div><button class="secondary" data-trace>Trace top path</button><button class="secondary" data-target>Inspect target</button></div></section>':''}
+ ${earth?'<section id="source-paths" hidden><button type="button" class="secondary full" data-compare hidden></button><label for="source-target"></label><select id="source-target"></select><p role="status"></p><div><button class="secondary" data-trace>Trace top path</button><button class="secondary" data-target>Inspect target</button></div></section>':''}
  ${pointIds.length>1?'<label id="point-choices"><span></span><select></select></label>':''}
  ${earth?.geology?` <div class="event-view"><button id="inspect-depth" class="secondary"></button><select id="inspect-scale" aria-label="Globe depth scale">${$('#depth-scale').innerHTML}</select></div>
  <p id="event-projection" role="status"></p>
@@ -991,7 +1047,7 @@ async function applyWorkspaceCommand(command,message=''){
  else {state.watchFilter=command.reset?null:command;clearSelection();renderForecasts();const matches=visibleWatches();if(command.origin&&earth){earth.pathGroup.visible=true;$('#paths-toggle').classList.add('active');$('#paths-toggle').setAttribute('aria-pressed','true');if(matches.length)earth.focus(matches[0].sourceEvents.find(e=>String(e.place??'').toLowerCase().includes(command.origin.toLowerCase())),3.2);}answer=`${watchFilterText(state.watchFilter)}: ${matches.length} matching watches. ${command.origin?'These are existing illustrative model paths, not measured pressure transfer. ':''}Only the displayed watches change; forecast rules and issued records stay intact.`;}
  if(message){$('#command-input').value='';$('#chat-panel').hidden=false;const box=$('#chat-messages');box.insertAdjacentHTML('beforeend',`<div class="chat-message user">${esc(message)}</div><div class="chat-message"><small>WORKSPACE CONTROL</small>${esc(answer)}</div>`);box.scrollTop=box.scrollHeight;}
 }
-$('#forecast-list').insertAdjacentHTML('beforebegin','<div class="watch-view-controls"><label>Watch view<select id="watch-magnitude"><option value="">All magnitudes</option><option value="5">Central M &gt; 5</option><option value="6">Central M &gt; 6</option><option value="7">Central M &gt; 7</option></select></label><p id="watch-filter-status">All model watches</p><p id="watch-route-cutoff" class="muted" hidden></p><button class="secondary" id="watch-filter-reset" hidden>Reset watch view</button></div>');
+$('#forecast-list').insertAdjacentHTML('beforebegin','<div class="watch-view-controls"><label>Watch view<select id="watch-magnitude"><option value="">All magnitudes</option><option value="5">Central M &gt; 5</option><option value="6">Central M &gt; 6</option><option value="7">Central M &gt; 7</option></select></label><p id="watch-filter-status">All model watches</p><select id="branch-sources" aria-label="Compare model paths by earthquake source" hidden></select><p id="watch-route-cutoff" class="muted" hidden></p><button class="secondary" id="watch-filter-reset" hidden>Reset watch view</button></div>');
 $('#watch-magnitude').onchange=e=>applyWorkspaceCommand(e.target.value?{type:'watches',magnitude:Number(e.target.value),inclusive:false}:{type:'watches',reset:true});
 $('#watch-filter-reset').onclick=()=>{applyWorkspaceCommand({type:'watches',reset:true});$('#watch-magnitude').value='';};
 async function ask(message){
@@ -1026,7 +1082,7 @@ $('#event-list').onclick=e=>{const b=e.target.closest('[data-event]');if(b)selec
 $('#forecast-list').onclick=e=>{const b=e.target.closest('[data-forecast]');if(b)selectForecast(visibleWatches().find(x=>(x.id??x.key)===b.dataset.forecast));};
 $('#event-filters').onclick=e=>{if(!e.target.dataset.filter)return;state.filter=e.target.dataset.filter;filterUI();renderEvents();};
 $('#event-filter-reset').onclick=()=>{state.search='';state.filter='all';$('#event-search').value='';filterUI();renderEvents();};
-$('#event-search').oninput=e=>{state.search=e.target.value.trim().toLowerCase();renderEvents();};$('#event-window').onchange=e=>{state.hours=Number(e.target.value);renderEvents();};
+$('#event-search').oninput=e=>{state.search=e.target.value.trim().toLowerCase();renderEvents();};$('#event-window').onchange=e=>{state.hours=Number(e.target.value);renderEvents();updateBranchSources(visibleWatches());};
 let catalogSyncing=false,lastCatalogSync=0;
 async function refreshCatalogOnOpen(){
  if(deviceRole==='viewer'||catalogSyncing)return;
@@ -1103,6 +1159,7 @@ $('#depth-scale').onchange=e=>{earth?.setDepth(Number(e.target.value));};
 $('#command-form').onsubmit=e=>{e.preventDefault();ask($('#command-input').value);};$$('[data-prompt]').forEach(b=>b.onclick=()=>ask(b.dataset.prompt));$('#chat-close').onclick=()=>$('#chat-panel').hidden=true;
 setupVoiceInput({api,canWrite:()=>deviceRole!=='viewer'});
 function clearEventSelection(){
+  earth?.branchView?.close();
   if(earth)earth.volcanoFocus=null;
   state.selectedEvent=null;
   state.pointIds=[];

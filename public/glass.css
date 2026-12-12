@@ -1687,3 +1687,46 @@ body:not(.future-view) :is(#window-summary,.globe-legend .window-key),
 #window-summary button:hover{background:#2b4c6999;border-color:#96d4f979}
 #window-summary button>i>i{box-shadow:0 0 8px color-mix(in srgb,var(--ink) 40%,transparent);background:linear-gradient(90deg,color-mix(in srgb,var(--ink) 56%,#313265),var(--ink))}
 #window-summary [data-return-live]{min-height:44px;margin-top:10px;color:#a2deff;font-size:13px}
+
+#source-paths [data-compare]{margin:0 0 9px;color:#9ff5ea;background:linear-gradient(115deg,#1c5659ad,#233659aa);border-color:#7cf5ea80}
+#selection:has(.branch-list)>:not(.branch-list,.selection-header){display:none!important}
+#selection:has(.branch-list){scroll-behavior:auto}
+.branch-list header{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:14px}
+.branch-list header button{min-height:44px;font-size:13px;color:#a2eaff;padding:6px 10px}
+.branch-list p,.branch-list>small{display:block;font-size:12px;color:#b3d3e7;line-height:1.45;margin:10px 0}
+.branch-rows{display:grid;gap:7px}
+.branch-rows button{position:relative;display:grid;grid-template-columns:27px minmax(0,1fr) auto;align-items:center;gap:4px 7px;padding:12px 9px;min-height:64px;text-align:left;border-radius:13px;color:#edfaff;border:1px solid color-mix(in srgb,var(--branch) 32%,transparent);background:linear-gradient(120deg,color-mix(in srgb,var(--branch) 14%,#081a2d),#071526)}
+.branch-rows button:is(:hover,:focus-visible){border-color:var(--branch)}
+.branch-rows i{grid-row:1/3;font:600 14px system-ui;color:var(--branch);border:1px solid currentColor;text-align:center;line-height:25px;border-radius:50%}
+.branch-rows strong{font-size:13px;line-height:1.3;overflow-wrap:anywhere}
+.branch-rows span{font-size:11px;color:#bfdaee;grid-column:2}
+.branch-rows b{grid-column:3;grid-row:1;color:var(--branch);text-align:right;font-size:13px}
+.branch-rows small{text-align:right;font-size:11px;color:#c1d8eb}
+.branch-map{position:absolute;inset:0;overflow:hidden;z-index:3;pointer-events:none}
+.branch-map svg{position:absolute;inset:0;width:100%;height:100%;filter:drop-shadow(0 1px 2px #03152b)}
+.branch-map path{stroke-width:1.5}
+.branch-map button{position:absolute;top:0;left:0;pointer-events:auto;width:44px;height:44px;padding:0;border-radius:50%;color:white;font-size:14px;font-weight:700;background:radial-gradient(circle,#092338fa 38%,var(--branch) 46%,#031c30 49%,transparent 56%);filter:drop-shadow(0 0 5px #02101f)}
+.branch-map button:is(:hover,:focus-visible){filter:drop-shadow(0 0 7px var(--branch));color:var(--branch)}
+.branch-map .dim{opacity:.38}
+.branch-rows .dim{opacity:.79}
+#workspace:has(.branch-list) :is(.globe-legend,.plate-label,#event-filter-reset){visibility:hidden!important}
+#workspace:has(.branch-list) .focus-annotation{display:none!important}
+.watch-view-controls #branch-sources{width:100%;font-size:13px;color:#aaf5ec;border-color:#82e0d14d;background:linear-gradient(135deg,#1b565c88,#12345488);background-color:#092237}
+.watch-view-controls:has(#branch-sources:not([hidden])):has(#watch-filter-reset[hidden]) #watch-filter-status{display:none}
+#branch-sources:not([hidden]){margin-top:6px}
+@media(max-width:1024px){.watch-view-controls #branch-sources{font-size:16px}}
+@media(max-width:1024px){
+ #selection:has(.branch-list){--inset:10px}
+ #selection:has(.branch-list) .selection-header{margin-bottom:6px}
+ .branch-list p{margin:4px 0 8px}
+ .branch-rows button{padding:8px}
+}
+
+.branch-factors{margin-top:12px;border-top:1px solid #87d0ff30;padding-top:7px;min-width:0}
+.branch-factors>div{overflow:auto}
+.branch-factors table{width:100%;border-collapse:collapse;line-height:1.3;font-variant-numeric:tabular-nums}
+.branch-factors :is(th,td){padding:6px 4px;font-size:12px;min-width:26px;text-align:center;font-weight:500;border-bottom:1px solid #87d0ff20;color:#cde4f4}
+.branch-factors th:first-child{text-align:left;min-width:93px;max-width:130px;position:sticky;left:0;background:#0d2035}
+.branch-factors .high{color:#92ffe5;background:#3ed8b71a;font-weight:700}
+.branch-factors button{color:#a9dfff;min-height:44px;padding:4px 0;font-size:13px}
+.branch-factors small{display:block;line-height:1.4;margin-top:3px;font-size:11px;color:#b5cfe0}

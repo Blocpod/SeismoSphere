@@ -6,6 +6,12 @@ The goal remains active. Do not describe this research build as the complete six
 
 ## Verified implementation
 
+### Compare paths from one earthquake
+
+**Model watches → Compare paths by source** lists catalog earthquakes linked to multiple visible hypotheses. Selecting a source older than the displayed lookback expands the event list to 30 days. Comparison uses saved target radii, route vertices and scores. The crosshair marks the epicenter. Numbers identify targets, including ties. The score table initially highlights rule differences and can expand to every recorded contribution. Related paths animate on the cinematic globe. Reduced motion and scientific mode show the result immediately.
+
+The December 12 check used five targets associated with M6.4 USGS us6000ufsm at 571 km depth. Edge at 1440 × 960 and WebKit at 320 × 690 rendered five separate touch targets. WebKit also exercised landscape at 844 × 390. Run `node scripts/branch-map-check.mjs` with a catalog containing a deep source with several linked targets. Physical phone and headset checks remain open.
+
 ### Forecast windows on the globe
 
 The timeline uses the current watch filter, catalog provider and observation cutoff. It counts each watch from its opening time up to but excluding its expiry. An active frozen watch replaces a draft with the same key. The future clock changes the illuminated arc without changing the modeled radius. Scientific view keeps the footprint static.

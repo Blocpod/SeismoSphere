@@ -16,6 +16,14 @@ Use **Fly to…** to center the Americas, a region or a tectonic plate while kee
 
 You can also type **Fly to the Americas** or **Focus on the Pacific Plate** in the command bar. Use **Show the deepest earthquake**, **Show the strongest earthquake** or **Show the latest earthquake** to inspect a matching observation in the filtered catalog. These controls run locally without an AI request.
 
+### Compare model paths on Earth
+
+In **Model watches**, choose **Compare paths by source** and select an earthquake. The globe fits the source and its linked targets together. A numbered pin, colored path and score identify each target. Hover or focus a row to isolate its path. Select the pin or row to open the full reasoning.
+
+The table shows which rules changed the ranking. Equal scores share a rank. **Fit all** reframes the group and replays its paths. The animation illustrates the model and has no physical time scale.
+
+![Five modeled midpoint targets linked to one Fiji earthquake](docs/images/branch-comparison.png)
+
 ### Follow a watch from opening to expiry
 
 Open the calendar on the timeline and choose **Explore watch windows**. Scrub up to ten days forward and select a region to see its sources, reasoning and footprint on Earth. The timeline keeps the observation cutoff fixed while you explore. Violet marks draft hypotheses and amber marks frozen watches.
