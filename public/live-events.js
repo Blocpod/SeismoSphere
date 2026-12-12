@@ -1,10 +1,14 @@
+export function freshCatalog(feed,now=Date.now()){
+ return feed?.status==='live'&&[feed.generated,feed.fetchedAt].every(t=>Number.isFinite(t)&&t<=now&&now-t<=900000);
+}
+
 // Session-local arrival detection: revisions and the initial catalog are not new events.
 export class LiveEventTracker {
  constructor(){this.reset();}
  reset(){this.provider=null;this.started=null;this.seen=new Set();this.current=null;}
  update(events,{live,provider,now,feed,triggerDepth,minMagnitude}){
   if(!live||provider!=='USGS'){this.reset();return [];}
-  if(feed?.status!=='live'||!Number.isFinite(feed.fetchedAt)||now-feed.fetchedAt>900000||feed.fetchedAt>now){this.current=null;return [];}
+  if(!freshCatalog(feed,now)){this.current=null;return [];}
   if(this.provider!==provider||this.started===null){this.current=null;this.provider=provider;this.started=now;this.seen=new Set(events.map(e=>e.id));return [];}
   const qualifies=e=>e.type==='earthquake'&&e.time>this.started&&e.time<=now&&e.depth>=triggerDepth&&e.mag>=minMagnitude;
   const arrivals=events.filter(e=>!this.seen.has(e.id)&&qualifies(e)).sort((a,b)=>b.mag-a.mag||b.time-a.time);

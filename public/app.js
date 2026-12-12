@@ -5,7 +5,7 @@ import {forecastSources,forecastRoutes} from './forecast-sources.js';
 import {showDeepContext} from './deep-context.js';
 import {showCrustContext} from './crust-context.js';
 import {depthRuler} from './depth-ruler.js';
-import {setupLiveEvents} from './live-events.js';
+import {freshCatalog,setupLiveEvents} from './live-events.js';
 import {RadialSpacing} from './radial-spacing.js';
 import {discoverRadialSpacing} from './radial-geometry.js';
 import {setupCalibration} from './calibration.js';
@@ -80,7 +80,17 @@ function visibleWatches(){
 }
 function renderForecasts(){const a=state.analysis;if(!a)return;const watches=visibleWatches();$('#watch-filter-status').textContent=watchFilterText(state.watchFilter);$('#watch-filter-reset').hidden=!state.watchFilter;const selector=$('#watch-magnitude');selector.querySelector('[data-custom]')?.remove();const value=state.watchFilter?.magnitude;selector.value=value!==undefined&&!state.watchFilter.inclusive&&[5,6,7].includes(value)?String(value):'';if(state.watchFilter&&selector.value===''){const option=new Option(watchFilterText(state.watchFilter),'custom');option.dataset.custom='true';option.disabled=true;selector.add(option);selector.value='custom';}$('#forecast-count').textContent=watches.length;$('#forecast-list').innerHTML=watches.length?watches.map((f,i)=>`<button class="forecast-row ${state.selectedForecast?.key===f.key?'selected':''}" data-forecast="${esc(f.key)}"><div class="row-title"><strong>${esc(f.region)}</strong><span class="match">${f.modelMatch}<small>/100</small></span></div><div class="row-detail"><span>M${f.magnitude.min.toFixed(1)}–${f.magnitude.max.toFixed(1)}</span><span>${date(f.validUntil,true)} · ${f.radiusKm} km</span></div><div class="score-bar"><i style="width:${f.modelMatch}%"></i></div><div class="kind">${esc(f.kind.replaceAll('-',' '))} · draft</div></button>`).join(''):state.future?'<div class="empty">No matching watches cover this time.</div>':'<div class="empty">No watches match this view. Reset the filter to see all generated drafts.</div>';$('#issue-all').disabled=deviceRole==="viewer"||state.issuing||!watches.length||state.future;$('#issue-all').innerHTML=state.watchFilter?'Freeze visible watches + controls <span>↗</span>':'Freeze watches + controls <span>↗</span>';earth?.setForecasts(watches);if(state.selectedForecast)earth?.highlightForecast(state.selectedForecast);else earth?.highlightSourceForecasts(watches,state.selectedEvent);}
 function updateTime(){resolutionHistory?.sync();const heading=document.querySelector('.event-panel h2');heading.firstChild.textContent=state.live?'Live events ':state.future?'Observations ':'Historical events ';document.body.classList.toggle('replaying',!state.live);const display=state.future?state.displayTime:state.asOf;$('#timeline-slider').value=Math.round((display-(state.timelineAnchor??Date.now()))/3600000);$('#timeline-time').textContent=date(display);$('#timeline-mode').textContent=state.live?'LIVE CATALOG':state.future?'FUTURE · HYPOTHESES ONLY':state.mode==='strict'?'STRICT OBSERVATION REPLAY':'REVISED-CATALOG REPLAY';$('#scene-subtitle').textContent=state.live?'Global seismic activity, in depth.':state.future?'Future view contains model hypotheses only.':`Earth as of ${date(state.asOf)}`;$('[data-hours="0"]').textContent=state.timelineAnchor?'CUTOFF':'NOW';}
-function updateStatus(s){state.status=s;const feed=s.feed,imported=s.config.catalogProvider==='EMSC';$('#feed-status').className='status '+(feed.status==='live'&&!imported?'':'stale');$('#feed-status').innerHTML=`<i></i> ${imported?'IMPORTED · EMSC':feed.status==='live'?'LIVE DATA':feed.status==='stale'?'CACHED · OFFLINE':'CONNECTING'}`;$('#updated-time').textContent=imported?'Historical catalog':feed.fetchedAt?date(feed.fetchedAt).split(', ').at(-1):'Waiting';$('#catalog-health').textContent=`${s.config.catalogProvider} · ${s.catalogCount.toLocaleString()} associated events · ${s.integrity.valid?'ledger verified':'integrity error'}`;$('#brain-label').textContent=s.config.aiProvider==='ollama'?'LOCAL AI':s.config.aiProvider==='codex'?'ASTRA':'RULE ENGINE';if($('#research-dialog').open)inventory();}
+function updateStatus(s){
+ state.status=s;
+ const feed=s.feed,imported=s.config.catalogProvider==='EMSC',fresh=freshCatalog(feed);
+ const badge=$('#feed-status'),updated=$('#updated-time');
+ const cached=Number.isFinite(feed.fetchedAt);
+ badge.className='status '+(fresh&&!imported?'':'stale');
+ const label=imported?'IMPORTED · EMSC':fresh?'LIVE DATA':cached?'CACHED · USGS':feed.status==='stale'?'SYNC FAILED':'CONNECTING';
+ badge.innerHTML=`<i></i> ${label}`;
+ updated.textContent=imported?'Historical catalog':cached?date(feed.fetchedAt):'Awaiting first sync';
+ badge.title=imported?'Imported EMSC catalog':cached?`Last successful USGS sync: ${new Date(feed.fetchedAt).toISOString()}`:'No successful USGS sync recorded';
+ $('#catalog-health').textContent=`${s.config.catalogProvider} · ${s.catalogCount.toLocaleString()} associated events · ${s.integrity.valid?'ledger verified':'integrity error'}`;$('#brain-label').textContent=s.config.aiProvider==='ollama'?'LOCAL AI':s.config.aiProvider==='codex'?'ASTRA':'RULE ENGINE';if($('#research-dialog').open)inventory();}
 let loadPending=null;
 function catalogViewKey(){
  return JSON.stringify([state.live,state.mode,state.live?null:state.asOf]);
@@ -232,7 +242,14 @@ async function refreshCatalogOnOpen(){
  if(deviceRole==='viewer'||catalogSyncing)return;
  catalogSyncing=true;
  try{$('#refresh').disabled=true;$('#feed-status').textContent='SYNCING CATALOG';const feed=await api('refresh',{});if(loadPending)await loadPending;if(!await load())throw new Error('Catalog retrieval finished, but the workspace could not update. Retry refresh.');if(feed.status!=='live')throw new Error(feed.error??'Catalog refresh failed; showing saved data.');lastCatalogSync=Date.now();}
- catch(e){$('#feed-status').textContent='CACHED · SYNC FAILED';toast('Showing saved earthquake data. '+e.message,true);}
+ catch(e){
+  const imported=state.status?.config.catalogProvider==='EMSC';
+  const saved=Number.isFinite(state.status?.feed.fetchedAt);
+  $('#feed-status').textContent=imported?'IMPORTED · EMSC':saved?'CACHED · SYNC FAILED':'SYNC FAILED';
+  $('#feed-status').className='status stale';
+  const context=imported?'Showing the imported EMSC catalog. ':saved?'Showing the saved USGS catalog. ':'No successful USGS sync recorded. ';
+  toast(context+e.message,true);
+ }
  finally{catalogSyncing=false;$('#refresh').disabled=false;}
 }
 $('#refresh').onclick=refreshCatalogOnOpen;

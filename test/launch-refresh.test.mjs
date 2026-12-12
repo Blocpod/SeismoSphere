@@ -29,10 +29,10 @@ test('scrubbing during a live load renders only the latest requested historical 
  assert.deepEqual(applied,[[10]]);assert.equal(queries.length,2);assert.equal(state.asOf,10);
 });
 const body=source.slice(source.indexOf('async function refreshCatalogOnOpen(){'),source.indexOf("$('#refresh').onclick="));
-function harness({role='owner',pending=null,loaded=true,feed={status:'live'}}={}){
+function harness({role='owner',pending=null,loaded=true,saved=true,feed={status:'live'}}={}){
  const elements={'#refresh':{disabled:false},'#feed-status':{textContent:''}},calls=[],messages=[];
- const create=new Function('deviceRole','loadPending','api','load','$','toast','let catalogSyncing=false,lastCatalogSync=0;'+body+';return {run:refreshCatalogOnOpen,synced:()=>lastCatalogSync};');
- const controller=create(role,pending,async()=>{calls.push('fetch');return feed;},async()=>{calls.push('load');return loaded;},s=>elements[s],s=>messages.push(s));return {...controller,elements,calls,messages};
+ const create=new Function('state','deviceRole','loadPending','api','load','$','toast','let catalogSyncing=false,lastCatalogSync=0;'+body+';return {run:refreshCatalogOnOpen,synced:()=>lastCatalogSync};');
+ const controller=create({status:{config:{catalogProvider:'USGS'},feed:saved?{fetchedAt:1}:{}}},role,pending,async()=>{calls.push('fetch');return feed;},async()=>{calls.push('load');return loaded;},s=>elements[s],s=>messages.push(s));return {...controller,elements,calls,messages};
 }
 test('launch refresh waits for older workspace requests and only marks rendered success',async()=>{
  let release;const pending=new Promise(resolve=>release=resolve),h=harness({pending});
@@ -40,5 +40,6 @@ test('launch refresh waits for older workspace requests and only marks rendered 
  release(true);await run;assert.deepEqual(h.calls,['fetch','load']);assert.ok(h.synced()>0);assert.equal(h.elements['#refresh'].disabled,false);
  const failed=harness({loaded:false});await failed.run();assert.equal(failed.synced(),0);assert.equal(failed.elements['#feed-status'].textContent,'CACHED · SYNC FAILED');assert.match(failed.messages[0],/workspace could not update/);assert.equal(failed.elements['#refresh'].disabled,false);
  const offline=harness({feed:{status:'stale',error:'offline'}});await offline.run();assert.equal(offline.synced(),0);assert.match(offline.messages[0],/offline/);
+ const empty=harness({saved:false,feed:{status:'stale'}});await empty.run();assert.equal(empty.elements['#feed-status'].textContent,'SYNC FAILED');assert.match(empty.messages[0],/No successful USGS sync/);
  const viewer=harness({role:'viewer'});await viewer.run();assert.deepEqual(viewer.calls,[]);
 });

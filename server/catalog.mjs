@@ -20,7 +20,10 @@ export async function liveCatalog(){
   const url='https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_month.geojson';
   const data=await fetchJSON(url);
   if(!Array.isArray(data.features))throw new Error('Invalid USGS response');
-  return {events:data.features.map(f=>normalize(f)).filter(Boolean),url,generated:data.metadata?.generated??Date.now(),fetchedAt:Date.now()};
+  const fetchedAt=Date.now(),generated=data.metadata?.generated;
+  if(!Number.isSafeInteger(generated)||generated<=0||generated>fetchedAt||fetchedAt-generated>900000)
+    throw new Error('USGS did not return a catalog generated within the last 15 minutes.');
+  return {events:data.features.map(f=>normalize(f)).filter(Boolean),url,generated,fetchedAt};
 }
 export function normalizeDeletions(features,url){
   const events=[],quarantined=[];

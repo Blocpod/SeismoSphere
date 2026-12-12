@@ -1,7 +1,18 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {Store,associateEvents} from '../server/store.mjs';
-import {normalize,normalizeDeletions} from '../server/catalog.mjs';
+import {liveCatalog,normalize,normalizeDeletions} from '../server/catalog.mjs';
+
+test('a successful download needs a fresh USGS generation timestamp before replacing the saved feed',async t=>{
+ const now=Date.now();
+ t.mock.method(Date,'now',()=>now);
+ let generated;
+ t.mock.method(globalThis,'fetch',async()=>({ok:true,json:async()=>({features:[],metadata:{generated}})}));
+ for(generated of [undefined,now-900001,now+60000])await assert.rejects(liveCatalog(),/15 minutes/);
+ generated=now-30000;
+ const result=await liveCatalog();
+ assert.equal(result.generated,generated);assert.equal(result.fetchedAt,now);
+});
 import {scoreForecast} from '../server/engine.mjs';
 const event=(id,overrides={})=>({id,provider:'USGS',time:100,updated:150,lat:0,lon:0,depth:10,mag:5,type:'earthquake',status:'reviewed',...overrides});
 test('EMSC native JSON preserves ISO origin/revision times, positive depth and explicit ISF classification',()=>{
