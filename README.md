@@ -61,6 +61,8 @@ The default **Standing waves** style varies brightness over six seconds. The ban
 Select a watch to inspect its target radius, magnitude range, UTC window and source earthquakes. The amber disk marks the target. Cyan rings on Earth mark the original epicenters even if the live catalog has since changed. The diagram numbers the inputs in time order and shows distances measured from the target center.
 
 * Choose a numbered earthquake to inspect the retained observation. **View target** returns to the watch.
+* Tap a line on Earth or choose **Trace path** to frame its full route. The label shows the sum of the great-circle distances between saved waypoints. A midpoint watch draws inward from both ends. Directional watches follow their recorded order. Height and timing illustrate the model.
+* **Layers → Path arrows** switches the arrows and waypoint marks on or off. Reduced motion retains fixed arrows. Scientific mode uses plain lines.
 * Open **Check a location against this radius**. Enter latitude and longitude or rotate Earth and choose **Use globe center**. The mint line measures the shortest surface distance from the watch center. The readout gives the bearing and distance inside or outside the scoring circle. **View target** clears the measurement.
 * **Fly path** follows the stored model route. Step through it manually or play the flight.
 * **Replay source sequence** visits the source times in chronological order and returns to the original analysis cutoff. The background catalog may contain later revisions. Freezing is disabled during this replay.
@@ -148,6 +150,7 @@ Choose **Deep** in the events list and select an earthquake. The X-ray view conn
 
 <img src="docs/images/live-earth-mobile.png" alt="SeismoSphere on a phone with magnitude rings and the live timeline" width="320">
 <img src="docs/images/model-watches-mobile.png" alt="SeismoSphere mobile interface with Earth visible above the model-watch sheet and bottom navigation" width="320">
+<img src="docs/images/model-path-mobile.png" alt="Cyan arrows converge on a midpoint watch above the phone inspection panel" width="320">
 
 A focused watch sheet keeps the globe in view while providing magnitude filters, evidence selection and explicit forecast-freezing controls. The mobile layout has been checked in desktop browser emulation; physical-device acceptance remains in progress.
 

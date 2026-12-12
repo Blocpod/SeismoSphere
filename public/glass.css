@@ -394,6 +394,8 @@ dialog .dialog-heading{background:linear-gradient(135deg,#17344afa,#0b1e30fa);ba
 .watch-note,.watch-window,.watch-diagram p {color:#bcd3e3;font-size:11px;margin:5px 0 9px;line-height:1.5}
 .watch-window {font-variant-numeric:tabular-nums}
 .watch-actions {display:grid;grid-template-columns:repeat(auto-fit,minmax(99px,1fr));gap:6px;margin:8px 0}
+.watch-navigation {grid-template-columns:repeat(auto-fit,minmax(74px,1fr))}
+.watch-inspection .watch-navigation button {padding-inline:3px}
 .watch-inspection button {min-height:44px;padding:7px;font-size:12px}
 .watch-stops {display:grid;gap:6px}
 .watch-stops button {display:flex;align-items:center;gap:9px;text-align:left;border:1px solid #67d6ff35;border-radius:10px;color:#dcf3ff;background:#29547626;line-height:1.5;overflow-wrap:anywhere}

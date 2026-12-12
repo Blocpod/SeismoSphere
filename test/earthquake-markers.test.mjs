@@ -437,6 +437,7 @@ test('plate ribbons never connect unrelated traces, and model motion follows the
  assert.deepEqual([...plates.geometry.index.array],[0,1,2,2,1,3,4,5,6,6,5,7]);
  plates.onBeforeRender(renderer);
  assert.equal(plates.material.uniforms.clock.value,-1);
+ assert.equal(plates.material.uniforms.network.value,false);
  const group=new THREE.Group(),path=[170,170,175,-170].map(lon=>({lon,lat:0}));
  earth.drawForecastPath(group,path,0xffffff,1,'path-midpoint');
  const [a,b]=group.children;
@@ -445,15 +446,80 @@ test('plate ribbons never connect unrelated traces, and model motion follows the
  assert.equal(a.geometry.attributes.uv.getY(121),.25);
  assert.equal(b.geometry.attributes.uv.getY(0),.25);
  assert.equal(b.geometry.attributes.uv.getY(121),1);
+ assert.ok(b.material.uniforms.leg.value.distanceTo(new THREE.Vector2(.25,1))<1e-12);
  earth.drawForecastPath(group,path,0xffffff,1,'reflection');
  const reflection=group.children[2];
  assert.equal(reflection.material.uniforms.converge.value,false);
+ earth.flowClock=.625;
+ for(const line of [a,b,reflection]){
+   line.onBeforeRender(renderer);
+   assert.equal(line.material.uniforms.clock.value,.625);
+   assert.equal(line.material.uniforms.network.value,true);
+ }
+ earth.pathNetwork=false;reflection.onBeforeRender(renderer);
+ assert.equal(reflection.material.uniforms.network.value,false);
+ earth.pathNetwork=true;
  for(const key of ['reduced','scientific']){
    earth[key]=true;reflection.onBeforeRender(renderer);
    assert.equal(reflection.material.uniforms.clock.value,-1);
+   assert.equal(reflection.material.uniforms.network.value,key==='reduced');
    earth[key]=false;reflection.onBeforeRender(renderer);
    assert.ok(reflection.material.uniforms.clock.value>=0);
  }
+});
+
+test('path picks use rendered segments, respect the globe and reveal, and frame only the chosen watch',()=>{
+ const camera=new THREE.PerspectiveCamera(40,1,.01,30);
+ camera.position.set(0,0,3);camera.updateMatrixWorld();
+ const raycaster=new THREE.Raycaster(),picks=[];
+ const earth=Object.assign(Object.create(Earth.prototype),{
+   camera,raycaster,surface:new THREE.Mesh(new THREE.SphereGeometry(1,48,32)),
+   pathGroup:new THREE.Group(),forecastGroup:new THREE.Group(),
+   onSelectForecast:(f,options)=>picks.push([f.key,options.framePath])
+ });
+ const front={key:'front',kind:'midpoint',center:{lon:-90,lat:0},radiusKm:300,path:[-108,-72].map(lon=>({lat:0,lon}))};
+ const back={...front,key:'back',path:[72,108].map(lon=>({lat:0,lon}))};
+ const add=f=>{
+   earth.drawForecastPath(earth.pathGroup,f.path,undefined,1,f.kind);
+   const line=earth.pathGroup.children.at(-1);line.userData.watch=f;
+   return line;
+ };
+ const pick=(dy=0,pointerType='mouse')=>{
+   raycaster.setFromCamera(new THREE.Vector2(0,-dy/300),camera);
+   return earth.pickPath({clientX:320,clientY:360+dy,pointerType},{width:600,height:600,left:20,top:60});
+ };
+ const far=add(back);
+ assert.equal(pick(),false);
+ earth.xray=true;assert.equal(pick(),true);earth.xray=false;
+ const near=add(front);
+ assert.equal(pick(10),false);
+ assert.equal(pick(10,'touch'),true);
+ near.material.uniforms.reveal.value=.3;
+ assert.equal(pick(),false);
+ near.material.uniforms.reveal.value=1;
+ near.geometry.setDrawRange(0,6);
+ assert.equal(pick(),false);
+ near.geometry.setDrawRange(0,Infinity);
+ earth.pathGroup.visible=false;
+ assert.equal(pick(),false);
+ earth.pathGroup.visible=true;
+ earth.forecasts=[front,back];
+ const selected={...front};
+ earth.highlightForecast(selected);
+ assert.equal(near.visible,false);
+ assert.equal(far.visible,true);
+ assert.equal(earth.watchOpacity(selected),1);
+ assert.ok(earth.watchOpacity(back)<.2);
+ earth.focusSourcePath=(event,watch)=>{assert.equal(event,null);assert.equal(watch,selected);};
+ earth.traceWatch(selected);
+ assert.equal(earth.watchInspection.tracing,true);
+ assert.ok(Math.abs(earth.watchInspection.pathKm-6371.0088*Math.PI/5)<1e-6);
+ assert.equal(pick(),false);
+ earth.advanceRouteHighlights(earth.routeHighlightStart+2200);
+ assert.equal(pick(),true);
+ assert.deepEqual(picks,[['back',true],['front',true],['front',true]]);
+ earth.showWatchSource(null);
+ assert.equal(earth.watchInspection.tracing,false);
 });
 test('watch selection preserves original target geometry and rejects a later source revision',async()=>{
  const earth=Object.assign(Object.create(Earth.prototype),{forecastGroup:new THREE.Group(),pathGroup:new THREE.Group(),selectionGroup:new THREE.Group()});

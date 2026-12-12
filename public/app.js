@@ -231,6 +231,7 @@ function renderForecasts(sourceTarget=null){
  earth?.setForecasts(watches,displayTime,fieldDrafts);
  if(selected&&earth){
    earth.highlightForecast(selected,true,state.future?[]:replaySources(selected));
+   if(prior?.forecast===selected&&prior.tracing)earth.watchInspection.tracing=true;
    if(!state.future&&prior?.forecast===selected&&prior.source)earth.showWatchSource(prior.source);
    if(prior?.forecast===selected&&prior.probe)earth.showWatchProbe(prior.probe);
    earth.watchInspection.inspect=()=>{
@@ -495,7 +496,7 @@ async function replayCatalogEvent(event,mode){
   });
  }catch(error){toast(error.message,true);}
 }
-function selectForecast(f,{replayed=false}={}){
+function selectForecast(f,{replayed=false,framePath=false}={}){
  if(!f)return;
  setTimelinePlaying(false);
  const {resolution,latestResolution,reviewId,reviewCount,lastReviewedAt,...prediction}=f;
@@ -519,8 +520,9 @@ function selectForecast(f,{replayed=false}={}){
   <p class="watch-window">${coordinates(f.center)}<br>${new Date(f.validFrom).toISOString().slice(0,10)} – ${new Date(f.validUntil).toISOString().slice(0,10)} UTC</p>
   ${f.modelMatch==null?'<p class="watch-note">Matched control · no model score</p>':`<div class="watch-score"><span>Model match</span><b>${match}/100</b></div>
   <p class="watch-note">Rule score, not an earthquake probability.</p>`}
-  <div class="watch-actions">
+  <div class="watch-actions watch-navigation">
    ${earth?'<button class="secondary" id="watch-target">View target</button>':''}
+   ${earth&&path?'<button class="secondary" id="watch-trace">Trace path</button>':''}
    ${earth&&path?'<button class="secondary" id="watch-flight">Fly path</button>':''}
   </div>
   <p id="watch-snapshot" class="watch-note" ${f.asOf===state.asOf?'hidden':''}>Background catalog has a different cutoff. The selected watch retains its original inputs.</p>
@@ -576,7 +578,7 @@ function selectForecast(f,{replayed=false}={}){
     form.elements.lon.value=(Math.atan2(-p.z,p.x)*180/Math.PI).toFixed(6);
     form.requestSubmit();
   };
-  const focus=index=>{
+  const focus=(index,trace=false)=>{
     probeReading.textContent='';
     const source=sources[index]?.event;
     const reading=$('#watch-reading');
@@ -587,9 +589,13 @@ function selectForecast(f,{replayed=false}={}){
     if(earth.geology?.section||earth.geology?.curvedPath)earth.setXray(false);
     if(!earth.forecastGroup.visible)$('#watches-toggle').click();
     $('#watch-target').textContent='View target';
-    earth.focusWatch(f,source);
+    if(trace){
+      if(!earth.pathGroup.visible)$('#paths-toggle').click();
+      earth.traceWatch(f);
+    }else earth.focusWatch(f,source);
   };
   $('#watch-target').onclick=()=>focus(-1);
+  if($('#watch-trace'))$('#watch-trace').onclick=()=>focus(-1,true);
   if($('#watch-flight'))$('#watch-flight').onclick=()=>{
     $('#flight-open').click();
     if(!$('.flight-panel').hidden){
@@ -603,7 +609,8 @@ function selectForecast(f,{replayed=false}={}){
     focus(i);
     $$('.watch-stops button')[i]?.scrollIntoView({block:'nearest'});
   });
-  earth.focusWatch(f);
+  if(framePath&&path)focus(-1,true);
+  else earth.focusWatch(f);
   if(!earth.forecastGroup.visible)$('#watch-target').textContent='Show target';
  }
  $('.close-selection').focus({preventScroll:true});

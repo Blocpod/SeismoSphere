@@ -18,6 +18,11 @@ export class FocusAnnotation{
    e.relief?.liftVector(point);
    if(watch.probe)return {watch,point,anchor:'RADIUS CHECK',title:p.km.toFixed(1)+' km from center',
     measure:p.marginKm===0?'On boundary':Math.abs(p.marginKm).toFixed(1)+' km '+(p.marginKm>0?'inside':'outside')};
+   if(watch.tracing&&e.pathGroup.visible){
+     const legs=watch.segments.length,flow=watch.segments[0]?.userData.flow;
+     return {watch,point,anchor:'MODEL PATH',title:flow?.converge?'Midpoint convergence':flow?'Directional transfer':'Retained route',
+       measure:Math.round(watch.pathKm).toLocaleString()+' km · '+legs+(legs===1?' leg':' legs')};
+   }
    return {watch,point,title:s?s.place??s.id:f.region,
     anchor:s?'RETAINED SOURCE':f.id?'FROZEN WATCH':'MODEL TARGET',
     measure:s?`M${s.mag} · ${Math.round(s.depth)} km deep`:`M${f.magnitude.min.toFixed(1)}–${f.magnitude.max.toFixed(1)} · ${f.radiusKm} km`};
