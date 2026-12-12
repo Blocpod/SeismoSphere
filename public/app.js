@@ -3,6 +3,7 @@ import {renderMatchedWatches,comparisonInspector} from './matched-watches.js';
 import {setupAnalogueReplay,replaySearchStillCurrent} from './analogue-replay.js';
 import {setupModelComparison} from './model-comparison.js';
 import {forecastSources,forecastRoutes,replaySources,watchLayout,watchDiagram} from './forecast-sources.js';
+import {measureWatch} from './watch-geometry.js';
 import {showDeepContext,sourceWatches,refreshedTarget} from './deep-context.js';
 import {showCrustContext} from './crust-context.js';
 import {depthRuler} from './depth-ruler.js';
@@ -231,6 +232,7 @@ function renderForecasts(sourceTarget=null){
  if(selected&&earth){
    earth.highlightForecast(selected,true,state.future?[]:replaySources(selected));
    if(!state.future&&prior?.forecast===selected&&prior.source)earth.showWatchSource(prior.source);
+   if(prior?.forecast===selected&&prior.probe)earth.showWatchProbe(prior.probe);
    earth.watchInspection.inspect=()=>{
      if(state.selectedForecast!==selected)return;
      if(earth.mobile)$('[data-mobile="earth"]').click();
@@ -523,6 +525,15 @@ function selectForecast(f,{replayed=false}={}){
   </div>
   <p id="watch-snapshot" class="watch-note" ${f.asOf===state.asOf?'hidden':''}>Background catalog has a different cutoff. The selected watch retains its original inputs.</p>
   ${watchDiagram(f,layout)}
+  <details class="evidence"><summary>Check a location against this radius</summary>
+    <form id="watch-probe">
+      <label>Latitude<input name="lat" type="number" min="-90" max="90" step="any" required value="${f.center.lat.toFixed(6)}"></label>
+      <label>Longitude<input name="lon" type="number" min="-180" max="180" step="any" required value="${f.center.lon.toFixed(6)}"></label>
+      <button class="primary" type="submit">Measure</button>
+      ${earth?'<button type="button" class="secondary" id="watch-camera">Use globe center</button>':''}
+      <output class="watch-note" aria-live="polite"></output>
+    </form>
+  </details>
   ${earth&&sourceButtons&&!state.future?`<h3>Locate retained sources</h3><p class="watch-note">Cyan rings mark original epicenters on Earth.</p><div class="watch-stops">${sourceButtons}</div><p id="watch-reading" class="watch-note" role="status"></p>`:''}
   ${earth&&replaySources(f).length?'<button id="watch-replay" class="secondary full">Replay source sequence</button>':''}
   ${deviceRole!=='viewer'?'<div class="watch-actions"><button id="watch-explain" class="secondary">Explain watch</button><button id="watch-challenge" class="secondary">Challenge it</button></div>':''}
@@ -540,8 +551,33 @@ function selectForecast(f,{replayed=false}={}){
  </div>`);
  if(mayIssue)$('#issue-selected').onclick=e=>issue([f.key],e.currentTarget,f.previewAnalysisId);
  $('#clear-watch').onclick=()=>{clearSelection();earth?.renderer.domElement.focus({preventScroll:true});};
+ const form=$('#watch-probe'),probeReading=form.querySelector('output');
+ form.onsubmit=event=>{
+   event.preventDefault();
+   const input=name=>form.elements[name].value===form.elements[name].defaultValue?f.center[name]:form.elements[name].valueAsNumber;
+   const point={lat:input('lat'),lon:input('lon')};
+   const {km,marginKm,bearing}=measureWatch(f,point);
+   const margin=marginKm===0?'on boundary':Math.abs(marginKm).toFixed(2)+' km '+(marginKm>0?'inside':'outside');
+   probeReading.textContent=coordinates(point)+' · '+km.toFixed(2)+' km from center · '+margin+(bearing==null?'':' · '+(bearing.toFixed(1)%360).toFixed(1)+'° from north');
+   probeReading.scrollIntoView({block:'nearest'});
+   if(!earth)return;
+   if(!earth.forecastGroup.visible)$('#watches-toggle').click();
+   if(earth.geology?.section||earth.geology?.curvedPath||earth.xray)earth.setXray(false);
+   $$('.watch-stops button').forEach(b=>b.setAttribute('aria-pressed','false'));
+   $$('.watch-diagram [data-source]').forEach(el=>el.classList.remove('active'));
+   if($('#watch-reading'))$('#watch-reading').textContent='';
+   earth.showWatchProbe({...point,km,marginKm,bearing});
+   earth.focus(point,Math.min(earth.baseDistance,1.65+km/4000),false,{regional:true});
+ };
  if(earth){
+  $('#watch-camera').onclick=()=>{
+    const p=earth.camera.position.clone().normalize();
+    form.elements.lat.value=(Math.asin(p.y)*180/Math.PI).toFixed(6);
+    form.elements.lon.value=(Math.atan2(-p.z,p.x)*180/Math.PI).toFixed(6);
+    form.requestSubmit();
+  };
   const focus=index=>{
+    probeReading.textContent='';
     const source=sources[index]?.event;
     const reading=$('#watch-reading');
     const rules=source?f.factors.filter(rule=>rule.evidence?.includes(source.id)).map(rule=>rule.rule):[];

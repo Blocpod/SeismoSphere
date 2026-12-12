@@ -61,10 +61,11 @@ The default **Standing waves** style varies brightness over six seconds. The ban
 Select a watch to inspect its target radius, magnitude range, UTC window and source earthquakes. The amber disk marks the target. Cyan rings on Earth mark the original epicenters even if the live catalog has since changed. The diagram numbers the inputs in time order and shows distances measured from the target center.
 
 * Choose a numbered earthquake to inspect the retained observation. **View target** returns to the watch.
+* Open **Check a location against this radius**. Enter latitude and longitude or rotate Earth and choose **Use globe center**. The mint line measures the shortest surface distance from the watch center. The readout gives the bearing and distance inside or outside the scoring circle. **View target** clears the measurement.
 * **Fly path** follows the stored model route. Step through it manually or play the flight.
 * **Replay source sequence** visits the source times in chronological order and returns to the original analysis cutoff. The background catalog may contain later revisions. Freezing is disabled during this replay.
 
-The route illustrates a hypothesis. The match score measures how closely the inputs fit the model rules and does not estimate earthquake probability.
+When a saved path crosses the target center, the raised oval follows that path. Its long and short radii are fixed at 55% and 25% of the watch radius for legibility. The oval conveys orientation only. It has no calibrated confidence level. Scientific mode hides the raised oval, and reduced motion keeps it still. The full circle determines spatial scoring. The match score measures how closely the inputs fit the model rules and does not estimate earthquake probability.
 
 ### Compare a watch with its controls
 
@@ -138,7 +139,7 @@ Choose **Deep** in the events list and select an earthquake. The X-ray view conn
 | **Geological inspection** | Examine slab surfaces, mapped faults, cratons, terrain and true-depth hemisphere or radial cutaways. |
 | **Configurable route engine** | Edit directed waypoints and connections, record provenance, preview paths and retain immutable route revisions. |
 | **Auditable model watches** | Replay source earthquakes in order, inspect the target and its counterevidence, then freeze a hypothesis and compare its outcome with controls. |
-| **Local-first AI** | Use local Ollama models or the configured ChatGPT-authenticated Astra integration; common view commands execute without AI calls. |
+| **Local-first AI** | Ollama runs locally by default. You can select Astra 6.3 through your signed-in ChatGPT session. Common view commands run without an AI call. |
 | **Static stress research** | Archive published rupture inputs, calculate receiver-specific stress changes, compare saved runs and inspect verified samples on Earth. |
 | **Research and export** | Work with statistical experiments, station recordings and source-linked figure, video and evidence exports. |
 | **Responsive access** | Use dedicated mobile navigation and touch-friendly watch panels; launch the Windows workspace from its desktop icon. |
@@ -199,7 +200,7 @@ Run `node scripts/setup.mjs` to restore local Three.js, Earth/plate assets and t
 - Frozen prospective and hindcast records, exact input snapshots, SHA-256 chaining, SQLite update/delete guards, export, resolution and separate prospective statistics.
 - Seeded uniform-area and empirical recent-activity controls with matched windows, magnitude envelopes and radii. Descriptive historical comparisons with future events withheld from generation.
 - Resumable randomized-catalog experiments regenerate DS and matched controls for every synthetic catalog, preserve exact inputs and report conditional Monte Carlo comparisons. See [randomized controls and reproduction](docs/RANDOMIZED-CONTROLS.md).
-- Local Ollama primary AI (Qwen 3.6 35B by default), signed-in Codex / Astra optional brain, and an explicit deterministic evidence renderer. AI outputs are validated against a fixed list of UI actions; issuing forecasts remains a user action.
+- Local Ollama primary AI (Qwen 3.6 35B by default), optional Astra 6.3 via signed-in Codex, and an explicit deterministic evidence renderer. AI outputs are validated against a fixed list of UI actions; issuing forecasts remains a user action.
 - Local neural retrieval uses nomic embeddings of relative seismic sequence graphs with outcome-free encoding and cached vectors. Its similarity is not a probability or a trained seismic GNN result.
 - A locally trained weekly cell-graph model with separate training/validation/test periods, an ablation without neighbors, count baselines, immutable weights and Earth maps. Install its isolated CPU runtime with `scripts/setup-model.ps1`. See [learned-model methods and results](docs/LEARNED-MODEL.md).
 - Historical experiment reports and their forecast records are immutable and separate from prospective evaluation. Interactive two-event geodesic midpoint exploration is available from event details.

@@ -4,9 +4,12 @@ import {readFileSync} from 'node:fs';
 import * as THREE from '../public/vendor/three.module.js';
 import {eventColor,markerMode} from '../public/event-colors.js';
 import {eventMarkerLegend} from '../public/figure.js';
+import {measureWatch,watchAxis} from '../public/watch-geometry.js';
+import {pulseForecasts} from '../public/forecast-pulse.js';
 
 // Exercise the real geometry builder without constructing a browser/WebGL renderer.
 const source=readFileSync(new URL('../public/globe.js',import.meta.url),'utf8')
+  .replace("'./watch-geometry.js'",JSON.stringify(new URL('../public/watch-geometry.js',import.meta.url).href))
   .replace("'three'",JSON.stringify(new URL('../public/vendor/three.module.js',import.meta.url).href))
   .replace("'./event-colors.js'",JSON.stringify(new URL('../public/event-colors.js',import.meta.url).href))
   .replace("'./forecast-pulse.js'",JSON.stringify(new URL('../public/forecast-pulse.js',import.meta.url).href))
@@ -690,6 +693,46 @@ test('a watch crossing the dateline retains its geodesic boundary in one selecta
  }
  earth.scientific=true;volume.onBeforeRender();
  assert.equal(volume.material.uniforms.cinematic.value,false);
+});
+
+test('the raised core follows the retained dateline leg and only pulses during the active window',()=>{
+  const earth=Object.create(Earth.prototype);
+  const f={center:{lat:0,lon:180},radiusKm:400,validFrom:1,validUntil:3,path:[{lat:0,lon:175},{lat:0,lon:-175}]};
+  const volume=earth.watchVolume(f,undefined,false),[core]=volume.children;
+  const {position,uv}=core.geometry.attributes;
+  assert.deepEqual(core.userData.axis,{leg:1,bearing:90,majorKm:220,minorKm:100});
+  const center=new THREE.Vector3(-1,0,0);
+  for(let i=0;i<position.count;i++){
+    const p=new THREE.Vector3().fromBufferAttribute(position,i);
+    assert.ok(Math.abs(center.angleTo(p)*6371.0088-Math.hypot(220*uv.getX(i),100*uv.getY(i)))<.001);
+    assert.ok(p.length()>1.013&&p.length()<1.035);
+    if(uv.getX(i)===1)assert.ok(Math.abs(p.y)<1e-7&&p.z>0);
+  }
+  for(const [time,enabled,expected] of [[2,true,.76],[3,true,1],[1,false,1]]){
+    pulseForecasts([volume],3375,time,enabled);
+    assert.equal(core.material.uniforms.wave.value,expected);
+  }
+  earth.scientific=true;volume.onBeforeRender();
+  assert.equal(core.material.uniforms.cinematic.value,false);
+});
+
+test('a watch never infers an axis from a control, a missing leg, an antipode or an unrelated path',()=>{
+  const center={lat:0,lon:0},p={lat:1,lon:0},f={center,radiusKm:400,path:[p,center,{lat:0,lon:1}]};
+  assert.equal(watchAxis(f).bearing,180);
+  for(const engine of ['Recent-rate','Null'])assert.equal(watchAxis({...f,engine}),null);
+  for(const path of [[],[p,p],[center,{lat:0,lon:180}],[p,{lat:2,lon:0}],[null,center]]){
+    assert.equal(watchAxis({...f,path}),null);
+  }
+});
+
+test('radius checks handle poles, date line, exact boundary and antipodal points',()=>{
+  const f={center:{lat:0,lon:179},radiusKm:Math.PI*6371.0088/90};
+  assert.equal(measureWatch(f,{lat:0,lon:-179}).marginKm,0);
+  assert.equal(measureWatch(f,f.center).bearing,null);
+  assert.equal(measureWatch(f,{lat:0,lon:-1}).bearing,null);
+  assert.ok(measureWatch(f,{lat:90,lon:0}).marginKm<0);
+  assert.ok(measureWatch(f,{lat:0,lon:180}).marginKm>0);
+  assert.throws(()=>measureWatch(f,{lat:NaN,lon:90}),RangeError);
 });
 
 test('globe picking selects the visible watch and respects the Earth, filters and layer toggle',()=>{

@@ -50,7 +50,9 @@ export function setupFlight({earth,getForecast,toast}){
     stop();
     const view=earth.watchInspection;
     if(view?.inspect){
+      const probe=view.probe;
       earth.focusWatch(view.forecast,view.source);
+      if(probe)earth.showWatchProbe(probe);
       view.inspect();
     }else earth.renderer.domElement.focus({preventScroll:true});
   };

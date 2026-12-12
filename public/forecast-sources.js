@@ -1,4 +1,5 @@
 import {makeSection,surfaceVector,SECTION_EARTH_KM} from './section-geometry.js';
+import {watchAxis} from './watch-geometry.js';
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const utc=value=>Number.isFinite(value)?new Date(value).toISOString():'Not retained';
 export function replaySources(forecast){
@@ -45,11 +46,11 @@ export function watchLayout(forecast){
   }
   if(trace.length>1)traces.push(trace);
  }
- return {sources,traces,extent};
+ return {sources,traces,extent,axis:watchAxis(forecast)};
 }
 
 export function watchDiagram(f,layout){
- const {sources,traces,extent}=layout;
+ const {sources,traces,extent,axis}=layout;
  if(!sources.length&&!traces.length)return '';
  const scale=67/Math.max(1,extent),r=f.radiusKm*scale;
  const xy=p=>[(150+p.x*scale).toFixed(2),(83+p.y*scale).toFixed(2)];
@@ -65,12 +66,14 @@ export function watchDiagram(f,layout){
  <path d="M8 83H292M150 7V159" stroke="#5a9ec250" stroke-dasharray="3 5"/>
  <circle cx="150" cy="83" r="67" fill="none" stroke="#8cc8fd33"/>
  <circle cx="150" cy="83" r="${r}" stroke="#ffbd60" fill="url(#watch-zone)"/>
+ ${axis?`<ellipse cx="150" cy="83" rx="${axis.minorKm*scale}" ry="${axis.majorKm*scale}" transform="rotate(${axis.bearing} 150 83)" fill="#ffae4566" stroke="#ffe2aa"/>`:''}
  <g stroke="#5adfff" fill="none" stroke-width="1.8">${lines}</g>
  <path d="M150 77l6 6-6 6-6-6Z" fill="#ffe8a7"/>
  ${dots}
  <text x="13" y="20">↑ N</text><text x="288" y="153" text-anchor="end">${Math.round(extent)} km</text>
  </svg>
- <p>Amber target${lines?' · cyan model path':''}<br>Distances measured from the center</p></div>`;
+ <p>Amber target${lines?' · cyan model path':''}<br>Distances measured from the center</p></div>
+ ${axis?`<p class="watch-note">Path leg ${axis.leg} · ${(axis.bearing.toFixed(1)%360).toFixed(1)}° from north. The inner oval shows path alignment only. The full ${f.radiusKm} km circle sets the scoring boundary.</p>`:''}`;
 }
 export function forecastSources(forecast){
  const ids=[...new Set(forecast.sources??[])],events=forecast.sourceEvents??[];

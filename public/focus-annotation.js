@@ -12,10 +12,12 @@ export class FocusAnnotation{
   const e=this.earth,state=this.getState(),id=state.selectedEvent?.id;
   const watch=e.watchInspection;
   if(watch&&watch.forecast===state.selectedForecast&&e.forecastGroup.visible&&watch.rim.parent===e.forecastGroup&&!e.geology?.section&&!e.geology?.curvedPath&&!e.spatialLayer?.active&&!e.resolvedWatch&&!e.travelPoints?.length){
-   const f=watch.forecast,s=watch.source,p=s??f.center;
+   const f=watch.forecast,s=watch.source,p=watch.probe??s??f.center;
    if(s&&state.future)return null;
-   const point=new Vector3().setFromSphericalCoords(s?1.021:1.035,(90-p.lat)*rad,(90+p.lon)*rad);
+   const point=new Vector3().setFromSphericalCoords(watch.probe?1.036:s?1.021:1.035,(90-p.lat)*rad,(90+p.lon)*rad);
    e.relief?.liftVector(point);
+   if(watch.probe)return {watch,point,anchor:'RADIUS CHECK',title:p.km.toFixed(1)+' km from center',
+    measure:p.marginKm===0?'On boundary':Math.abs(p.marginKm).toFixed(1)+' km '+(p.marginKm>0?'inside':'outside')};
    return {watch,point,title:s?s.place??s.id:f.region,
     anchor:s?'RETAINED SOURCE':f.id?'FROZEN WATCH':'MODEL TARGET',
     measure:s?`M${s.mag} · ${Math.round(s.depth)} km deep`:`M${f.magnitude.min.toFixed(1)}–${f.magnitude.max.toFixed(1)} · ${f.radiusKm} km`};

@@ -1,5 +1,7 @@
 import {workspaceCommand} from '../public/workspace-commands.js';
 import {spawn} from 'node:child_process';
+// Keep the runtime model separate from the legacy identifier in hashed forecast configurations.
+export const ASTRA_MODEL='gpt-6.3-astra';
 import {mkdirSync} from 'node:fs';
 import path from 'node:path';
 const ACTIONS=['modelComparison','deep','all','paths','forecasts','xray','surface','pacific','global','ledger','research','explain','counterevidence','faults','stations','scientific','cinematic','volcanoes','cratons','gnss','relief','slabSurfaces','lithosphere','lithosphereInterior','volcanoActivity','weeklyVolcanoes','hemisphere','wedge'];
@@ -16,7 +18,7 @@ export async function providers(){
   let local={available:false,models:[]};
   try{const r=await fetch('http://127.0.0.1:11434/api/tags',{signal:AbortSignal.timeout(3000)});const j=await r.json();local={available:r.ok,models:(j.models??[]).filter(m=>!m.name.includes('embed')).map(m=>m.name)};}catch{}
   const codex=await new Promise(resolve=>{let out='';const child=spawn(process.env.CODEX_EXECUTABLE??'codex',['login','status'],{windowsHide:true});child.stdout.on('data',x=>out+=x);child.stderr.on('data',x=>out+=x);child.on('error',()=>resolve({available:false,status:'Codex executable not found'}));child.on('close',code=>resolve({available:code===0&&/ChatGPT/i.test(out),status:code===0?'ChatGPT session detected':'Sign in with codex login'}));setTimeout(()=>{child.kill();resolve({available:false,status:'Status check timed out'});},5000).unref();});
-  return {ollama:local,codex};
+  return {ollama:local,codex:{...codex,model:ASTRA_MODEL}};
 }
 export function commandActions(message,context={}){
  const text=String(message).trim();
@@ -132,7 +134,7 @@ Use natural prose, never echo these instructions or internal field names. The tr
     if(!r.ok)throw new Error(`Local AI returned HTTP ${r.status}: ${(await r.text()).slice(0,250)}`);
     const j=await r.json();raw=j.message?.content;
   }else{
-    model='gpt-6-astra';
+    model=ASTRA_MODEL;
     const cwd=path.resolve('data/ai-sandbox');mkdirSync(cwd,{recursive:true});
     raw=await new Promise((resolve,reject)=>{
       const args=['exec','--ignore-user-config','--ephemeral','--skip-git-repo-check','--sandbox','read-only','--disable','shell_tool','--disable','unified_exec','--disable','multi_agent','--model',model,'--config','model_reasoning_effort="low"','--config','approval_policy="never"','--config','web_search="disabled"','--output-schema',path.resolve('config/ai-response.schema.json'),'--json','--cd',cwd,'-'];

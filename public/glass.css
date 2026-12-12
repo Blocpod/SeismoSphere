@@ -385,6 +385,10 @@ dialog .dialog-heading{background:linear-gradient(135deg,#17344afa,#0b1e30fa);ba
 .watch-inspection .eyebrow,.watch-diagram text {color:#ffcd86}
 .watch-range,.watch-score {display:flex;align-items:center;justify-content:space-between;gap:5px}
 .watch-range b {font-size:18px;color:#ffce87}
+#watch-probe {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;padding:8px 0}
+#watch-probe label {display:grid;gap:4px;color:#cfe8f9;font-size:12px;min-width:0}
+#watch-probe input {width:100%;min-width:0;min-height:44px;font-size:16px;font-variant-numeric:tabular-nums}
+#watch-probe output {grid-column:1/-1;color:#85ffe0;font-size:12px}
 .watch-score {background:linear-gradient(100deg,#ffc17018,#ffae4205);border:1px solid #ffbd6835;border-radius:10px;padding:7px 10px}
 .watch-score b {color:#ffcf85;font-size:15px}
 .watch-note,.watch-window,.watch-diagram p {color:#bcd3e3;font-size:11px;margin:5px 0 9px;line-height:1.5}
