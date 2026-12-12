@@ -102,7 +102,7 @@ export function placeBranches(points,box,source){
  });
 }
 
-export function compareBranches(earth,event,watches,{inspect,back}){
+export function compareBranches(earth,event,watches,{inspect,back,request,copilot,previous}){
  const panel=document.querySelector('#selection'),list=document.createElement('section');
  list.className='branch-list';
  list.innerHTML=`<header><button class="secondary" data-back>‹ Source</button><strong></strong><button class="secondary" data-fit>Fit all</button></header>
@@ -115,6 +115,7 @@ export function compareBranches(earth,event,watches,{inspect,back}){
  const svg=document.createElementNS(ns,'svg');
  svg.setAttribute('aria-hidden','true');overlay.append(svg);
  earth.container.append(overlay);
+ if(copilot)list.querySelector('.branch-rows').before(copilot.root);
  const rows=branchRows(watches);
  const point=(p,r)=>earth.camera.position.clone().fromArray(surfaceVector(p)).multiplyScalar(r);
  const source=point(event,1.018);
@@ -179,14 +180,14 @@ export function compareBranches(earth,event,watches,{inspect,back}){
  }
  const factors=factorTable(rows);
  if(factors)list.querySelector('.branch-rows').after(factors);
- function fit(){
+ function fit(move=true){
    const scene=earth.container.getBoundingClientRect(),sheet=panel.getBoundingClientRect();
    box={...earth.labelBounds};
    box.top=Math.max(earth.mobile?80:55,box.top);
    if(sheet.width>scene.width*.58)box.bottom=Math.min(box.bottom,sheet.top-scene.top-8);
    else if(sheet.left-scene.left<scene.width/2)box.left=Math.max(box.left,sheet.right-scene.left+6);
    else box.right=Math.min(box.right,sheet.left-scene.left-6);
-   earth.focusBranches(event,watches,box);
+   if(move)earth.focusBranches(event,watches,box);
    dirty=true;
  }
  const matrix=earth.camera.matrixWorld.clone(),projection=earth.camera.projectionMatrix.clone();
@@ -217,15 +218,17 @@ export function compareBranches(earth,event,watches,{inspect,back}){
      line.setAttribute('d','M'+p.x.toFixed(1)+' '+p.y.toFixed(1)+' L'+label.x+' '+label.y);
    });
  }
- function close(){
+ function close(retainFrame=false){
    if(earth.branchView!==view)return;
+   view.scrollTop=panel.scrollTop;
+   view.focus=list.contains(document.activeElement)?document.activeElement:null;
    earth.branchView=null;
    earth.updateSourceHalos();
    if(event.depth<=300){
      for(const line of earth.pathGroup.children)if(line.userData.sourceHighlight)line.visible=false;
      for(const row of rows)if(row.rim)row.rim.visible=false;
    }
-   if(earth.depthFrame?.comparison){
+   if(!retainFrame&&earth.depthFrame?.comparison){
      earth.targetCamera=null;earth.cameraMove=null;earth.resetDepthFrame();
    }
    for(const restore of saved)restore();
@@ -240,7 +243,7 @@ export function compareBranches(earth,event,watches,{inspect,back}){
    const t=(performance.now()-earth.routeHighlightStart-2200)/950;
    return t<0||t>1?0:Math.sin(Math.PI*t)**2;
  }
- const view={fit,update,close,event,watches,light,opacity:f=>!f||!watches.includes(f) ? .08 : !active||active.watch===f ? 1 : .19,
+ const view={fit,update,close,event,watches,request,copilot,light,opacity:f=>!f||!watches.includes(f) ? .08 : !active||active.watch===f ? 1 : .19,
    evidence:()=>({source:event.id,targets:rows.map(({watch,number,color,rank})=>({key:watch.key,number,color,rank,modelMatch:watch.modelMatch})),highlight:active?.number??null})};
  earth.branchView=view;
  earth.updateSourceHalos();
@@ -252,6 +255,13 @@ export function compareBranches(earth,event,watches,{inspect,back}){
    earth.advanceRouteHighlights();
  };
  list.querySelector('[data-fit]').onclick=replay;
- replay();
- list.querySelector('[data-back]').focus({preventScroll:true});
+ if(previous){
+   fit(false);
+   panel.scrollTop=previous.scrollTop;
+   if(previous.focus?.isConnected)previous.focus.focus({preventScroll:true});
+   previous=null;
+ }else{
+   replay();
+   list.querySelector('[data-back]').focus({preventScroll:true});
+ }
 }

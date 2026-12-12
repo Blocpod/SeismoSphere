@@ -7,6 +7,7 @@ import {setupModelComparison} from './model-comparison.js';
 import {setupWatchMaps} from './watch-map.js';
 import {forecastSources,forecastRoutes,replaySources,watchLayout,watchDiagram} from './forecast-sources.js';
 import {measureWatch,coveringWatches} from './watch-geometry.js';
+import {branchCopilot,comparisonRequest,sameComparison} from './branch-copilot.js';
 import {compareBranches,branchSources} from './branch-map.js';
 import {showDeepContext,sourceWatches,refreshedTarget} from './deep-context.js';
 import {showCrustContext} from './crust-context.js';
@@ -74,7 +75,7 @@ let deviceRole='owner';
 let earth;try{earth=new Earth($('#globe'),selectEvent,selectForecast);}catch(e){$('#globe-error').hidden=false;$('#globe-error').textContent='3D rendering could not start. Enable WebGL in your browser. Event lists and research tools remain available.';console.error(e);}
 async function api(url,body){
   if(body!==undefined&&deviceRole==='viewer'&&!['midpoint','analogues','logout'].includes(url))throw new Error('This device has view-only access. Change its permission from the host PC.');
-  const isolatedEvidence=['countPlanId','detectionReviewId','spatialQuestion','stressRecordId','calibrationId','protocolId','resolutionReviewId','weeklyVolcanoId','volcanoStatusId','crustPoint','slabPoint','reliefPoint','randomizationRunId','diagnosticRunId','instrumentRecordId','mechanismRecordId','volcanoId','cratonId','gnssRecordId','statisticalRunId','learnedRunId'].some(k=>body?.[k]);
+  const isolatedEvidence=['branchKeys','countPlanId','detectionReviewId','spatialQuestion','stressRecordId','calibrationId','protocolId','resolutionReviewId','weeklyVolcanoId','volcanoStatusId','crustPoint','slabPoint','reliefPoint','randomizationRunId','diagnosticRunId','instrumentRecordId','mechanismRecordId','volcanoId','cratonId','gnssRecordId','statisticalRunId','learnedRunId'].some(k=>body?.[k]);
   if(url==='chat'&&!isolatedEvidence&&earth?.geodesy?.group.visible&&earth.geodesy.selected&&!body?.analysisId&&!body?.forecastId&&/\b(?:gnss|gps|velocity|velocities|this station|selected station)\b/i.test(body?.message??''))body={...body,gnssRecordId:earth.geodesy.record.id,gnssStationId:earth.geodesy.selected.station.id,asOf:state.live?Date.now():state.asOf,mode:state.mode};
   if(url==='chat'&&!isolatedEvidence&&!body?.gnssRecordId)body={...body,analysisId:state.selectedForecast?.previewAnalysisId??previewIds.get(state.selectedForecast?.key)??state.analysis?.analysisId,forecastId:state.selectedForecast?.id??null,eventId:state.selectedEvent?.id??null,...(earth?.spatialLayer?.active?(earth.spatialLayer.report.family==='learned'?{learnedRunId:earth.spatialLayer.report.id,learnedModel:earth.spatialLayer.report.inference?.model??'graph'}:{statisticalRunId:earth.spatialLayer.report.id,horizonDays:earth.spatialLayer.days}):{})};
   const options=body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)};
@@ -212,7 +213,10 @@ function updateSourcePaths(){
  const compare=root.querySelector('[data-compare]');
  compare.hidden=linked.length<2||!!state.track;
  compare.textContent='Compare '+linked.length+' targets on Earth';
- compare.onclick=()=>{
+ function openComparison(previous){
+   const request=comparisonRequest(state.analysis,state.mode,event,linked);
+   const copilot=deviceRole==='viewer'?null:previous?.copilot??branchCopilot(api,request,state.status.config.aiProvider);
+   copilot?.sync(request);
    if(earth.geology?.section||earth.geology?.curvedPath)earth.setXray(false);
    if(!earth.pathGroup.visible)$('#paths-toggle').click();
    if(!earth.forecastGroup.visible)$('#watches-toggle').click();
@@ -220,6 +224,7 @@ function updateSourcePaths(){
    if(earth.sourceTarget||event.depth<=300&&earth.pathGroup.children.some(line=>line.userData.sourceHighlight))renderForecasts();
    if(event.depth<=300)earth.highlightSourceForecasts(linked,event,null,true);
    compareBranches(earth,event,linked,{
+     request,copilot,previous,
      inspect:watch=>selectForecast(watch,{framePath:true}),
      back:()=>{
        if(earth.xray)earth.focusDepth(event);else earth.focus(event,2.25);
@@ -227,6 +232,8 @@ function updateSourcePaths(){
      }
    });
  };
+ compare.onclick=()=>openComparison();
+ compare.resume=openComparison;
  const trace=$('#event-cascade');
  trace.hidden=linked.length>0;
  if(!linked.length){
@@ -324,7 +331,14 @@ function updateBranchSources(watches){
 }
 function renderForecasts(sourceTarget=null){
  const previousMap=earth?.branchView;
- previousMap?.close();
+ let resume=false;
+ if(previousMap&&state.live&&state.selectedEvent===previousMap.event&&!$('#selection').hidden){
+   const current=sourceWatches(visibleWatches(),state.selectedEvent);
+   resume=!!earth.depthFrame?.comparison&&current.length===previousMap.watches.length&&
+     previousMap.watches.every(f=>refreshedTarget(current,state.selectedEvent,f));
+   if(!resume)toast('Linked watches changed. Review the updated source paths.');
+ }
+ previousMap?.close(resume);
  $('#match-shortcut').classList.toggle('outside-live',!state.live);
  const a=state.analysis;if(!a)return;const watches=visibleWatches();renderTrack(watches);$('#watch-filter-status').textContent=watchFilterText(state.watchFilter);$('#watch-filter-reset').hidden=!state.watchFilter;const selector=$('#watch-magnitude');selector.querySelector('[data-custom]')?.remove();const value=state.watchFilter?.magnitude;selector.value=value!==undefined&&!state.watchFilter.inclusive&&[5,6,7].includes(value)?String(value):'';if(state.watchFilter&&selector.value===''){const option=new Option(watchFilterText(state.watchFilter),'custom');option.dataset.custom='true';option.disabled=true;selector.add(option);selector.value='custom';}$('#forecast-count').textContent=watches.length;$('#forecast-list').innerHTML=watches.length?watches.map((f,i)=>`<button class="forecast-row ${(state.selectedForecast?.id??state.selectedForecast?.key)===(f.id??f.key)?'selected':''}" data-forecast="${esc(f.id??f.key)}"><canvas width="144" height="144" aria-hidden="true"></canvas><div class="row-title"><strong>${esc(f.region)}</strong><span class="match" aria-label="Model match ${f.modelMatch} out of 100">${f.modelMatch}<small>/100</small></span></div><div class="row-detail"><span>M${f.magnitude.min.toFixed(1)}–${f.magnitude.max.toFixed(1)}</span><span>${date(f.validUntil,true)} · ${f.radiusKm} km</span></div><div class="score-bar"><i style="width:${f.modelMatch}%"></i></div><div class="kind">${esc(f.kind.replaceAll('-',' '))} · ${f.tracked?trackLabel(f):f.id?'frozen':'draft'}</div></button>`).join(''):state.future?'<div class="empty">No matching watches cover this time.</div>':'<div class="empty">No watches match this view. Reset the filter to see all generated drafts.</div>';$('#issue-all').disabled=deviceRole==="viewer"||state.issuing||!watches.length||state.future;$('#issue-all').innerHTML=state.watchFilter?'Freeze visible watches + controls <span>↗</span>':'Freeze watches + controls <span>↗</span>';const displayTime=state.future?state.displayTime:state.asOf;
  watchMaps.bind(watches);
@@ -354,12 +368,7 @@ function renderForecasts(sourceTarget=null){
    updateSourcePaths();
    // Keep a comparison open through a live refresh only when all sources
    // and target geometries still agree. Use the freshly scored records.
-   if(previousMap&&state.live&&state.selectedEvent===previousMap.event&&!$('#selection').hidden){
-     const current=sourceWatches(watches,state.selectedEvent);
-     if(current.length===previousMap.watches.length&&previousMap.watches.every(f=>refreshedTarget(current,state.selectedEvent,f))){
-       $('#source-paths [data-compare]')?.click();
-     }else toast('Linked watches changed. Review the updated source paths.');
-   }
+   if(resume)$('#source-paths [data-compare]')?.resume(previousMap);
  }
  const routeNote=$('#watch-route-cutoff');
  if(state.track){
@@ -1065,8 +1074,24 @@ async function ask(message){
  box.scrollTop=box.scrollHeight;
  submit.disabled=true;
  try{
-  const result=await api('chat',{message,asOf:state.asOf,mode:state.mode,selectedKey:state.selectedForecast?.key});
+  // An explicitly named ledger record takes precedence over a background map.
+  const namedRecord=/^(?:please\s+)?(?:explain|describe)\s+(?:the\s+)?(?:forecast|watch)\s+[A-Za-z0-9][A-Za-z0-9_-]{0,79}[.!]?$/i.test(message.trim());
+  const comparison=namedRecord?null:earth?.branchView?.request;
+  const result=await api('chat',comparison?{message,...comparison}:{message,asOf:state.asOf,mode:state.mode,selectedKey:state.selectedForecast?.key});
+  if(comparison&&!sameComparison(comparison,result.branchReference))throw Error('The response does not match this comparison.');
   reply.innerHTML=`<small>${esc(result.model)} · ${result.grounded?'DETERMINISTIC EVIDENCE':'AI EXPLANATION'}</small>${esc(result.answer)}${result.forecastReference?'<p class="muted">Frozen forecast '+esc(result.forecastReference.id)+' · reasoning cutoff '+esc(new Date(result.forecastReference.asOf).toISOString())+'</p>':result.draftReference?'<p class="muted">Draft · '+esc(result.draftReference.region)+' · '+esc(result.draftReference.key)+' · '+esc(new Date(result.draftReference.asOf).toISOString())+'</p>':''}`;
+  if(result.branchReference){
+    if(result.scoreSummary){
+      const facts=document.createElement('p');
+      facts.textContent=result.scoreSummary;
+      reply.querySelector('small').after(facts);
+    }
+    const reference=result.branchReference,note=document.createElement('p');
+    note.className='muted';
+    note.textContent='Draft comparison · '+reference.sourceId+' · '+new Date(reference.asOf).toISOString()+' · '+
+      reference.targets.map(t=>'#'+t.number+' '+t.region+' '+t.score+'/100').join(' · ');
+    reply.append(note);
+  }
   for(const action of result.actions)applyAction(action);
  }catch(error){
   reply.textContent=error.message+' You can switch brains in Mission settings.';

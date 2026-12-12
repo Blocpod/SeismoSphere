@@ -1730,3 +1730,26 @@ body:not(.future-view) :is(#window-summary,.globe-legend .window-key),
 .branch-factors .high{color:#92ffe5;background:#3ed8b71a;font-weight:700}
 .branch-factors button{color:#a9dfff;min-height:44px;padding:4px 0;font-size:13px}
 .branch-factors small{display:block;line-height:1.4;margin-top:3px;font-size:11px;color:#b5cfe0}
+
+.branch-copilot{margin:7px 0 10px;border-radius:12px;background:linear-gradient(115deg,#1e57663d,#22365c47);border:1px solid #62ecdd55;font-size:13px}
+.branch-copilot summary{padding:0 11px;line-height:44px;cursor:pointer;color:#a3f7eb;font-weight:600}
+.branch-copilot form{display:grid;gap:7px;padding:0 9px}
+.branch-copilot form div:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.branch-copilot :is(textarea,button,select){display:block;width:100%;min-width:0;min-height:44px;padding:6px;border-radius:9px;color:#d5f2ff;background:#0c2439;border:1px solid #7cb7dc54;font:inherit}
+.branch-copilot [hidden]{display:none!important}
+.branch-copilot form button{background:linear-gradient(150deg,#25516caa,#21447477);font-size:12px}
+.branch-copilot form button:enabled:hover{border-color:#acf6e7}
+.branch-copilot button[type=submit]{color:#afffed;background:#17565570;border-color:#8de0d675}
+.branch-copilot button:disabled{opacity:.58}
+.branch-copilot textarea{min-height:68px;resize:vertical;line-height:1.4}
+.branch-copilot select option{background:#0b2537}
+.branch-copilot small{display:block;color:#b5ccdc;font-size:11px;line-height:1.5}
+.branch-copilot .branch-scope{margin:8px 11px}
+.branch-copilot section{padding:12px;border-top:1px solid #77a7cf45}
+.branch-copilot section strong{color:#95efdf;font-size:12px}
+.branch-copilot section p{color:#e0effa;line-height:1.55;font-size:14px;white-space:pre-line}
+.branch-copilot section span{display:block;padding:5px 0;border-top:1px solid #85bdd332;color:#cbe2fc;font-size:12px}
+.branch-copilot section div{margin-top:9px}
+@media(max-width:1024px){.branch-copilot :is(select,textarea){font-size:16px}}
+
+.branch-facts{white-space:pre-line;padding:9px 10px;background:#63e6d710;border-left:2px solid #78e3d7;font-size:13px;line-height:1.5;color:#daf7fc}

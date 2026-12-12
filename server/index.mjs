@@ -17,6 +17,7 @@ import {PhaseAnalysis} from './phase.mjs';
 import {closeResponseWorkers} from './response.mjs';
 import {ProspectiveExperiments,prospectiveContext} from './prospective.mjs';
 import {Speech} from './speech.mjs';
+import {branchQuestion} from './branch-question.mjs';
 import {spatialQuestion} from './spatial-question.mjs';
 import {ResolutionReviews,resolutionReviewEvidence} from './resolution-reviews.mjs';
 import {WeeklyVolcanoes,weeklyVolcanoEvidence} from './weekly-volcanoes.mjs';
@@ -487,7 +488,7 @@ const handler=async(req,res)=>{
         return send(res,200,await neuralAnalogues(source,events,asOf,store,{...config,network:routeHistory.at(asOf),boundaries:boundaryReference()}));
       }
       if(p==='/api/chat'){
-        b=forecastExplanationRequest(b);
+        if(!Object.hasOwn(b,'branchKeys'))b=forecastExplanationRequest(b);
         if(aiBusy)return send(res,409,{error:'The AI is answering another question'});if(typeof b.message!=='string'||b.message.length>6000)throw new Error('Question must be at most 6000 characters');
         aiBusy=true;
         try{
@@ -508,7 +509,8 @@ const handler=async(req,res)=>{
           const frozen=b.forecastId?store.ledger().find(f=>f.id.toLowerCase()===String(b.forecastId).toLowerCase()):null;
           if(b.forecastId&&!frozen)throw new Error('Frozen forecast not found');
           let context;
-          if(b.spatialQuestion){const spatial=spatialQuestion(b,drafts.get(b.analysisId));context=spatial.context;b.message=spatial.message;}else if(b.countPlanId||b.detectionReviewId||b.stressRecordId||b.calibrationId||b.protocolId||b.resolutionReviewId||b.weeklyVolcanoId||b.volcanoStatusId||b.slabPoint||b.reliefPoint||b.gnssRecordId||b.cratonId||b.randomizationRunId||b.diagnosticRunId||b.instrumentRecordId||b.mechanismRecordId||b.volcanoId){context={asOf,mode:b.mode??'catalog-replay'};}else if(frozen){
+          if(Object.hasOwn(b,'branchKeys'))context=branchQuestion(b,drafts.get(b.analysisId));
+          else if(b.spatialQuestion){const spatial=spatialQuestion(b,drafts.get(b.analysisId));context=spatial.context;b.message=spatial.message;}else if(b.countPlanId||b.detectionReviewId||b.stressRecordId||b.calibrationId||b.protocolId||b.resolutionReviewId||b.weeklyVolcanoId||b.volcanoStatusId||b.slabPoint||b.reliefPoint||b.gnssRecordId||b.cratonId||b.randomizationRunId||b.diagnosticRunId||b.instrumentRecordId||b.mechanismRecordId||b.volcanoId){context={asOf,mode:b.mode??'catalog-replay'};}else if(frozen){
             asOf=frozen.asOf;
             context={asOf,mode:frozen.mode,selected:frozen,frozenForecastEvidence:frozenForecastEvidence(frozen),candidates:[frozen],routeStatus:frozen.routeConfig.status,limitations:['Explain the frozen reasoning; do not use later earthquake knowledge.']};
             delete context.selected.resolution;
@@ -569,7 +571,12 @@ const handler=async(req,res)=>{
           if(b.calibrationId){if(Object.keys(b).some(k=>!['calibrationId','message','asOf','mode'].includes(k)))throw new Error('Choose the calibration alone to explain');context={asOf,mode:b.mode??'catalog-replay',calibrationEvidence:calibrationContext(store,b.calibrationId,asOf),candidates:[],selected:null};}
           if(b.countPlanId){if(Object.keys(b).some(k=>!['countPlanId','message','asOf','mode'].includes(k)))throw new Error('Choose the count experiment alone to explain');const plan=countSchedules.get(b.countPlanId);context={asOf,mode:b.mode??'catalog-replay',countExperiment:countScheduleContext(plan,countForecasts.list().filter(f=>f.planId===plan.id),asOf),candidates:[],selected:null};}
           if(b.protocolId){if(Object.keys(b).some(k=>!['protocolId','message','asOf','mode'].includes(k)))throw new Error('Choose the prospective protocol alone to explain');context={asOf,mode:b.mode??'catalog-replay',prospectiveExperiment:prospectiveContext(prospective.view(b.protocolId),asOf),candidates:[],selected:null};}
-          const result=await chat(b.message,context,b.spatialQuestion&&b.brain?{...config,aiProvider:b.brain==='astra'?'codex':'ollama'}:config);
+          const override=(b.spatialQuestion||context.branchComparison)&&b.brain;
+          const result=await chat(b.message,context,override?{...config,aiProvider:{astra:'codex',local:'ollama',rules:'deterministic'}[override]}:config);
+          if(context.branchComparison){
+            const {analysisId,source,targets}=context.branchComparison;
+            result.branchReference={analysisId,asOf,mode:context.mode,sourceId:source.id,targets:targets.map(({key,number,rank,score,region})=>({key,number,rank,score,region}))};
+          }
           if(b.spatialQuestion)result.notice='Explanation of the selected retained analysis snapshot. Spatial model watches are unissued drafts; no UI actions are applied.';
           store.db.prepare('INSERT INTO conversations VALUES(?,?,?)').run(crypto.randomUUID(),Date.now(),JSON.stringify({question:b.message,result,asOf,evidenceContext:context}));
           if(b.selectedKey&&!b.spatialQuestion&&!frozen&&context.selected?.key===b.selectedKey)result.draftReference={key:b.selectedKey,region:context.selected.region,asOf:context.asOf};

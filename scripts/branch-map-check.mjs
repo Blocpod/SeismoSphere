@@ -79,16 +79,52 @@ for(const phone of [false,true]){
     assert.ok(await table.locator('tbody tr').count()>count);
     await table.locator('button').click();
   }
+  const helper=page.locator('.branch-copilot');
+  await helper.locator('summary').click();
+  const brain=phone?'rules':process.argv.includes('--local')?'local':process.argv.includes('--astra')?'astra':'rules';
+  await helper.locator('select').selectOption(brain);
+  const response=page.waitForResponse(r=>r.url().endsWith('/api/chat'),{timeout:195000});
+  await helper.locator(brain==='rules'?'[type=submit]':'[data-prompt-kind=compare]').click();
+  const r=await response,result=await r.json();
+  assert.equal(r.status(),200,result.error);
+  assert.equal(result.provider,({rules:'deterministic',astra:'codex',local:'ollama'})[brain],result.answer);
+  assert.deepEqual(result.actions,[]);
+  assert.equal(result.branchReference.sourceId,source.id);
+  assert.deepEqual(result.branchReference.targets.map(t=>t.key),targets.map(t=>t.key));
+  await helper.locator('section span').last().waitFor();
+  assert.equal(await helper.locator('section span').count(),targets.length);
+  assert.ok(await helper.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+  if(brain!=='rules')assert.match(result.scoreSummary,/#1 vs #/);
+  if(await page.evaluate(()=>earth.branchView.request.analysisId)!==result.branchReference.analysisId)
+    assert.match(await helper.locator('section strong').textContent(),/Earlier comparison/);
+  console.log(name,result.model,result.answer);
+  await page.screenshot({path:'artifacts/branch-ai-'+name+'-'+brain+'.png',scale:'css'});
+  if(!phone&&brain==='rules'){
+    const previous=await page.evaluate(()=>earth.branchView.request.analysisId);
+    await page.click('#refresh');
+    await page.waitForFunction(id=>earth.branchView?.request.analysisId!==id&&earth.branchView&&!document.querySelector('#refresh').disabled,previous,{timeout:90000});
+    assert.match(await helper.locator('section strong').textContent(),/Earlier comparison/);
+    const now=await page.evaluate(()=>earth.branchView.request);
+    const post=body=>page.request.post('http://127.0.0.1:4318/api/chat',{data:{...now,brain:'rules',message:'Compare #1 with #3',...body}});
+    const pair=await (await post({})).json();
+    assert.deepEqual(pair.actions,[]);
+    assert.match(pair.answer,/#1 vs #3/);
+    for(const invalid of [{mode:'catalog-replay'},{asOf:now.asOf-1},{forecastId:'other'},{branchKeys:now.branchKeys.toReversed()}]){
+      assert.equal((await post(invalid)).status(),400);
+    }
+  }
+  await helper.locator('summary').click();
   await rows.first().focus();
   assert.equal(await page.evaluate(()=>earth.branchView.evidence().highlight),1);
   await page.click('.branch-list [data-back]');
   await page.waitForFunction(()=>!earth.branchView&&earth.selected&&earth.depthFrame?.event===earth.selected);
   await page.click('#source-paths [data-compare]');
   await ready();
+  const active=await page.evaluate(()=>earth.branchView.evidence().targets);
   const index=Number(await pins.first().textContent())-1;
   await pins.first().click();
   await page.locator('.watch-inspection').waitFor();
-  assert.equal(await page.evaluate(()=>earth.watchInspection.forecast.key),targets[index].key);
+  assert.equal(await page.evaluate(()=>earth.watchInspection.forecast.key),active[index].key);
   assert.equal(await page.locator('.branch-map,.branch-list').count(),0);
   assert.deepEqual(errors,[]);
   console.log(name,'passed');

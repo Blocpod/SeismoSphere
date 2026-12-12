@@ -24,6 +24,10 @@ The table shows which rules changed the ranking. Equal scores share a rank. **Fi
 
 ![Five modeled midpoint targets linked to one Fiji earthquake](docs/images/branch-comparison.png)
 
+Open **Ask about these targets** to explain the ranking, challenge the lead, or ask a question such as “Why did #1 outrank #5?” The score breakdown uses the recorded rules. The assistant adds its interpretation. Choose **Local AI** to run on the host PC, **Astra · ChatGPT** to send the comparison to your signed-in ChatGPT account, or **Rule evidence** to skip AI. The choice applies only to this comparison.
+
+![Astra explaining a five-target comparison with the recorded score differences](docs/images/branch-copilot.png)
+
 ### Follow a watch from opening to expiry
 
 Open the calendar on the timeline and choose **Explore watch windows**. Scrub up to ten days forward and select a region to see its sources, reasoning and footprint on Earth. The timeline keeps the observation cutoff fixed while you explore. Violet marks draft hypotheses and amber marks frozen watches.

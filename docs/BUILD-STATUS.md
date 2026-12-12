@@ -6,6 +6,14 @@ The goal remains active. Do not describe this research build as the complete six
 
 ## Verified implementation
 
+### Copilot on the comparison map
+
+The host reconstructs the visible subset from its retained analysis, source ID and ordered keys. It verifies the cutoff and catalog mode and excludes control records, later outcomes and unrelated drafts. Each explanation carries the original target numbers and timestamp. The rules engine reports the point differences for a requested pair. AI prose can still make mistakes. The map keeps all candidates available and offers no automatic issuance or pruning.
+
+The December 12 check used five targets from USGS us6000ufsm. Edge on the host ran Qwen 3.6 35B through Ollama and GPT-6.3 Astra through the signed-in ChatGPT session. Local AI remained the configured default. Mobile WebKit exercised the rule renderer. The first local cold start spanned a catalog refresh. The map labeled the answer as an earlier comparison. A warm local request took about four seconds in the Ollama log.
+
+Run `node scripts/branch-map-check.mjs` for the rule renderer, live refresh and invalid request checks. Add `--local` or `--astra` to exercise one selected model in desktop Edge.
+
 ### Compare paths from one earthquake
 
 **Model watches → Compare paths by source** lists catalog earthquakes linked to multiple visible hypotheses. Selecting a source older than the displayed lookback expands the event list to 30 days. Comparison uses saved target radii, route vertices and scores. The crosshair marks the epicenter. Numbers identify targets, including ties. The score table initially highlights rule differences and can expand to every recorded contribution. Related paths animate on the cinematic globe. Reduced motion and scientific mode show the result immediately.
