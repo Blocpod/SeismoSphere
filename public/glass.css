@@ -857,3 +857,39 @@ html[data-render-style=scientific] #workspace:has(#section-configure) .section-l
 }
 @media(max-height:580px){#time-panel {bottom:10px;max-height:calc(100dvh - 20px)}}
 @media(max-width:360px){#time-panel {padding-inline:10px}#timeline-open strong {font-size:8px}}
+
+/* North-up model watch maps */
+#forecast-list {container-type:inline-size}
+#forecast-list .forecast-row {
+ display:grid;grid-template-columns:clamp(54px,26cqi,82px) minmax(0,1fr);align-items:center;
+ gap:6px 11px;padding:10px;isolation:isolate;position:relative;
+ background:linear-gradient(115deg,#32547147,#0d213a55);font-variant-numeric:tabular-nums;
+}
+#forecast-list .forecast-row:is(:hover,:focus-visible,.selected) {
+ border-color:#96eaff9c;background:linear-gradient(112deg,#4487a75c,#183d5d52);box-shadow:inset 0 1px #ccf5ff26,0 2px 12px #0003;
+}
+#forecast-list canvas {display:block;width:100%;height:auto;grid-row:1/5;border-radius:10px;outline:1px solid #b2e5ff52;background:#031627}
+#forecast-list .row-title {margin:0;align-items:start;gap:5px}
+#forecast-list .row-title strong {font-size:12px;line-height:1.28;font-weight:550;overflow-wrap:anywhere}
+#forecast-list .watch-coords {display:block;color:#92c5dc;font-size:10px;line-height:1.45;font-weight:400}
+#forecast-list .match {font-size:19px;line-height:1;font-weight:500}
+#forecast-list .match small {display:block;text-align:right;font-size:9px;color:#afc7d7;margin-top:2px}
+#forecast-list .row-detail {gap:3px 7px;font-size:10.5px;line-height:1.3;flex-wrap:wrap;color:#c0d7e7}
+#forecast-list .score-bar {margin:0;background:#7597af38}
+#forecast-list .score-bar i {background:linear-gradient(90deg,#6fa8cf,#ffcd80);box-shadow:0 0 6px #ffb12952}
+#forecast-list .kind {font-size:9px;line-height:1.3;color:#d5bd99;letter-spacing:.45px}
+@container (max-width:255px){
+ #forecast-list .forecast-row {padding:8px;gap:5px 8px}
+ #forecast-list .row-title strong {font-size:11.5px}
+ #forecast-list .kind {font-size:8.5px}
+}
+@container (min-width:320px){
+ #forecast-list .row-title strong {font-size:13px}
+ #forecast-list .row-detail {font-size:12px}
+ #forecast-list .kind {font-size:10px}
+}
+.watch-map {position:relative;isolation:isolate;background:#06152a}
+.watch-map canvas {position:absolute;inset:0;width:100%;height:100%;opacity:.76;z-index:-1}
+.watch-map svg {cursor:crosshair}
+.watch-map text {paint-order:stroke;stroke:#031426;stroke-width:3px;stroke-linejoin:round;fill:#e0f8ff}
+.watch-map [data-source] {cursor:pointer}

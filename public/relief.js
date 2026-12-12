@@ -23,6 +23,7 @@ export class Relief{
   if(!navigator.connection?.saveData)this.load().catch(err=>{this.status.textContent=err.message;});
  }
  async load(){if(this.grid)return;if(this.loading)return this.loading;this.loading=(async()=>{this.status.textContent='Loading the pinned global relief grid…';const response=await fetch('/api/relief');if(!response.ok)throw new Error('Relief source unavailable. Run node scripts/setup-relief.mjs.');const metadata=await response.json(),r=await fetch('/assets/relief.bin');if(!r.ok)throw new Error('Relief grid unavailable.');const bytes=await r.arrayBuffer(),hash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(v=>v.toString(16).padStart(2,'0')).join('');if(hash!==metadata.sha256)throw new Error('Relief source checksum mismatch.');this.grid=reliefGrid(bytes,metadata);this.metadata=metadata;
+  this.earth.onWatchRelief?.();
   if(Math.max(metadata.width,metadata.height)<=this.earth.renderer.capabilities.maxTextureSize){
    const pixels=depthPixels(this.grid.values);
    const texture=new THREE.DataTexture(new Uint8Array(pixels.buffer),metadata.width,metadata.height,THREE.RedFormat);

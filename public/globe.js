@@ -644,7 +644,7 @@ export class Earth {
       renderer.getCurrentViewport(uniforms.viewport.value);
       uniforms.cinematic.value=!this.scientific;
       uniforms.network.value=!!flow&&this.pathNetwork!==false&&!this.scientific;
-      const highlight=mesh.userData.sourceHighlight||mesh.userData.inspection;
+      const highlight=mesh.userData.sourceHighlight||mesh.userData.inspection||this.previewing(mesh.userData.watch);
       const size=uniforms.network.value?(highlight?9.5:6.8):highlight?8.5:flow?5.0:4.2;
       uniforms.width.value=(this.scientific?3.8:size)*(this.capturing?1:renderer.getPixelRatio());
       uniforms.clock.value=flow&&!this.scientific&&!this.reduced?(this.flowClock??0):-1;
@@ -1080,14 +1080,18 @@ export class Earth {
     }
     volume.onBeforeRender=()=>{
       material.uniforms.cinematic.value=!this.scientific;
-      material.uniforms.selected.value=this.highlightedWatch===f||this.sourceTarget===f||this.resolvedWatch?.forecast===f;
+      material.uniforms.selected.value=this.highlightedWatch===f||this.sourceTarget===f||this.resolvedWatch?.forecast===f||this.previewing(f);
       material.uniforms.contextOpacity.value=this.watchOpacity(f);
     };
     return volume;
   }
+  previewing(f){
+    return !!f&&this.previewWatch===f&&!this.capturing&&!this.scientific&&!this.selected&&!this.watchInspection&&!this.sourceTarget&&!this.resolvedWatch&&!this.depthShell?.evidence;
+  }
   watchOpacity(f){
     if(this.depthShell?.evidence&&!this.watchInspection&&!this.sourceTarget&&!this.resolvedWatch)return 0.10;
     if(this.scientific)return 1;
+    if(this.previewing(this.previewWatch))return f===this.previewWatch?1:.13;
     if(this.resolvedWatch?.review.basis&&this.selectionGroup.visible)return f===this.resolvedWatch.forecast?1:.1;
     if(this.sourceTarget&&(this.forecastGroup.visible||this.pathGroup.visible))return f===this.sourceTarget?1:.13;
     if(f&&(f===this.highlightedWatch||f===this.watchInspection?.forecast||this.selected&&f.sources?.includes(this.selected.id)))return 1;
@@ -1100,6 +1104,7 @@ export class Earth {
     // Preserve every pickable footprint. Limit additive clutter where target
     // discs overlap, using true great-circle separation across the dateline.
     this.highlightedWatch=null;
+    this.previewWatch=null;
     this.sourceTarget=null;
     this.watchInspection=null;
     const centers=forecasts.map(f=>position(f.center));

@@ -1,4 +1,6 @@
 import {mkdir,writeFile} from 'node:fs/promises';
+try{await import('./setup-watch-regions.mjs');}
+catch(error){console.warn('Using original watch names.',error.message);}
 const files=[
  ['public/vendor/three.module.js','https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js'],
  ['public/vendor/three.core.js','https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.core.js'],

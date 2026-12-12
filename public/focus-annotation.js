@@ -23,7 +23,7 @@ export class FocusAnnotation{
      return {watch,point,anchor:'MODEL PATH',title:flow?.converge?'Midpoint convergence':flow?'Directional transfer':'Retained route',
        measure:Math.round(watch.pathKm).toLocaleString()+' km · '+legs+(legs===1?' leg':' legs')};
    }
-   return {watch,point,title:s?s.place??s.id:f.region,
+   return {watch,point,title:s?s.place??s.id:e.watchRegion?.(f)??f.region,
     anchor:s?'RETAINED SOURCE':f.id?'FROZEN WATCH':'MODEL TARGET',
     measure:s?`M${s.mag} · ${Math.round(s.depth)} km deep`:`M${f.magnitude.min.toFixed(1)}–${f.magnitude.max.toFixed(1)} · ${f.radiusKm} km`};
   }

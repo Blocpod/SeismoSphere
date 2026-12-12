@@ -6,6 +6,8 @@ The goal remains active. Do not describe this research build as the complete six
 
 ## Verified implementation
 
+Watch cards and inspection maps use the retained center, radius and model path. Visible cards render on demand. Tap measurements invert the same north-up projection used to draw source locations. In Edge and phone-sized WebKit the map reported a point inside a 400 km watch, matched the globe probe, and cleared the probe when a numbered source was selected. Keyboard focus in Edge isolated the corresponding target. The Flinn–Engdahl lookup matched the installed ObsPy 1.5.1 results for 66,429 coordinate pairs, including both signs of the dateline. Missing regional tables preserve the original model name. Run `node scripts/setup-watch-regions.mjs` to regenerate the index. The full suite passed 315 tests.
+
 The timeline now keeps a fixed UTC reference during replay and future previews. The default frame advances six hours and holds for two seconds, with additional time for catalog loading. Edge and phone-sized WebKit both verified a three-hour manual step, a ten-day preview with zero observed markers, a March 2011 calendar replay, and return to live. Edge also verified 4× playback through 12-hour frames with 48 curved arrival rings in one instanced draw, zero WebGL errors sampled during the animation, automatic stop at live, and restoration of the original 72-hour window. The full test suite passed 313 tests. Physical mobile and XR checks remain open.
 
 | Area | Working implementation | Verification |

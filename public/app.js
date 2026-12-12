@@ -3,6 +3,7 @@ import {outcomeMetricsHtml} from './outcome-metrics.js';
 import {renderMatchedWatches,comparisonInspector} from './matched-watches.js';
 import {setupAnalogueReplay,replaySearchStillCurrent} from './analogue-replay.js';
 import {setupModelComparison} from './model-comparison.js';
+import {setupWatchMaps} from './watch-map.js';
 import {forecastSources,forecastRoutes,replaySources,watchLayout,watchDiagram} from './forecast-sources.js';
 import {measureWatch} from './watch-geometry.js';
 import {showDeepContext,sourceWatches,refreshedTarget} from './deep-context.js';
@@ -71,6 +72,7 @@ async function api(url,body){
 }
 let toastTimer;function toast(message,error=false){clearTimeout(toastTimer);const el=$('#toast');el.textContent=message;el.className=error?'error':'';el.hidden=false;toastTimer=setTimeout(()=>el.hidden=true,6500);}
 setupFigure({earth,getState:()=>state,toast});
+const watchMaps=setupWatchMaps(earth,$('#forecast-list'));
 const scientificButton=document.createElement('button');scientificButton.id='scientific-toggle';scientificButton.innerHTML='<svg class="orbit-icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-scientific"/></svg> <span>Scientific</span>';scientificButton.setAttribute('aria-label','Scientific rendering without cinematic effects');$('.globe-toolbar').prepend(scientificButton);
 function scientificView(value){earth?.setScientific(value);scientificButton.classList.toggle('active',!!value);scientificButton.setAttribute('aria-pressed',String(!!value));document.documentElement.dataset.renderStyle=value?'scientific':'cinematic';}
 try{scientificView(localStorage.getItem('seismosphere-render-style')==='scientific');}catch{scientificView(false);}
@@ -228,7 +230,8 @@ function renderTrack(watches){
 }
 function renderForecasts(sourceTarget=null){
  $('#match-shortcut').classList.toggle('outside-live',!state.live);
- const a=state.analysis;if(!a)return;const watches=visibleWatches();renderTrack(watches);$('#watch-filter-status').textContent=watchFilterText(state.watchFilter);$('#watch-filter-reset').hidden=!state.watchFilter;const selector=$('#watch-magnitude');selector.querySelector('[data-custom]')?.remove();const value=state.watchFilter?.magnitude;selector.value=value!==undefined&&!state.watchFilter.inclusive&&[5,6,7].includes(value)?String(value):'';if(state.watchFilter&&selector.value===''){const option=new Option(watchFilterText(state.watchFilter),'custom');option.dataset.custom='true';option.disabled=true;selector.add(option);selector.value='custom';}$('#forecast-count').textContent=watches.length;$('#forecast-list').innerHTML=watches.length?watches.map((f,i)=>`<button class="forecast-row ${(state.selectedForecast?.id??state.selectedForecast?.key)===(f.id??f.key)?'selected':''}" data-forecast="${esc(f.id??f.key)}"><div class="row-title"><strong>${esc(f.region)}</strong><span class="match">${f.modelMatch}<small>/100</small></span></div><div class="row-detail"><span>M${f.magnitude.min.toFixed(1)}–${f.magnitude.max.toFixed(1)}</span><span>${date(f.validUntil,true)} · ${f.radiusKm} km</span></div><div class="score-bar"><i style="width:${f.modelMatch}%"></i></div><div class="kind">${esc(f.kind.replaceAll('-',' '))} · ${f.tracked?trackLabel(f):f.id?'frozen':'draft'}</div></button>`).join(''):state.future?'<div class="empty">No matching watches cover this time.</div>':'<div class="empty">No watches match this view. Reset the filter to see all generated drafts.</div>';$('#issue-all').disabled=deviceRole==="viewer"||state.issuing||!watches.length||state.future;$('#issue-all').innerHTML=state.watchFilter?'Freeze visible watches + controls <span>↗</span>':'Freeze watches + controls <span>↗</span>';const displayTime=state.future?state.displayTime:state.asOf;
+ const a=state.analysis;if(!a)return;const watches=visibleWatches();renderTrack(watches);$('#watch-filter-status').textContent=watchFilterText(state.watchFilter);$('#watch-filter-reset').hidden=!state.watchFilter;const selector=$('#watch-magnitude');selector.querySelector('[data-custom]')?.remove();const value=state.watchFilter?.magnitude;selector.value=value!==undefined&&!state.watchFilter.inclusive&&[5,6,7].includes(value)?String(value):'';if(state.watchFilter&&selector.value===''){const option=new Option(watchFilterText(state.watchFilter),'custom');option.dataset.custom='true';option.disabled=true;selector.add(option);selector.value='custom';}$('#forecast-count').textContent=watches.length;$('#forecast-list').innerHTML=watches.length?watches.map((f,i)=>`<button class="forecast-row ${(state.selectedForecast?.id??state.selectedForecast?.key)===(f.id??f.key)?'selected':''}" data-forecast="${esc(f.id??f.key)}"><canvas width="144" height="144" aria-hidden="true"></canvas><div class="row-title"><strong>${esc(f.region)}</strong><span class="match" aria-label="Model match ${f.modelMatch} out of 100">${f.modelMatch}<small>/100</small></span></div><div class="row-detail"><span>M${f.magnitude.min.toFixed(1)}–${f.magnitude.max.toFixed(1)}</span><span>${date(f.validUntil,true)} · ${f.radiusKm} km</span></div><div class="score-bar"><i style="width:${f.modelMatch}%"></i></div><div class="kind">${esc(f.kind.replaceAll('-',' '))} · ${f.tracked?trackLabel(f):f.id?'frozen':'draft'}</div></button>`).join(''):state.future?'<div class="empty">No matching watches cover this time.</div>':'<div class="empty">No watches match this view. Reset the filter to see all generated drafts.</div>';$('#issue-all').disabled=deviceRole==="viewer"||state.issuing||!watches.length||state.future;$('#issue-all').innerHTML=state.watchFilter?'Freeze visible watches + controls <span>↗</span>':'Freeze watches + controls <span>↗</span>';const displayTime=state.future?state.displayTime:state.asOf;
+ watchMaps.bind(watches);
  const fieldDrafts=state.track?filterWatches(a.candidates,state.watchFilter):state.future?filterWatches(a.candidates.filter(f=>f.validFrom<=displayTime&&displayTime<f.validUntil),state.watchFilter):watches;
  const selected=state.selectedForecast,prior=earth?.watchInspection;
  earth?.setForecasts(watches,displayTime,fieldDrafts);
@@ -522,7 +525,7 @@ function selectForecast(f,{replayed=false,framePath=false}={}){
  clearEventSelection();
  if(earth?.geology?.section||earth?.geology?.curvedPath||earth?.xray)earth.setXray(false);
  renderForecasts();
- const frozen=f.status==='ISSUED',layout=watchLayout(f),sources=layout.sources;
+ const frozen=f.status==='ISSUED',layout=watchLayout(f),sources=layout.sources,region=watchMaps.region(f.center);
  replayed=replayed||!!f.replayed;
  const coordinates=p=>Math.abs(p.lat).toFixed(2)+'° '+(p.lat<0?'S':'N')+' · '+Math.abs(p.lon).toFixed(2)+'° '+(p.lon<0?'W':'E');
  const match=f.modelMatch??'—';
@@ -532,6 +535,7 @@ function selectForecast(f,{replayed=false,framePath=false}={}){
  showSelection(`<div class="watch-inspection">
   <span class="eyebrow">${esc(f.engine??'DS')} · ${frozen?'FROZEN WATCH':'DRAFT HYPOTHESIS'}</span>
   <h2>${esc(f.region)}</h2>
+  ${region?'<p class="watch-note">'+esc(region.name)+' · Flinn–Engdahl '+region.number+'<br>Approximate region of the target center</p>':''}
   <div class="watch-range"><b>M${f.magnitude.min.toFixed(1)}–${f.magnitude.max.toFixed(1)}</b><span>${f.radiusKm} km radius</span></div>
   <p class="watch-window">${coordinates(f.center)}<br>${new Date(f.validFrom).toISOString().slice(0,10)} – ${new Date(f.validUntil).toISOString().slice(0,10)} UTC</p>
   ${f.modelMatch==null?'<p class="watch-note">Matched control · no model score</p>':`<div class="watch-score"><span>Model match</span><b>${match}/100</b></div>
@@ -570,14 +574,31 @@ function selectForecast(f,{replayed=false,framePath=false}={}){
  if(mayIssue)$('#issue-selected').onclick=e=>issue([f.key],e.currentTarget,f.previewAnalysisId);
  $('#clear-watch').onclick=()=>{clearSelection();earth?.renderer.domElement.focus({preventScroll:true});};
  const form=$('#watch-probe'),probeReading=form.querySelector('output');
+ const diagram=$('.watch-diagram svg'),pin=diagram?.querySelector('.measure-pin');
+ const mapReading=$('.watch-diagram output'),mapHint=mapReading?.textContent;
+ watchMaps.inspect(diagram,f.center,layout.extent,p=>{
+   form.elements.lat.value=p.lat.toFixed(7);
+   form.elements.lon.value=p.lon.toFixed(7);
+   measureLocation(p,true);
+ });
  form.onsubmit=event=>{
    event.preventDefault();
    const input=name=>form.elements[name].value===form.elements[name].defaultValue?f.center[name]:form.elements[name].valueAsNumber;
-   const point={lat:input('lat'),lon:input('lon')};
+   measureLocation({lat:input('lat'),lon:input('lon')},false);
+ };
+ function measureLocation(point,fromMap){
    const {km,marginKm,bearing}=measureWatch(f,point);
+   if(pin){
+    const r=km*67/layout.extent,a=bearing*Math.PI/180;
+    const x=150+r*Math.sin(a),y=83-r*Math.cos(a);
+    const inside=x>=0&&x<=300&&y>=0&&y<=166;
+    pin.setAttribute('visibility',inside?'visible':'hidden');
+    pin.setAttribute('transform','translate('+x+' '+y+')');
+   }
    const margin=marginKm===0?'on boundary':Math.abs(marginKm).toFixed(2)+' km '+(marginKm>0?'inside':'outside');
    probeReading.textContent=coordinates(point)+' · '+km.toFixed(2)+' km from center · '+margin+(bearing==null?'':' · '+(bearing.toFixed(1)%360).toFixed(1)+'° from north');
-   probeReading.scrollIntoView({block:'nearest'});
+   if(mapReading)mapReading.textContent=km.toFixed(2)+' km from center · '+margin;
+   (fromMap?mapReading:probeReading).scrollIntoView({block:'nearest'});
    if(!earth)return;
    if(!earth.forecastGroup.visible)$('#watches-toggle').click();
    if(earth.geology?.section||earth.geology?.curvedPath||earth.xray)earth.setXray(false);
@@ -586,7 +607,7 @@ function selectForecast(f,{replayed=false,framePath=false}={}){
    if($('#watch-reading'))$('#watch-reading').textContent='';
    earth.showWatchProbe({...point,km,marginKm,bearing});
    earth.focus(point,Math.min(earth.baseDistance,1.65+km/4000),false,{regional:true});
- };
+ }
  if(earth){
   $('#watch-camera').onclick=()=>{
     const p=earth.camera.position.clone().normalize();
@@ -596,6 +617,8 @@ function selectForecast(f,{replayed=false,framePath=false}={}){
   };
   const focus=(index,trace=false)=>{
     probeReading.textContent='';
+    if(mapReading)mapReading.textContent=mapHint;
+    pin?.setAttribute('visibility','hidden');
     const source=sources[index]?.event;
     const reading=$('#watch-reading');
     const rules=source?f.factors.filter(rule=>rule.evidence?.includes(source.id)).map(rule=>rule.rule):[];

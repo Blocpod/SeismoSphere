@@ -60,7 +60,7 @@ export function watchDiagram(f,layout){
   const [x,y]=xy(point);
   return `<g data-source="${i}" transform="translate(${x} ${y})"><circle r="11"/><text y="3.5">${i+1}</text></g>`;
  }).join('');
- return `<div class="watch-diagram">
+ return `<div class="watch-diagram"><div class="watch-map">
  <svg viewBox="0 0 300 166" role="img" aria-label="North up. Amber disk shows the ${f.radiusKm} km watch radius. Numbers mark retained sources in time order.">
  <defs><radialGradient id="watch-zone"><stop stop-color="#ffbf5c" stop-opacity=".46"/><stop offset=".7" stop-color="#ed9e32" stop-opacity=".06"/><stop offset="1" stop-color="#ffb348" stop-opacity=".29"/></radialGradient></defs>
  <path d="M8 83H292M150 7V159" stroke="#5a9ec250" stroke-dasharray="3 5"/>
@@ -71,8 +71,9 @@ export function watchDiagram(f,layout){
  <path d="M150 77l6 6-6 6-6-6Z" fill="#ffe8a7"/>
  ${dots}
  <text x="13" y="20">↑ N</text><text x="288" y="153" text-anchor="end">${Math.round(extent)} km</text>
- </svg>
- <p>Amber target${lines?' · cyan model path':''}<br>Distances measured from the center</p></div>
+ <g class="measure-pin" visibility="hidden" fill="none" stroke="#fff" pointer-events="none"><circle r="6" stroke="#081322" stroke-width="4"/><circle r="6" stroke-width="2"/><circle r="1.4" fill="#081322"/></g>
+ </svg></div>
+ <p>Amber target${lines?' · cyan model path':''}<br><output aria-live="polite">Tap the map to measure from the center</output></p></div>
  ${axis?`<p class="watch-note">Path leg ${axis.leg} · ${(axis.bearing.toFixed(1)%360).toFixed(1)}° from north. The inner oval shows path alignment only. The full ${f.radiusKm} km circle sets the scoring boundary.</p>`:''}`;
 }
 export function forecastSources(forecast){

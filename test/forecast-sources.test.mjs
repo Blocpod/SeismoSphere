@@ -1,5 +1,34 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {forecastSources,forecastRoutes,replaySources,watchLayout,watchDiagram} from '../public/forecast-sources.js';
 import {flightStops} from '../public/flight.js';
+import {regionAt,watchLocation} from '../public/watch-map.js';
+import {measureWatch} from '../public/watch-geometry.js';
+
+test('watch map taps round-trip through the retained source projection at the dateline and poles',()=>{
+ for(const center of [{lat:0,lon:179.95},{lat:90,lon:-90},{lat:-88.5,lon:-179},{lat:-90,lon:0}]){
+  const at=watchLocation(center);
+  assert.deepEqual(at(0,0),center);
+  assert.equal(at(20100,0),null);
+  for(const [x,y] of [[0,-400],[320,240],[-300,-400],[-7300,4100]]){
+   const point=at(x,y);
+   const layout=watchLayout({center,radiusKm:400,sources:['a'],sourceEvents:[{...point,time:0,id:'a'}],asOf:1});
+   const projected=layout.sources[0].point;
+   assert.ok(Math.abs(projected.x-x)<1e-6&&Math.abs(projected.y-y)<1e-6);
+   assert.ok(Math.abs(measureWatch({center,radiusKm:400},point).marginKm-(400-Math.hypot(x,y)))<1e-6);
+  }
+ }
+});
+test('regional labels use absolute degree bands with correct quadrant and dateline convention',()=>{
+ const data={bands:Array.from({length:364},()=>[0,1]),names:['DEFAULT','NORTH OF FIJI ISLANDS','WEST','SOUTHWEST']};
+ data.bands[182+20]=[0,1,174,2];
+ data.bands[273+20]=[0,4];
+ data.bands[91]=[0,3];
+ assert.equal(regionAt(data,{lat:-20.99,lon:173.99}).number,1);
+ assert.equal(regionAt(data,{lat:-20,lon:174}).name,'North of Fiji Islands');
+ assert.equal(regionAt(data,{lat:-20.5,lon:-180}).number,2);
+ assert.equal(regionAt(data,{lat:-20.5,lon:-179.99}).number,4);
+ assert.equal(regionAt(data,{lat:0,lon:-.1}).number,3);
+ assert.equal(regionAt(null,{lat:0,lon:0}),undefined);
+});
 
 test('target diagram and route flight retain source order and handle the dateline',()=>{
  const a={id:'a',time:20,lat:0,lon:179,mag:4.7,depth:35},b={id:'b',time:10,lat:0,lon:-179,mag:4.5,depth:505};
