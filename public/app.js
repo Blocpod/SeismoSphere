@@ -5,6 +5,7 @@ import {forecastSources,forecastRoutes,replaySources} from './forecast-sources.j
 import {showDeepContext} from './deep-context.js';
 import {showCrustContext} from './crust-context.js';
 import {depthRuler} from './depth-ruler.js';
+import {setupEventSection} from './event-section.js';
 import {freshCatalog,setupLiveEvents} from './live-events.js';
 import {RadialSpacing} from './radial-spacing.js';
 import {discoverRadialSpacing} from './radial-geometry.js';
@@ -123,6 +124,11 @@ function renderEvents(reveal=false){
   lastFilters=filters;
   if(index>=0)revealEventRow();
   earth?.setEvents(events,state.asOf,state.playbackCutoff===state.asOf?state.mode:null);
+  if(!reveal&&$('#event-section')&&state.selectedEvent){
+    if(!events.some(e=>e.id===state.selectedEvent.id)){
+      clearSelection({preserveMidpoint:$('#selection').hidden});
+    }else if(!$('#selection').hidden)$('#event-section').drawSection?.();
+  }
 }
 $('#event-sort').onchange=()=>{sortEventRows();renderEventPage(0);};
 $('#event-page').onchange=e=>renderEventPage(Number(e.target.value));
@@ -260,10 +266,10 @@ async function loadWorkspace(key){
   while(previewIds.size>256)previewIds.delete(previewIds.keys().next().value);
   if(preview){
    renderSwarmSummary();
-   if(state.selectedEvent&&!$('#selection').hidden)showDeepContext(state.selectedEvent,{earth,getState:()=>state,selectForecast});
   }else{
    renderEvents();renderActivity();updateTime();
   }
+  if(state.selectedEvent&&state.live&&$('#event-section')&&!$('#selection').hidden)refreshEventInspection();
   renderForecasts();
   earth?.instruments?.update();earth?.mechanisms?.update();earth?.volcanoes?.update();
   earth?.cratons?.update();earth?.geodesy?.update();liveEvents.update();
@@ -284,10 +290,67 @@ $('#selection').addEventListener('click',async e=>{
   try{const r=await api('midpoint',{a:midpointA.id,b:state.selectedEvent.id,asOf:state.asOf,mode:state.mode});earth?.showMidpoint(r.a,r.b,r.midpoint);showSelection(`<span class="eyebrow">GEODESIC GEOMETRY · NOT A FORECAST</span><h2>Between two observations</h2><div class="numbers"><div><strong>${r.midpoint.lat.toFixed(2)}°</strong><small>LATITUDE</small></div><div><strong>${r.midpoint.lon.toFixed(2)}°</strong><small>LONGITUDE</small></div><div><strong>${Math.round(r.distanceKm)}</strong><small>ENDPOINT DISTANCE · KM</small></div></div><p class="muted">A: M${r.a.mag.toFixed(1)} · ${esc(r.a.place)}<br>B: M${r.b.mag.toFixed(1)} · ${esc(r.b.place)}</p><h3>Equal geodesic distance</h3><p class="muted">${Math.round(r.distanceKm/2)} km from each endpoint.<br><br>${esc(r.method)}</p>`);midpointA=null;}catch(err){toast(err.message,true);}
 });
 const selectionObserver=new MutationObserver(()=>{if(state.selectedEvent&&!$('#midpoint-select')&&$('#event-cascade')){$('#selection').insertAdjacentHTML('beforeend',`<button id="midpoint-select" class="secondary full" style="margin-top:9px">${midpointA?'Calculate midpoint with first endpoint':'Use as first midpoint endpoint'}</button>`);}});selectionObserver.observe($('#selection'),{childList:true});
-function selectEvent(e){setTimelinePlaying(false);state.selectedEvent=e;state.selectedForecast=null;earth?.selectEvent(e);$('#xray-toggle').classList.toggle('active',earth?.xray);$('#xray-toggle').setAttribute('aria-pressed',String(earth?.xray));sound?.selected(e);renderEvents(true);renderForecasts();showSelection(`<span class="eyebrow">CATALOG ${esc((e.type??'unknown event').toUpperCase())} · ${esc(e.provider)}</span><h2>${esc(e.place)}</h2><div class="numbers"><div><strong>M${e.mag.toFixed(1)}</strong><small>${esc(e.magType.toUpperCase())} MAGNITUDE</small></div><div><strong>${Math.round(e.depth)}<small>km</small></strong><small>HYPOCENTRAL DEPTH</small></div><div><strong>${e.depth>300?'Deep':e.depth>=70?'Interm.':'Shallow'}</strong><small>DEPTH CLASS</small></div></div><p class="muted">${date(e.time)}<br>${e.lat.toFixed(3)}°, ${e.lon.toFixed(3)}°<br>Catalog ID: ${esc(e.sourceId)} · ${esc(e.status)}<br>Observed here: ${date(e.observedAt)}</p><p class="muted" style="margin-top:12px">${earth?.geology?.curvedPath||earth?.geology?.section?'This section projects the marker onto its selected path or plane at unchanged catalog depth. The coordinates above are the original hypocenter.':'Surface mode uses epicentral markers. X-ray places events at hypocentral depth.'} Depth exaggeration: ${earth?.depthScale??1}×.</p>${depthRuler(e.depth)}<div class="selection-actions">${earth?'<button id="event-replay" class="secondary">Replay at event time</button>':''}${earth&&Number.isFinite(e.observedAt)?'<button id="event-observed-replay" class="secondary">Replay when observed here</button>':''}<button id="event-cascade" class="secondary">Trace model paths</button><button id="event-radial" class="secondary">Inspect radial spacing</button>${e.url&&/^https:\/\/earthquake\.usgs\.gov\//.test(e.url)?`<a class="secondary" href="${esc(e.url)}" target="_blank" rel="noreferrer">USGS event ↗</a>`:''}</div>`);$('#event-radial').onclick=()=>earth?.radialSpacing?.open(e);$('#event-cascade').onclick=()=>{if(!state.analysis)return toast(loading?'Model watches are still loading.':'Refresh to load model watches.');const f=visibleWatches().find(f=>f.sources.includes(e.id))??state.analysis.candidates.find(f=>f.sources.includes(e.id));if(f)selectForecast(f);else toast('This event has no candidate under the current corridor and trigger rules.');};const replay=$('#event-replay'),observedReplay=$('#event-observed-replay');
+function updateDepthReadout(){
+ const note=$('#event-projection');
+ if(!earth||!note)return;
+ const section=earth.geology?.section||earth.geology?.curvedPath;
+ const clamped=earth.selected?.depth*earth.depthScale>6371.0088*.96;
+ note.textContent=section?'Section projection · true depth':earth.xray?
+  'X-ray · '+(earth.depthScale===1?'true depth':earth.depthScale+'× exaggerated depth')+(clamped?' · position clamped near core':''):'Surface projection · epicenter';
+ $('#inspect-depth').setAttribute('aria-pressed',String(earth.xray&&!section));
+ $('#inspect-depth').textContent=earth.xray&&!section?'Surface view':'Inspect depth';
+ $('#inspect-scale').value=String(earth.depthScale);
+ $('#inspect-scale').disabled=!!section;
+}
+if(earth)earth.onDepthChange=updateDepthReadout;
+function refreshEventInspection(){
+ const event=state.events.find(row=>row.id===state.selectedEvent.id);
+ if(!event){clearSelection();return;}
+ const changed=['lat','lon','depth','mag','type','time','place','status','magType','observedAt'].some(key=>event[key]!==state.selectedEvent[key]);
+ if(changed){selectEvent(event);return;}
+ $('#selection .deep-context')?.remove();
+ if(event.depth>300)void showDeepContext(event,{earth,getState:()=>state,selectForecast,autoSlabs:!earth.geology.features||!!earth.geology.loading});
+}
+function selectEvent(e){
+ if(earth?.mobile)$('[data-mobile="earth"]').click();
+ setTimelinePlaying(false);state.selectedEvent=e;state.selectedForecast=null;earth?.selectEvent(e);$('#xray-toggle').classList.toggle('active',earth?.xray);$('#xray-toggle').setAttribute('aria-pressed',String(earth?.xray));sound?.selected(e);renderEvents(true);renderForecasts();showSelection(`<div class="catalog-event"><span class="eyebrow">${esc((e.type??'unknown event').toUpperCase())} · ${esc(e.provider)}</span>
+ <h2>${esc(e.place)}</h2>
+ <div class="event-measures"><b>M${e.mag.toFixed(1)} <small>${esc(e.magType.toUpperCase())}</small></b><b>${e.depth.toFixed(1)} km</b><span>${e.depth>300?'Deep':e.depth>=70?'Intermediate':'Shallow'}</span></div>
+ <p class="event-origin">${date(e.time)} · ${e.lat.toFixed(3)}°, ${e.lon.toFixed(3)}°</p>
+ ${earth?.geology?`<section id="event-section">
+  <div class="section-heading"><h3>Cross-section</h3><button data-bearing="90" aria-label="West to east">W–E</button><button data-bearing="0" aria-label="South to north">S–N</button></div>
+  <div class="section-plot"></div><p class="section-description"></p>
+  <select aria-label="Other events in this cross-section"></select>
+  <button class="open-cutaway secondary full">Open 3D cutaway ↗</button>
+ </section>
+ <div class="event-view"><button id="inspect-depth" class="secondary"></button><select id="inspect-scale" aria-label="Globe depth scale">${$('#depth-scale').innerHTML}</select></div>
+ <p id="event-projection" role="status"></p>
+ <button class="secondary full" id="end-inspection">Clear selection</button>`:depthRuler(e.depth)}
+ <p class="muted">Catalog ID · ${esc(e.sourceId)} · ${esc(e.status)}<br>Observed here · ${date(e.observedAt)}</p></div>
+ <div class="selection-actions">${earth?'<button id="event-replay" class="secondary">Replay at event time</button>':''}${earth&&Number.isFinite(e.observedAt)?'<button id="event-observed-replay" class="secondary">Replay when observed here</button>':''}<button id="event-cascade" class="secondary">Trace model paths</button><button id="event-radial" class="secondary">Inspect radial spacing</button>${e.url&&/^https:\/\/earthquake\.usgs\.gov\//.test(e.url)?`<a class="secondary" href="${esc(e.url)}" target="_blank" rel="noreferrer">USGS event ↗</a>`:''}</div>`);$('#event-radial').onclick=()=>earth?.radialSpacing?.open(e);$('#event-cascade').onclick=()=>{if(!state.analysis)return toast(loading?'Model watches are still loading.':'Refresh to load model watches.');const f=visibleWatches().find(f=>f.sources.includes(e.id))??state.analysis.candidates.find(f=>f.sources.includes(e.id));if(f)selectForecast(f);else toast('This event has no candidate under the current corridor and trigger rules.');};const replay=$('#event-replay'),observedReplay=$('#event-observed-replay');
+ if($('#inspect-depth')){
+   $('#end-inspection').onclick=()=>{clearSelection();earth.renderer.domElement.focus({preventScroll:true});};
+   $('#inspect-depth').onclick=()=>{
+     const inspect=!earth.xray||earth.geology.section||!!earth.geology.curvedPath;
+     if(earth.geology.curvedPath)earth.geology.clearCurvedSection(true);
+     earth.setXray(inspect);
+     if(!earth.selectionGroup.children.some(c=>c.userData.eventSurface)&&inspect)earth.selectEvent(e);
+     if(inspect)earth.focusDepth(e);else earth.focus(e,2.25);
+   };
+   $('#inspect-scale').onchange=ev=>{
+     $('#depth-scale').value=ev.target.value;
+     earth.setDepth(Number(ev.target.value));
+     if(!earth.xray)$('#inspect-depth').click();
+   };
+   updateDepthReadout();
+   setupEventSection(e,earth,selectEvent);
+ }
  if(replay)replay.onclick=()=>replayCatalogEvent(e,'catalog-replay');
  if(observedReplay)observedReplay.onclick=()=>replayCatalogEvent(e,'strict');
- if(state.analysis)void showDeepContext(e,{earth,getState:()=>state,selectForecast});
+ if(state.analysis){
+   void showDeepContext(e,{earth,getState:()=>state,selectForecast});
+   if(earth?.geology?.loading)$('#event-section')?.drawSection?.();
+ }
  showCrustContext(e,{api,getState:()=>state});
 }
 async function replayCatalogEvent(event,mode){
@@ -300,7 +363,7 @@ async function replayCatalogEvent(event,mode){
   });
  }catch(error){toast(error.message,true);}
 }
-function selectForecast(f,{replayed=false}={}){setTimelinePlaying(false);const {resolution,latestResolution,reviewId,reviewCount,lastReviewedAt,...prediction}=f;f={...prediction,...(!f.id?{previewAnalysisId:f.previewAnalysisId??previewIds.get(f.key)}:{}),...(f.id&&f.hash?{status:'ISSUED'}:{})};state.selectedForecast=f;state.selectedEvent=null;if(earth){earth.selected=null;earth.clear(earth.selectionGroup);}earth?.focus(f.center,2.35);renderForecasts();showSelection(`<span class="eyebrow">${esc(f.engine??'DS')} MODEL · ${f.status==='ISSUED'?'FROZEN WATCH':'DRAFT HYPOTHESIS'}</span><h2>${esc(f.region)}</h2><div class="numbers"><div><strong>${f.modelMatch??'—'}<small>/100</small></strong><small>MODEL MATCH</small></div><div><strong>${f.radiusKm}</strong><small>RADIUS · KM</small></div><div><strong>${f.magnitude.central.toFixed(1)}</strong><small>CENTRAL M</small></div></div><p class="muted">M${f.magnitude.min.toFixed(1)}–${f.magnitude.max.toFixed(1)} · ${f.status==='ISSUED'?new Date(f.validFrom).toISOString().slice(0,10):date(f.validFrom,true)}–${f.status==='ISSUED'?new Date(f.validUntil).toISOString().slice(0,10):date(f.validUntil,true)}<br>${esc(f.magnitude.explanation)}</p>${f.tracked?trackDetail(f):''}${f.status==='ISSUED'?'<p class="muted">Frozen reasoning cutoff: '+esc(new Date(f.asOf).toISOString())+'. Background catalog and other watches retain the current globe cutoff.</p>':''}${f.magnitude.analogueEvidence?'<details class="evidence"><summary>Inspect magnitude analogue evidence</summary><pre style="white-space:pre-wrap">'+esc(JSON.stringify(f.magnitude.analogueEvidence,null,2))+'</pre></details>':''}${earth&&replaySources(f).length?'<button id="watch-replay" class="secondary full">Replay source sequence</button>':''}${deviceRole!=='viewer'?'<div class="selection-actions"><button id="watch-explain" class="secondary">Explain this watch</button><button id="watch-challenge" class="secondary">What argues against it?</button></div>':''}${forecastSources(f)}${forecastRoutes(f)}<h3>Chain of evidence</h3>${f.factors.map(x=>`<details class="evidence"><summary>${esc(x.rule)} <b>${x.points>=0?'+':''}${x.points}</b></summary><p>${esc(x.detail)}${x.evidence?.length?'<br>Evidence: '+x.evidence.map(esc).join(', '):''}</p></details>`).join('')}<h3>Strongest case against</h3><div class="against">${f.objections.map(esc).join('<br><br>')}</div><button id="issue-selected" class="primary full" ${f.status==='ISSUED'||replayed||state.track||deviceRole==='viewer'||state.future||state.issuing?'disabled':''}>${f.status==='ISSUED'?'Frozen · '+esc(f.id):replayed||state.track?'Retained draft · replay':'Freeze this watch + controls'}</button>`);$('#issue-selected').onclick=e=>issue([f.key],e.currentTarget);
+function selectForecast(f,{replayed=false}={}){setTimelinePlaying(false);const {resolution,latestResolution,reviewId,reviewCount,lastReviewedAt,...prediction}=f;f={...prediction,...(!f.id?{previewAnalysisId:f.previewAnalysisId??previewIds.get(f.key)}:{}),...(f.id&&f.hash?{status:'ISSUED'}:{})};state.selectedForecast=f;clearEventSelection();earth?.focus(f.center,2.35);renderForecasts();showSelection(`<span class="eyebrow">${esc(f.engine??'DS')} MODEL · ${f.status==='ISSUED'?'FROZEN WATCH':'DRAFT HYPOTHESIS'}</span><h2>${esc(f.region)}</h2><div class="numbers"><div><strong>${f.modelMatch??'—'}<small>/100</small></strong><small>MODEL MATCH</small></div><div><strong>${f.radiusKm}</strong><small>RADIUS · KM</small></div><div><strong>${f.magnitude.central.toFixed(1)}</strong><small>CENTRAL M</small></div></div><p class="muted">M${f.magnitude.min.toFixed(1)}–${f.magnitude.max.toFixed(1)} · ${f.status==='ISSUED'?new Date(f.validFrom).toISOString().slice(0,10):date(f.validFrom,true)}–${f.status==='ISSUED'?new Date(f.validUntil).toISOString().slice(0,10):date(f.validUntil,true)}<br>${esc(f.magnitude.explanation)}</p>${f.tracked?trackDetail(f):''}${f.status==='ISSUED'?'<p class="muted">Frozen reasoning cutoff: '+esc(new Date(f.asOf).toISOString())+'. Background catalog and other watches retain the current globe cutoff.</p>':''}${f.magnitude.analogueEvidence?'<details class="evidence"><summary>Inspect magnitude analogue evidence</summary><pre style="white-space:pre-wrap">'+esc(JSON.stringify(f.magnitude.analogueEvidence,null,2))+'</pre></details>':''}${earth&&replaySources(f).length?'<button id="watch-replay" class="secondary full">Replay source sequence</button>':''}${deviceRole!=='viewer'?'<div class="selection-actions"><button id="watch-explain" class="secondary">Explain this watch</button><button id="watch-challenge" class="secondary">What argues against it?</button></div>':''}${forecastSources(f)}${forecastRoutes(f)}<h3>Chain of evidence</h3>${f.factors.map(x=>`<details class="evidence"><summary>${esc(x.rule)} <b>${x.points>=0?'+':''}${x.points}</b></summary><p>${esc(x.detail)}${x.evidence?.length?'<br>Evidence: '+x.evidence.map(esc).join(', '):''}</p></details>`).join('')}<h3>Strongest case against</h3><div class="against">${f.objections.map(esc).join('<br><br>')}</div><button id="issue-selected" class="primary full" ${f.status==='ISSUED'||replayed||state.track||deviceRole==='viewer'||state.future||state.issuing?'disabled':''}>${f.status==='ISSUED'?'Frozen · '+esc(f.id):replayed||state.track?'Retained draft · replay':'Freeze this watch + controls'}</button>`);$('#issue-selected').onclick=e=>issue([f.key],e.currentTarget);
  if($('#track-match'))$('#track-match').onclick=()=>selectEvent(f.replayResult.event);
  const explain=message=>{
   if(earth?.mobile)$('[data-mobile="copilot"]').click();
@@ -468,7 +531,22 @@ $('#field-toggle').onclick=()=>{earth.field.visible=!earth.field.visible;$('#fie
 $('#depth-scale').onchange=e=>{earth?.setDepth(Number(e.target.value));};
 $('#command-form').onsubmit=e=>{e.preventDefault();ask($('#command-input').value);};$$('[data-prompt]').forEach(b=>b.onclick=()=>ask(b.dataset.prompt));$('#chat-close').onclick=()=>$('#chat-panel').hidden=true;
 setupVoiceInput({api,canWrite:()=>deviceRole!=='viewer'});
-function clearSelection(){earth?.radialSpacing?.clear();state.selectedEvent=null;state.selectedForecast=null;midpointA=null;$('#selection').hidden=true;$('#selection').replaceChildren();if(earth){earth.selected=null;earth.clear(earth.selectionGroup);}renderForecasts();}
+function clearEventSelection(){
+  state.selectedEvent=null;
+  const row=$('#event-rows .selected');
+  row?.classList.remove('selected');
+  row?.setAttribute('aria-current','false');
+  if(earth){earth.selected=null;earth.clear(earth.selectionGroup);}
+}
+function clearSelection({preserveMidpoint=false}={}){
+  earth?.radialSpacing?.clear();
+  clearEventSelection();
+  state.selectedForecast=null;
+  if(!preserveMidpoint)midpointA=null;
+  $('#selection').hidden=true;
+  $('#selection').replaceChildren();
+  renderForecasts();
+}
 $('#issue-all').insertAdjacentHTML('beforebegin','<button class="secondary full" id="track-watches" hidden>Play &amp; test watches</button>');
 $('#track-watches').onclick=()=>{
  clearTimeout(scrubTimer);setTimelinePlaying(false);

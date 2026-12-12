@@ -9,6 +9,20 @@ const source=readFileSync(new URL('../public/globe.js',import.meta.url),'utf8')
   .replace("'./forecast-pulse.js'",JSON.stringify(new URL('../public/forecast-pulse.js',import.meta.url).href))
   .replace("import {OrbitControls} from '/vendor/OrbitControls.js';",'');
 const {Earth,subsolarPoint}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
+test('cinematic deep X-ray keeps linked watches clear and restores all others on exit',()=>{
+ const earth=Object.assign(Object.create(Earth.prototype),{selected:{id:'a',depth:550},xray:true});
+ assert.equal(earth.watchOpacity({sources:['a']}),1);
+ assert.equal(earth.watchOpacity({sources:['b']}),.2);
+ assert.equal(earth.watchOpacity(),.2);
+ earth.scientific=true;
+ assert.equal(earth.watchOpacity(),1);
+ earth.scientific=false;
+ earth.xray=false;
+ assert.equal(earth.watchOpacity(),1);
+ earth.xray=true;
+ earth.selected=null;
+ assert.equal(earth.watchOpacity(),1);
+});
 test('timeline lighting tracks UTC across seasons, midnight and a leap year',()=>{
  const earth=Object.assign(Object.create(Earth.prototype),{sun:new THREE.DirectionalLight(),localSun:{value:new THREE.Vector3()},worldSun:{value:new THREE.Vector3()}});
  const june=Date.UTC(2024,5,21,12),dec=Date.UTC(2024,11,21,0);
@@ -116,6 +130,30 @@ test('surface picking uses screen distance, ignores the far side and respects ne
  earth.clear(earth.eventGroup);
 });
 
+test('deep inspection separates the datum and the hypocenter in the actual screen projection',()=>{
+ const previous=globalThis.document;
+ globalThis.document={querySelector:()=>null};
+ try{
+  for(const [width,height,left,right] of [[1440,860,315,1041],[390,716,0,390],[844,262,316,844]]){
+   const camera=new THREE.PerspectiveCamera(35,width/height,.01,100);
+   const earth=Object.assign(Object.create(Earth.prototype),{
+     camera,container:{clientHeight:height},labelBounds:{left,right},scientific:true,controls:{},xray:true,
+     selectionGroup:new THREE.Group(),depthScale:1,syncPresentation(){},setEvents(){},surfaceMaterial:{},interior:{}
+   });
+   const event={lat:-23.856,lon:179.38,depth:601.711};
+   earth.selectEvent(event);
+   camera.lookAt(0,0,0);camera.updateMatrixWorld();
+   const line=earth.selectionGroup.children.find(c=>c.userData.inspectionDepthLine);
+   const at=i=>new THREE.Vector3().fromBufferAttribute(line.geometry.attributes.position,i);
+   assert.ok(Math.abs(at(0).length()-1)<1e-6);
+   assert.ok(Math.abs((1-at(1).length())*6371.0088-event.depth)<.001);
+   assert.ok(Math.abs(at(0).project(camera).x-at(1).project(camera).x)*width/2>10);
+   earth.setXray(false);assert.equal(line.visible,false);
+   earth.setXray(true);assert.equal(line.visible,true);
+   assert.equal(earth.selectionGroup.children.filter(c=>c.userData.inspectionDepthLine).length,1);
+  }
+ }finally{globalThis.document=previous;}
+});
 test('deep inspection cursor descends without moving observations and cancels with selection',()=>{
  const earth=Object.assign(Object.create(Earth.prototype),{selectionGroup:new THREE.Group(),xray:true});
  const cursor=new THREE.Sprite(),surface=new THREE.Vector3(1.02,0,0),hypocenter=new THREE.Vector3(.91,0,0);

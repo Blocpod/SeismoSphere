@@ -39,6 +39,8 @@ export class Relief{
   if(e.geology?.section)this.shapeCaps();
  }
  drape(part){
+  // Depth measurements use the catalog datum even when terrain is exaggerated.
+  if(part.userData.inspectionCursor||part.userData.inspectionDepthLine||part.userData.depthProbe)return;
   if(part.isSprite){let saved=this.spritePositions.get(part);if(!saved&&!this.enabled)return;if(!saved){saved={position:part.position.clone(),revision:-1};this.spritePositions.set(part,saved);}if(saved.revision===this.revision)return;part.position.copy(saved.position);this.liftVector(part.position);saved.revision=this.revision;return;}
   const geometry=part.geometry,attribute=geometry?.attributes.position;if(!attribute||attribute.itemSize!==3)return;let saved=this.originalPositions.get(geometry);if(!saved&&!this.enabled)return;if(!saved){saved={positions:attribute.array.slice(),revision:-1};this.originalPositions.set(geometry,saved);}if(saved.revision===this.revision)return;attribute.array.set(saved.positions);if(this.enabled&&this.grid){const p=new THREE.Vector3();for(let i=0;i<attribute.count;i++){p.fromArray(saved.positions,i*3);this.liftVector(p);attribute.setXYZ(i,p.x,p.y,p.z);}}attribute.needsUpdate=true;geometry.computeBoundingSphere();saved.revision=this.revision;
  }

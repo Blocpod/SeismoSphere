@@ -1,10 +1,75 @@
 import {curvedCoordinates} from './curved-section.js';
 import * as THREE from 'three';
-import {makeSection,sectionCoordinates,sectionVector,clipSectionSegment,cutawayNormals} from './section-geometry.js';
+import {makeSection,sectionCoordinates,sectionVector,sectionSlabs,cutawayNormals} from './section-geometry.js';
 import {setupSectionTools} from './section-tools.js';
 const R=6371.0088,RAD=Math.PI/180;
 function xyz(lat,lon,radius=1){return new THREE.Vector3(radius*Math.cos(lat*RAD)*Math.cos(lon*RAD),radius*Math.sin(lat*RAD),-radius*Math.cos(lat*RAD)*Math.sin(lon*RAD));}
 const colorAt=depth=>new THREE.Color().setHSL(.48+Math.min(700,depth)/700*.3,.6,.6);
+
+// Schematic shading follows radius in the cut plane. Only the mesh boundaries
+// encode layer depths. The texture is deliberately absent in Scientific view.
+function sectionFace(earth,layer,index,side){
+  const material=new THREE.ShaderMaterial({
+    side:THREE.DoubleSide,toneMapped:false,
+    uniforms:{
+      base:{value:new THREE.Color(layer.color)},layer:{value:index},
+      shade:{value:side ? .57 : 1},scientific:{value:earth.scientific}
+    },
+    vertexShader:`
+      varying vec2 plane;
+      void main(){
+        plane=position.xy;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);
+      }`,
+    fragmentShader:`
+      varying vec2 plane;
+      uniform int layer;
+      uniform float shade;
+      uniform vec3 base;
+      uniform bool scientific;
+      float hash(vec2 p){
+        vec3 v=fract(p.xyx*vec3(.1031,.1030,.0973));
+        v+=dot(v,v.yzx+33.33);
+        return fract((v.x+v.y)*v.z);
+      }
+      float noise(vec2 p){
+        vec2 i=floor(p),f=fract(p);
+        f=f*f*(3.0-2.0*f);
+        return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),
+                   mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);
+      }
+      void main(){
+        float r=length(plane);
+        vec3 color=base;
+        if(!scientific){
+          float mantle=1.0-2900.0/6371.0088;
+          float inner=1.0-5120.0/6371.0088;
+          float crust=1.0-35.0/6371.0088;
+          vec2 q=vec2(r*19.0,plane.y*5.0+plane.x*3.0);
+          float grain=noise(plane*7.0)+0.55*noise(q*3.0)+0.24*noise(q*12.0);
+          if(layer==0){
+            color=mix(vec3(1.0,.92,.60),vec3(1.0,.51,.085),smoothstep(.0,inner,r));
+          }else if(layer==1){
+            float t=(r-inner)/(mantle-inner);
+            color=mix(vec3(1.0,.39,.034),vec3(.38,.04,.008),t);
+            color+=vec3(.85,.39,.08)*exp(-abs(r-inner)*48.0);
+          }else if(layer==2){
+            float t=(r-mantle)/(crust-mantle);
+            color=mix(vec3(.22,.041,.028),vec3(.012,.042,.083),smoothstep(.0,.86,t));
+            color+=vec3(.59,.14,.012)*exp(-abs(r-mantle)*42.0);
+            color+=vec3(.035,.12,.16)*exp(-abs(r-crust)*26.0);
+          }else color=vec3(.46,.69,.72);
+          color*=.68+.39*grain;
+          color+=vec3(.5,.23,.04)*exp(-abs(r-mantle)*240.0);
+          color+=vec3(.18,.37,.52)*exp(-abs(r-crust)*295.0);
+          color*=.76+.24*smoothstep(.0,.13,abs(plane.x));
+        }
+        gl_FragColor=vec4(color*shade,1.0);
+        #include <colorspace_fragment>
+      }`
+  });
+  return material;
+}
 
 export class Geology {
   constructor(earth,getContext=()=>null){
@@ -12,12 +77,18 @@ export class Geology {
     this.slabGroup=new THREE.Group();this.cap=new THREE.Group();earth.scene.add(this.slabGroup,this.cap);this.cap.visible=false;
     earth.renderer.localClippingEnabled=true;
     this.normal=new THREE.Vector3(0,0,1);
-    this.caption=document.createElement('div');this.caption.className='geology-caption';this.caption.hidden=true;document.querySelector('#workspace').appendChild(this.caption);
+    this.caption=document.createElement('div');this.caption.className='geology-caption slab-caption';this.caption.hidden=true;document.querySelector('#workspace').appendChild(this.caption);
     document.querySelector('#xray-toggle').insertAdjacentHTML('afterend','<button id="section-toggle" aria-label="Geological cutaway" aria-pressed="false">◐ <span>Cutaway</span></button><button id="slabs-toggle" aria-label="Slab2 depth contours" aria-pressed="false">≋ <span>Slabs</span></button>');
-    document.querySelector('#section-toggle').onclick=()=>this.setSection(!this.section,earth.selected??{lat:-22,lon:-177});
+    document.querySelector('#section-toggle').onclick=()=>this.section?this.exitCutaway():this.setSection(true,earth.selected??{lat:-22,lon:-177});
     document.querySelector('#slabs-toggle').onclick=async()=>{
       const button=document.querySelector('#slabs-toggle');button.disabled=true;
-      try{await this.load();this.slabsEnabled=!this.slabsEnabled;if(this.slabsEnabled&&!this.section)earth.setXray(true);this.drawSlabs();this.updateCaption();}
+      try{
+        const enabled=!this.slabsEnabled;
+        await this.load();this.slabsEnabled=enabled;
+        if(enabled&&!this.section&&!this.curvedPath)earth.setXray(true);
+        this.drawSlabs();this.updateCaption();
+        document.querySelector('#event-section')?.drawSection?.();
+      }
       catch(e){this.caption.hidden=false;this.caption.textContent=e.message;}
       finally{button.disabled=false;}
     };
@@ -25,18 +96,34 @@ export class Geology {
   }
   async load(){
     if(this.features)return;
+    if(this.loading)return this.loading;
     this.caption.hidden=false;this.caption.textContent='Loading sourced USGS Slab2 contours…';
-    const response=await fetch('/assets/slab2-depth.json');if(!response.ok)throw new Error('Slab2 dataset unavailable. Run node scripts/setup-geology.mjs.');
-    const data=await response.json();if(!Array.isArray(data.features)||!data.provenance)throw new Error('Invalid Slab2 dataset');
-    this.features=data.features;this.provenance=data.provenance;
+    this.loading=(async()=>{
+      const response=await fetch('/assets/slab2-depth.json');if(!response.ok)throw new Error('Slab2 dataset unavailable. Run node scripts/setup-geology.mjs.');
+      const data=await response.json();if(!Array.isArray(data.features)||!data.provenance)throw new Error('Invalid Slab2 dataset');
+      this.features=data.features;this.provenance=data.provenance;
+    })();
+    try{await this.loading;}finally{this.loading=null;this.updateCaption();}
   }
   updateCaption(){
     for(const [id,value] of [['section-toggle',this.section],['slabs-toggle',this.slabsEnabled]]){const b=document.querySelector('#'+id);b.classList.toggle('active',value);b.setAttribute('aria-pressed',String(value));}
     if(this.curvedPath){this.caption.hidden=false;this.caption.innerHTML=`<strong>CURVED OBSERVATION PROFILE · TRUE DEPTH</strong><span>${this.curvedPath.segments.length} segments · ±${this.curvedPath.halfWidthKm} km · points projected onto path</span><small>Yellow line: selected path, not a fault or pressure route.${this.slabsEnabled?' Amber squares: projected Slab2 contour vertices.':''}</small><button class="secondary" id="curved-configure">Inspect curved profile</button><button class="secondary" id="curved-clear">Exit curved profile</button>`;this.caption.querySelector('#curved-configure').onclick=()=>this.openTools();this.caption.querySelector('#curved-clear').onclick=()=>this.clearCurvedSection(true);return;}
     this.caption.hidden=!this.section&&!this.slabsEnabled;
-    this.caption.innerHTML=this.section?`<strong>${this.cutawayMode==='hemisphere'?'HEMISPHERE CUTAWAY':'OBLIQUE CUTAWAY'} · TRUE DEPTH</strong><span>${this.sectionEvents?.length??0} catalog events projected · ${this.frame.bearing.toFixed(1)}° bearing · ±${this.frame.halfWidthKm} km</span><span class="section-legend"><i style="background:#56666a"></i>Mantle <i style="background:#c18b42"></i>Outer core <i style="background:#edcf8d"></i>Inner core</span><small>${this.locked?'Fixed corridor.':'Follows selected event.'} Reference layers; uniform 35 km crust is schematic.${this.earth.lithosphere?.metadata&&this.earth.lithosphere.enabled.some(Boolean)?' LITHO1.0 section bands: '+(this.earth.lithosphere.enabled[0]?'teal mantle lid; ':'')+(this.earth.lithosphere.enabled[1]?'amber asthenosphere; ':'')+'static model.':''}${this.crustProfile?' CRUST1.0 sampled-column overlay · 1° source cells · true depth.':''}</small><button class="secondary" id="section-configure">Configure & inspect section</button>`:`<strong>USGS SLAB2 · ${this.features?.length??0} DEPTH CONTOURS</strong><span>Published slab geometry model · Hayes et al., 2018</span><small>Not a measured slab boundary. Depth scale ${this.earth.depthScale}×.</small>`;
+    this.caption.innerHTML=this.section?`<strong>${this.cutawayMode==='hemisphere'?'HEMISPHERE CUTAWAY':'OBLIQUE CUTAWAY'} · TRUE DEPTH</strong><span>${this.sectionEvents?.length??0} catalog ${(this.sectionEvents?.length===1)?'event':'events'} projected · ${this.frame.bearing.toFixed(1)}° bearing · ±${this.frame.halfWidthKm} km</span><span class="section-legend"><i style="background:#56666a"></i>Mantle <i style="background:#c18b42"></i>Outer core <i style="background:#edcf8d"></i>Inner core</span><small>${this.locked?'Fixed corridor.':'Follows selected event.'} Reference layers; uniform 35 km crust is schematic.${this.earth.lithosphere?.metadata&&this.earth.lithosphere.enabled.some(Boolean)?' LITHO1.0 section bands: '+(this.earth.lithosphere.enabled[0]?'teal mantle lid; ':'')+(this.earth.lithosphere.enabled[1]?'amber asthenosphere; ':'')+'static model.':''}${this.crustProfile?' CRUST1.0 sampled-column overlay · 1° source cells · true depth.':''}</small><button class="secondary" id="section-configure">Configure & inspect section</button>`:`<strong>USGS SLAB2 · ${this.features?.length??0} DEPTH CONTOURS</strong><span>Published slab geometry model · Hayes et al., 2018</span><small>Not a measured slab boundary. Depth scale ${this.earth.depthScale}×.</small>`;
     this.caption.querySelector('#section-configure')?.addEventListener('click',()=>this.openTools());
+    if(this.section){
+      const exit=document.createElement('button');
+      exit.className='secondary';exit.textContent='Exit cutaway';
+      exit.onclick=()=>{this.exitCutaway();this.earth.renderer.domElement.focus({preventScroll:true});};
+      this.caption.append(exit);
+    }
     document.querySelector('#view-label').textContent=this.section?'GEOLOGICAL SECTION':this.earth.xray?'SUBSURFACE · X-RAY':'ORBITAL VIEW';
+  }
+  exitCutaway(){
+    const earth=this.earth;
+    const event=earth.selected&&earth.events.find(e=>e.id===earth.selected.id);
+    this.setSection(false);
+    if(event)earth.selectEvent(event,{autoDepth:false});
   }
   setSection(value,anchor){
     const earth=this.earth;
@@ -63,7 +150,11 @@ export class Geology {
       let faceIndex=0;
       for(const [x,z,offset] of faces){
         const face=new THREE.Group();
-        for(const l of layers){const mesh=new THREE.Mesh(new THREE.RingGeometry(l.a,l.b,192,1,-Math.PI/2,sweep),new THREE.MeshBasicMaterial({color:new THREE.Color(l.color).multiplyScalar(faceIndex===0?1:.52),side:THREE.DoubleSide,toneMapped:false}));face.add(mesh);}
+        for(const [i,l] of layers.entries()){
+          const mesh=new THREE.Mesh(new THREE.RingGeometry(l.a,l.b,256,1,-Math.PI/2,sweep),sectionFace(earth,l,i,faceIndex));
+          mesh.onBeforeRender=()=>{mesh.material.uniforms.scientific.value=earth.scientific;};
+          face.add(mesh);
+        }
         for(const radius of [(R-5120)/R,(R-2900)/R,(R-35)/R]){
           const pts=Array.from({length:193},(_,i)=>new THREE.Vector3(Math.cos(-Math.PI/2+i/192*sweep)*radius,Math.sin(-Math.PI/2+i/192*sweep)*radius,.001));
           face.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:0xd7dfd0,transparent:true,opacity:.22})));
@@ -72,17 +163,20 @@ export class Geology {
         faceIndex++;
       }
       this.cap.visible=true;
+      if(earth.mobile){this.updateCaption();earth.resize();}
       const look=this.normal.clone().multiplyScalar(hemisphere?1.4*this.hemisphereSide:1.3).add(radial.clone().multiplyScalar(2.6)).add(tangent.clone().multiplyScalar(.5)).normalize();
-      earth.targetCamera=look.multiplyScalar(earth.mobile?earth.baseDistance*1.06:3.9);earth.controls.autoRotate=false;
+      earth.targetCamera=look.multiplyScalar(earth.baseDistance*1.06);earth.controls.autoRotate=false;
+      if(earth.reduced||earth.scientific){earth.camera.position.copy(earth.targetCamera);earth.targetCamera=null;}
       document.querySelector('#depth-scale').value='1';document.querySelector('#depth-scale').disabled=true;
       document.querySelector('#field-toggle').disabled=true;document.querySelector('#paths-toggle').disabled=true;
     }else{
       this.section=false;this.cap.visible=false;earth.surfaceMaterial.clippingPlanes=[];earth.surfaceMaterial.needsUpdate=true;
       earth.plates.traverse(child=>{if(child.material){child.material.clippingPlanes=[];child.material.needsUpdate=true;}});
-      if(this.previous){earth.depthScale=this.previous.depth;earth.clouds.visible=true;earth.atmosphere.visible=this.previous.atmosphere;earth.grid.visible=this.previous.grid;earth.field.visible=this.previous.field;earth.pathGroup.visible=this.previous.paths;earth.forecastGroup.visible=this.previous.forecasts;}
+      if(this.previous){earth.depthScale=this.previous.depth;earth.clouds.visible=this.previous.clouds;earth.atmosphere.visible=this.previous.atmosphere;earth.grid.visible=this.previous.grid;earth.field.visible=this.previous.field;earth.pathGroup.visible=this.previous.paths;earth.forecastGroup.visible=this.previous.forecasts;}
       document.querySelector('#depth-scale').disabled=false;document.querySelector('#depth-scale').value=String(earth.depthScale);
       document.querySelector('#field-toggle').disabled=false;document.querySelector('#paths-toggle').disabled=false;
       earth.setXray(this.slabsEnabled||this.previous?.xray||false);
+      if(earth.mobile)earth.resize();
     }
     document.querySelector('.field-caption').hidden=this.section||!earth.field.visible;
     document.querySelector('#xray-toggle').classList.toggle('active',earth.xray);document.querySelector('#xray-toggle').setAttribute('aria-pressed',String(earth.xray));
@@ -95,7 +189,7 @@ export class Geology {
   }
   projected(point){const angle=Math.atan2(point.dot(new THREE.Vector3().fromArray(this.frame.tangent)),point.dot(new THREE.Vector3().fromArray(this.frame.radial)));return new THREE.Vector3().fromArray(sectionVector(angle*R,(1-point.length())*R,this.frame));}
   contains(event){return sectionCoordinates(event,this.frame).inside;}
-  evidence(){return this.section?{schema:'seismosphere.section.v1',capturedAt:new Date().toISOString(),catalogContext:structuredClone(this.getContext()),frame:structuredClone(this.frame),cutaway:{mode:this.cutawayMode,hemisphereSide:this.hemisphereSide,clippingPlanes:this.planes.map(p=>({normal:p.normal.toArray(),constant:p.constant})),capFaces:this.cap.children.length,projection:'Corridor catalog events and slab contours projected onto the central section plane; other reference layers retain their own positions'},fixed:!!this.locked,asOf:this.earth.asOf,method:'Spherical great-circle corridor, surface cross-track distance; radial depth preserved on projection. Contour segments are clipped linearly in oblique coordinates.',events:(this.sectionEvents??[]).map(e=>({...e,...sectionCoordinates(e,this.frame)})),slabContours:this.slabsEnabled?{provenance:this.provenance,segments:this.sectionSlabs??[]}:null,crustProfile:this.crustProfile??null,lithosphere:this.earth.lithosphere?.evidence()??null,referenceDepthsKm:{schematicCrust:35,mantleCore:2900,outerInnerCore:5120}}:null;}
+  evidence(){return this.section?{schema:'seismosphere.section.v1',capturedAt:new Date().toISOString(),catalogContext:structuredClone(this.getContext()),frame:structuredClone(this.frame),cutaway:{mode:this.cutawayMode,appearance:this.earth.scientific?'Flat schematic layers':'Decorative shading on schematic layers, no temperature data',hemisphereSide:this.hemisphereSide,clippingPlanes:this.planes.map(p=>({normal:p.normal.toArray(),constant:p.constant})),capFaces:this.cap.children.length,projection:'Corridor catalog events and slab contours projected onto the central section plane; other reference layers retain their own positions'},fixed:!!this.locked,asOf:this.earth.asOf,method:'Spherical great-circle corridor, surface cross-track distance; radial depth preserved on projection. Contour segments are clipped linearly in oblique coordinates.',events:(this.sectionEvents??[]).map(e=>({...e,...sectionCoordinates(e,this.frame)})),slabContours:this.slabsEnabled?{provenance:this.provenance,segments:this.sectionSlabs??[]}:null,crustProfile:this.crustProfile??null,lithosphere:this.earth.lithosphere?.evidence()??null,referenceDepthsKm:{schematicCrust:35,mantleCore:2900,outerInnerCore:5120}}:null;}
   updateSectionEvents(){
     this.drawCurvedSection?.();
     if(!this.section)return;
@@ -110,16 +204,18 @@ export class Geology {
     if(this.curvedPath){this.earth.clear(this.slabGroup);this.slabGroup.visible=false;this.drawCurvedSection?.();return;}
     this.earth.clear(this.slabGroup);this.sectionSlabs=[];this.slabGroup.visible=this.slabsEnabled;if(!this.slabsEnabled||!this.features)return;
     const positions=[],colors=[],scale=this.section?1:this.earth.depthScale;
-    for(const f of this.features){
+    if(this.section){
+      this.sectionSlabs=sectionSlabs(this.features,this.frame);
+      for(const {depth,a,b} of this.sectionSlabs){
+        const color=colorAt(depth);
+        positions.push(...sectionVector(a.alongKm,depth,this.frame),...sectionVector(b.alongKm,depth,this.frame));
+        colors.push(...color.toArray(),...color.toArray());
+      }
+    }else for(const f of this.features){
       const depth=f.properties.depth,color=colorAt(depth),radius=Math.max(.04,1-depth*scale/R);
       for(const line of f.geometry.type==='LineString'?[f.geometry.coordinates]:f.geometry.coordinates){
         for(let i=1;i<line.length;i++){
-          let a=xyz(line[i-1][1],line[i-1][0],radius),b=xyz(line[i][1],line[i][0],radius);
-          if(this.section){
-            const clipped=clipSectionSegment(sectionCoordinates({lat:line[i-1][1],lon:line[i-1][0]},this.frame),sectionCoordinates({lat:line[i][1],lon:line[i][0]},this.frame),this.frame);if(!clipped)continue;
-            this.sectionSlabs.push({depth,region:f.properties.name??f.properties.region??null,a:clipped[0],b:clipped[1]});
-            a=new THREE.Vector3().fromArray(sectionVector(clipped[0].alongKm,depth,this.frame));b=new THREE.Vector3().fromArray(sectionVector(clipped[1].alongKm,depth,this.frame));
-          }
+          const a=xyz(line[i-1][1],line[i-1][0],radius),b=xyz(line[i][1],line[i][0],radius);
           positions.push(...a.toArray(),...b.toArray());colors.push(...color.toArray(),...color.toArray());
         }
       }

@@ -22,6 +22,14 @@ Select the expand icon beside Settings to give the globe the full workspace. The
 
 Under **Layers**, turn on **Timeline sunlight** to follow day and night at the displayed UTC time using [NOAA’s approximate solar position equations](https://gml.noaa.gov/grad/solcalc/solareqns.PDF). Fixed lighting is the default. Clouds and city lights use static imagery. Toggle **Clouds** to reveal the surface, or choose **Scientific** for an unlit view.
 
+### Follow an earthquake below the surface
+
+![True-depth cutaway centered on a 601.7 km deep earthquake south of Fiji](docs/images/earthquake-cutaway.png)
+
+Choose **Deep** in the events list and select an earthquake. The X-ray view connects the epicenter on the surface to the earthquake’s recorded depth. Switch between west–east and south–north profiles to explore nearby events and USGS Slab2 reference contours.
+
+**Open 3D cutaway** projects the same 1,600 km corridor at true depth, including filtered events within 100 km of either side. The illuminated layers are schematic. Their colors carry no temperature measurements. **Scientific** uses flat colors. **Exit cutaway** returns to the selected earthquake and restores your depth scale.
+
 ## Features at a glance
 
 | Capability | What you can do |

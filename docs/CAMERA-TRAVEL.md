@@ -28,3 +28,9 @@ Activating the annotation opens the existing event inspector. It does not issue 
 Tab to the Earth canvas to rotate with arrow keys (5°, or 15° with Shift), zoom with plus/minus, and reset with Home. A visible focus border and accessible instructions identify the control. Tab leaves the canvas normally; browser modifier shortcuts are preserved. Navigation cancels an active camera flight without changing observation or model layers. Zoom respects the same minimum/maximum distances as pointer controls.
 
 Changes to the system reduced-motion preference take effect immediately: camera flights and automatic orbit stop, camera damping is disabled, and source-marker pulses follow the updated preference. Restoring motion does not automatically restart an orbit. Scientific rendering continues to suppress motion independently.
+
+### Deep earthquake inspection
+
+Selecting an earthquake deeper than 300 km offsets the X-ray camera so the two ends of the depth line remain visible. The surface point uses the spherical datum, independent of relief. The depth control scales the distance from that datum. The displayed catalog depth stays unchanged.
+
+The event profile and cutaway use the same great-circle corridor and clip the same Slab2 contour segments. The profile has separate distance and depth axes. Opening the cutaway resets the radial scale to 1× and fixes the corridor to the selected bearing. Exit restores the previous depth scale. The illuminated layer texture is decorative and Scientific mode uses flat colors.

@@ -35,3 +35,23 @@ export function clipSectionSegment(a,b,s){
   }
   return [lo,hi].map(t=>({alongKm:a.alongKm+(b.alongKm-a.alongKm)*t,crossKm:a.crossKm+(b.crossKm-a.crossKm)*t}));
 }
+
+// Use the same clipped Slab2 geometry for the inspector and the 3D cutaway.
+export function sectionSlabs(features,frame){
+  const segments=[];
+  for(const {properties,geometry} of features){
+    const {depth,name,region}=properties;
+    for(const line of geometry.type==='LineString'?[geometry.coordinates]:geometry.coordinates){
+      let previous;
+      for(const [lon,lat] of line){
+        const point=sectionCoordinates({lat,lon},frame);
+        if(previous){
+          const clipped=clipSectionSegment(previous,point,frame);
+          if(clipped)segments.push({depth,region:name??region??null,a:clipped[0],b:clipped[1]});
+        }
+        previous=point;
+      }
+    }
+  }
+  return segments;
+}

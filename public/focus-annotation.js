@@ -4,7 +4,8 @@ export class FocusAnnotation{
  constructor(earth,{getState,selectEvent}){
   Object.assign(this,{earth,getState,selectEvent});earth.focusAnnotation=this;
   this.root=document.createElement('div');this.root.className='focus-annotation';this.root.hidden=true;
-  this.root.innerHTML='<svg aria-hidden="true"><path/><circle r="3"/></svg><button class="focus-label"><span class="focus-kind"></span><strong></strong><span class="focus-measure"></span></button>';
+  this.root.innerHTML='<svg aria-hidden="true"><path/><circle r="3"/><g class="probe-guide" visibility="hidden"><path/><path/><circle r="4"/><text>Surface</text></g></svg><button class="focus-label"><span class="focus-kind"></span><strong></strong><span class="focus-measure"></span></button>';
+  this.guide=this.root.querySelector('.probe-guide');
   earth.container.append(this.root);this.button=this.root.querySelector('button');this.button.onclick=()=>{const sample=this.sample();if(sample?.marker)sample.marker.inspect();else if(sample?.resolved)sample.resolved.inspect?.();else if(sample?.event)this.selectEvent(sample.event);};
  }
  sample(){
@@ -40,11 +41,29 @@ export class FocusAnnotation{
   if(n.z< -1||n.z>1||Math.abs(n.x)>.98||Math.abs(n.y)>.98||!e.xray&&!e.geology?.section&&point.dot(camera.position)<=point.lengthSq())return null;
   return {...sample,x:(n.x+1)*width/2,y:(1-n.y)*height/2};
  }
+ updateGuide(p,width,height){
+  const e=this.earth;
+  const line=p.event&&e.xray&&e.selectionGroup.children.find(child=>child.visible&&child.userData.inspectionDepthLine);
+  const start=line&&new Vector3().fromBufferAttribute(line.geometry.attributes.position,0).project(e.camera);
+  const x=start&&(start.x+1)*width/2,y=start&&(1-start.y)*height/2;
+  const visible=start&&Math.abs(start.x)<.98&&Math.abs(start.y)<.98&&Math.hypot(x-p.x,y-p.y)>10;
+  const key=visible?[x,y,p.x,p.y].map(n=>n.toFixed(1)).join(','):'off';
+  if(key===this.guideKey)return;
+  this.guideKey=key;
+  this.guide.setAttribute('visibility',visible?'visible':'hidden');
+  if(!visible)return;
+  const [outline,core,point,label]=this.guide.children;
+  const path=`M${x},${y}L${p.x},${p.y}`;
+  for(const el of [outline,core])el.setAttribute('d',path);
+  point.setAttribute('cx',x);point.setAttribute('cy',y);
+  label.setAttribute('x',x);label.setAttribute('y',y+(y<p.y?-12:18));
+ }
  update(){
   const p=this.project(),e=this.earth;if(!p||document.querySelector('dialog[open]')){if(!this.root.hidden)this.root.hidden=true;return;}
   const text=[p.volcano?.id??p.resolved?.review.id??p.event.id,p.title,p.measure,p.anchor,p.scale].join('|');if(this.text!==text){this.text=text;this.button.querySelector('.focus-kind').textContent=p.anchor;this.button.querySelector('strong').textContent=p.title;this.button.querySelector('.focus-measure').textContent=p.measure;this.button.setAttribute('aria-label',`Inspect ${p.title}, ${p.measure}, ${p.anchor.toLowerCase()}${p.scale>1?', depth display '+p.scale+' times exaggerated':''}`);}
   const width=e.container.clientWidth,height=e.container.clientHeight,w=e.mobile?164:210,h=72,bounds=e.container.getBoundingClientRect();
-  const obstacles=[...document.querySelectorAll('.event-panel,.forecast-panel,#selection,#chat-panel,.scene-inspector,.globe-toolbar,.command-wrap,.timeline,.scene-layer-summary,.scene-heading,.scene-meta')].filter(n=>!n.hidden&&n.getClientRects().length&&getComputedStyle(n).visibility!=='hidden').map(n=>{const r=n.getBoundingClientRect();return {left:r.left-bounds.left,right:r.right-bounds.left,top:r.top-bounds.top,bottom:r.bottom-bounds.top};});
+  this.updateGuide(p,width,height);
+  const obstacles=[...document.querySelectorAll('.event-panel,.forecast-panel,#selection,#chat-panel,.scene-inspector,.globe-toolbar,.command-wrap,.timeline,.scene-layer-summary,.scene-heading,.scene-meta,#event-filter-reset,#expand-earth')].filter(n=>!n.hidden&&n.getClientRects().length&&getComputedStyle(n).visibility!=='hidden').map(n=>{const r=n.getBoundingClientRect();return {left:r.left-bounds.left,right:r.right-bounds.left,top:r.top-bounds.top,bottom:r.bottom-bounds.top};});
   const candidates=[[p.x+22,p.y-h-16],[p.x-w-22,p.y-h-16],[p.x+22,p.y+16],[p.x-w-22,p.y+16],[p.x-w/2,p.y-h-28],[p.x-w/2,p.y+28]];
   const fit=candidates.find(([x,y])=>x>=8&&x+w<=width-8&&y>=8&&y+h<=height-8&&!obstacles.some(r=>x<r.right+6&&x+w>r.left-6&&y<r.bottom+6&&y+h>r.top-6));
   if(!fit){if(!this.root.hidden)this.root.hidden=true;return;}const [x,y]=fit;if(this.root.hidden)this.root.hidden=false;this.button.style.transform=`translate(${x}px,${y}px)`;this.button.style.width=w+'px';

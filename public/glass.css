@@ -332,6 +332,97 @@ dialog .dialog-heading{background:linear-gradient(135deg,#17344afa,#0b1e30fa);ba
 .volcano-record .instrument-downloads {display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
 .volcano-record a {display:inline-flex;align-items:center}
 #volcano-activity-list,#weekly-list {max-height:min(48dvh,520px);overflow:auto;scrollbar-width:thin}
+#selection:has(.catalog-event) {
+  --inset:15px;padding:var(--inset);background:linear-gradient(150deg,#102c42f5,#061527f5 56%,#121d36f7);
+  border-color:#8ccefa59;overscroll-behavior:contain;overflow-wrap:anywhere;
+}
+#selection:has(.catalog-event) .selection-header {
+  top:calc(-1 * var(--inset));margin:calc(-1 * var(--inset)) calc(-1 * var(--inset)) 13px;
+  padding:5px 12px;background:#10283bf7;
+}
+.catalog-event h2 {font-size:16px;padding:0;margin:6px 0 10px;text-wrap:balance}
+.event-measures,.section-heading,.event-view {display:flex;align-items:center;gap:5px}
+.event-measures {justify-content:space-between;flex-wrap:wrap;gap:6px;color:#92e3ff;font-size:16px}
+.event-measures small {font-size:10px;color:#acd0e3}
+.event-measures span {padding:4px 8px;border:1px solid #b39cff60;background:#8c71f428;border-radius:18px;font-size:11px;color:#d2c3ff}
+.event-origin,.section-description,#event-projection {font-size:11px;line-height:1.5;color:#b4cee1;margin:8px 0}
+#event-section {border-block:1px solid #99dbf529;margin:10px 0;padding:9px 0}
+.section-heading h3 {font-size:13px;letter-spacing:.25px;flex:1;margin:0}
+.section-heading button {border:1px solid #99dbf52e;padding:0 8px;min-width:44px;height:36px;border-radius:9px;color:#aed1e8;font-size:11px}
+.section-heading button[aria-pressed=true] {color:white;background:#337fa969;border-color:#87dbff7a}
+.section-plot svg {display:block;width:100%;margin-top:8px;font:11px system-ui;fill:#badef6}
+.section-plot .depth-grid path {stroke:#d1f2ff36;stroke-dasharray:3 4;fill:none}
+.section-plot .depth-value {fill:white;font-weight:600}
+.focus-annotation .probe-guide path:first-child {stroke:#031228;stroke-width:4}
+.focus-annotation .probe-guide path:nth-child(2) {stroke:#b7ecff;stroke-width:1.5}
+.focus-annotation .probe-guide circle {fill:#71dbff;stroke:#061426;stroke-width:1.5}
+.focus-annotation .probe-guide text {text-anchor:middle;fill:#caf1ff;stroke:#051425;stroke-width:3;paint-order:stroke;font:600 11px system-ui}
+.section-plot [data-neighbor] {cursor:pointer}
+.section-plot [data-neighbor]:hover {stroke:white;stroke-width:2}
+.catalog-event select {min-width:0;width:100%;height:40px;border:1px solid #91cef44f;border-radius:10px;padding:0 6px;background:#102539;color:#ddf3ff;font-size:12px}
+.catalog-event .secondary {min-height:40px;padding:6px 9px}
+.event-view>* {flex:1}
+.event-view #inspect-depth {color:#8eeaff}
+#event-section .open-cutaway {margin:7px 0 0;color:#aff2ff;background:linear-gradient(120deg,#23618e6b,#21567742)}
+#event-projection {color:#8ddafa}
+#workspace:has(#selection:not([hidden]) .catalog-event) .scene-inspector .slab-caption:not(:has(button)){display:none}
+#workspace:has(.catalog-event) #event-filter-reset {top:8px}
+#workspace:has(#section-configure) .section-legend i:first-child {background:#794044!important}
+#workspace:has(#section-configure) .slab-caption button {min-height:44px;max-width:100%;white-space:normal}
+@media(max-width:1024px){
+  #workspace:has(#section-configure) .slab-caption button {display:inline-block;margin:6px 3px 0;padding-inline:8px}
+}
+@media(max-width:539px), (max-width:1024px) and (min-height:601px){
+  #workspace:has(#section-configure) .command-wrap {visibility:hidden}
+  #workspace:has(#section-configure) .compact-toolbar {bottom:calc(72px + env(safe-area-inset-bottom))}
+  #workspace:has(#section-configure) .scene-inspector {bottom:calc(138px + env(safe-area-inset-bottom));max-height:calc(100% - 246px)}
+  #workspace:has(#section-configure) .slab-caption {background:#071a2bef}
+  #workspace:has(#section-configure) .slab-caption small {font-size:10px}
+}
+@media(max-width:539px) and (max-height:740px){
+  #workspace:has(#section-configure) .slab-caption :is(small,.section-legend) {display:none}
+  #workspace:has(#section-configure) .slab-caption strong::after {content:" · SCHEMATIC"}
+  #workspace:has(#section-configure) .slab-caption button {padding-inline:6px}
+  #workspace:has(#section-configure) .slab-caption {padding:5px}
+}
+@media(min-width:540px) and (max-width:1024px) and (max-height:600px){
+  #workspace:has(#section-configure) .scene-inspector {top:124px;max-height:calc(100% - 180px)}
+  #workspace:has(#section-configure) .scene-meta {display:none}
+  #workspace:has(#section-configure) .slab-caption {padding:4px}
+  #workspace:has(#section-configure) .slab-caption button {margin:3px 2px 0;padding-inline:5px}
+}
+@media(min-width:1025px){
+  #workspace:has(#section-configure):not(:has(#selection:not([hidden]))) .scene-inspector {top:75px;right:20px;left:auto;transform:none;width:var(--panel-width);max-height:calc(100% - 185px)}
+  #workspace:has(#section-configure):not(:has(#selection:not([hidden]))) .forecast-panel {visibility:hidden}
+  .expanded-earth #workspace:has(#section-configure):not(:has(#selection:not([hidden]))) .scene-inspector {right:auto;left:16px}
+}
+html[data-render-style=scientific] #workspace:has(#section-configure) .section-legend i:first-child {background:#56666a!important}
+.expanded-earth #workspace:has(#depth-label[data-scaled]) .scene-meta {
+  display:flex!important;position:absolute;top:60px;left:auto;right:12px;
+}
+.expanded-earth .scene-meta :is(#view-label,#coordinates) {display:none}
+#depth-label[data-scaled] {background:#091629ed;border-radius:7px;color:#ffc180;padding:5px 7px}
+@media(min-width:1025px){
+  #workspace #selection:has(.catalog-event) {left:auto;right:20px;transform:none;top:75px;max-height:calc(100% - 185px);width:var(--panel-width)}
+  #workspace:has(#selection:not([hidden]) .catalog-event) :is(.forecast-panel,.render-note) {visibility:hidden}
+  .expanded-earth #workspace #selection:has(.catalog-event) {right:auto;left:16px;max-height:calc(100% - 180px)}
+}
+@media(max-width:1024px){
+  #selection:has(.catalog-event) {bottom:calc(65px + env(safe-area-inset-bottom));max-height:40dvh}
+  #workspace:has(#selection:not([hidden]) .catalog-event) :is(.command-wrap,.compact-toolbar,.timeline) {visibility:hidden}
+  #workspace:has(.catalog-event) #event-filter-reset {top:55px;left:auto;right:12px;transform:none;max-width:51%;min-height:36px;padding:4px 8px;font-size:10px}
+  #workspace:has(.catalog-event) .scene-meta {max-width:40%}
+  .expanded-earth #workspace:has(.catalog-event) #event-filter-reset {top:92px}
+  .expanded-earth #selection:has(.catalog-event) {bottom:env(safe-area-inset-bottom)}
+  .catalog-event select {font-size:16px;height:44px}
+  .section-heading button {height:44px}
+}
+@media(min-width:540px) and (max-width:1024px) and (max-height:600px){
+  #selection:has(.catalog-event) {left:10px;width:min(47vw,300px);max-height:calc(100dvh - 130px);border-radius:15px}
+  .expanded-earth #selection:has(.catalog-event) {max-height:calc(100dvh - 60px)}
+  #workspace:has(.catalog-event) #event-filter-reset {top:6px;left:auto;right:12px;transform:none;max-width:40vw}
+  .expanded-earth #workspace:has(.catalog-event) #event-filter-reset {top:6px;right:72px;max-width:32vw}
+}
 :is(#volcano-detail,#weekly-detail,#volcano-activity-detail) {scroll-margin-top:145px}
 #selection:has(#volcano-replay) {top:75px;left:auto;right:20px;width:var(--panel-width);transform:none;max-height:calc(100% - 180px);background:#0b2032fa}
 @media(min-width:1025px){
