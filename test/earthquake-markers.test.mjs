@@ -155,6 +155,23 @@ test('cinematic deep X-ray keeps linked watches clear and restores all others on
  earth.selected=null;
  assert.equal(earth.watchOpacity(),1);
 });
+test('orbital twilight tracks the camera, shares one light direction and yields to UTC',()=>{
+ const earth=Object.assign(Object.create(Earth.prototype),{camera:new THREE.PerspectiveCamera(),sun:new THREE.DirectionalLight(),localSun:{value:new THREE.Vector3()},worldSun:{value:new THREE.Vector3()}});
+ const time=Date.UTC(2026,11,12,6);
+ earth.setSunlight(time,false,true);
+ const key=earth.localSun.value.clone();
+ earth.camera.position.set(1,2,-3);earth.camera.lookAt(0,0,0);
+ earth.alignTwilight();
+ const local=earth.worldSun.value.clone().applyQuaternion(earth.camera.quaternion.clone().invert());
+ assert.ok(local.distanceTo(key)<1e-10);
+ assert.ok(earth.localSun.value.distanceTo(earth.sun.position.clone().normalize())<1e-10);
+ assert.ok(earth.worldSun.value.distanceTo(earth.localSun.value)<1e-10);
+ earth.setSunlight(time,true);
+ assert.equal(earth.twilight,false);
+ assert.deepEqual(earth.sunPoint,subsolarPoint(time));
+ earth.setSunlight(time,false);
+ assert.deepEqual(earth.sunPoint,{lat:29,lon:-128});
+});
 test('timeline lighting tracks UTC across seasons, midnight and a leap year',()=>{
  const earth=Object.assign(Object.create(Earth.prototype),{sun:new THREE.DirectionalLight(),localSun:{value:new THREE.Vector3()},worldSun:{value:new THREE.Vector3()}});
  const june=Date.UTC(2024,5,21,12),dec=Date.UTC(2024,11,21,0);
