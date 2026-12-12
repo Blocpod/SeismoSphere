@@ -180,3 +180,26 @@ test('tilted rings pick only the rendered arcs and follow view offsets, zoom, an
  earth.points=points;camera.position.z=3;camera.updateMatrixWorld();
  assert.equal(hit(0,major),null);
 });
+test('dense aftershocks share space without dropping a center, isolated symbols retain scale',()=>{
+ const camera=new THREE.PerspectiveCamera(35,1,.01,100);
+ camera.position.z=4;camera.updateMatrixWorld();
+ const geometry=new THREE.BufferGeometry();
+ const xyz=Array.from({length:90},(_,i)=>[i*.0001,0,1]).flat();
+ xyz.push(.5,0,Math.sqrt(.75));
+ for(const [name,array] of Object.entries({position:xyz,eventKind:Array(91).fill(0),pointSize:Array(91).fill(.07),emphasis:Array(91).fill(1),compact:Array(91).fill(1)})){
+   geometry.setAttribute(name,new THREE.Float32BufferAttribute(array,name==='position'?3:1));
+ }
+ const points=new THREE.Points(geometry);
+ const before=geometry.attributes.position.array.slice();
+ const shown=surfaceLayout(points,camera,900,900);
+ const sizes=geometry.attributes.compact.array;
+ assert.equal(shown.length,91);
+ assert.ok(sizes[0]>.5&&sizes[0]<.6);
+ assert.ok(sizes[1]>0&&sizes[1]<sizes[0]);
+ assert.equal(sizes[90],1);
+ assert.ok(shown[0].ring.diameter<shown[90].ring.diameter);
+ assert.deepEqual(geometry.attributes.position.array,before);
+ camera.position.z=-4;camera.lookAt(0,0,0);camera.updateMatrixWorld();
+ surfaceLayout(points,camera,900,900);
+ assert.ok(sizes.every(v=>v===1));
+});

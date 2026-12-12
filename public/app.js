@@ -1,4 +1,5 @@
 import {timelineBase,timeFrame,setupTimeNavigation} from './time-navigation.js';
+import {setupSequences} from './sequences.js';
 import {watchWindows,windowBands,setupWatchTimeline} from './watch-timeline.js';
 import {outcomeMetricsHtml,retainedInspector} from './outcome-metrics.js';
 import {renderMatchedWatches,comparisonInspector} from './matched-watches.js';
@@ -490,13 +491,14 @@ function drawTimeline(){
  else legend.textContent=state.timelineAnchor?'AFTER CUTOFF →':'HYPOTHESES ONLY →';
 }
 let renderFeedDetails;
-const activityPanel=setupActivityPanel({earth,state,region:p=>watchMaps.region(p)?.name,selectEvent:row=>{
+function inspectCatalogEvent(row){
  if(!visibleEvents().some(e=>e.id===row.id)){
    state.search='';state.filter='all';$('#event-search').value='';filterUI();
    toast('Cleared event filters to show the selected earthquake.');
  }
  selectEvent(row);
-}});
+}
+const activityPanel=setupActivityPanel({earth,state,region:p=>watchMaps.region(p)?.name,selectEvent:inspectCatalogEvent});
 function renderCatalogBadge(failed=!!state.catalogError){
  const feed=state.status?.feed??{},imported=state.status?.config.catalogProvider==='EMSC';
  const cached=Number.isFinite(feed.fetchedAt);
@@ -603,9 +605,20 @@ async function loadWorkspace(key,previewOnly=false){
   renderForecasts(earth?.sourceTarget?refreshedTarget(visibleWatches(),state.selectedEvent,earth.sourceTarget):null);
   earth?.instruments?.update();earth?.mechanisms?.update();earth?.volcanoes?.update();
   earth?.cratons?.update();earth?.geodesy?.update();liveEvents.update();
+  sequences.update();
+  if(!frameCover.hidden){
+    const reveal=()=>{
+      if(catalogViewKey()!==key||state.analysis!==analysis)return;
+      frameCover.hidden=true;
+      $('#workspace').removeAttribute('data-rewinding');
+    };
+    if(earth){earth.onReplayDraw=reveal;earth.needsFrame=true;}
+    else reveal();
+  }
   return true;
  }catch(error){
   if(catalogViewKey()!==key)return null;
+  if(!frameCover.hidden)frameCover.textContent='Replay unavailable. Select another time or Go live.';
   if(state.live){
    state.catalogError=error.message;
    renderCatalogBadge();
@@ -1271,12 +1284,24 @@ $('#track-watches').onclick=()=>{
  if(loading||state.live||state.future||asOf!==state.asOf||!candidates.length)return;
  const end=candidates[0].validUntil;
  if(end>Date.now())return;
+ sequences.stop();
  state.timelineAnchor=asOf;
  state.track={analysisId,asOf,end,routeVersion:state.analysis.routeVersion,hours:(end-asOf)/3600000,
    candidates:candidates.map(f=>({...f,tracked:true,previewAnalysisId:analysisId}))};
  clearSelection();updateTime();setTimelinePlaying(true);
  toast('Following the starting watches. This replay does not write to the ledger.');
 };
+const frameCover=document.createElement('div');
+frameCover.id='frame-cover';frameCover.hidden=true;
+frameCover.setAttribute('role','status');
+$('#workspace').append(frameCover);
+function coverLaterFrame(cutoff,mode){
+ if(!state.analysis||state.analysis.asOf<=cutoff&&state.mode===mode&&frameCover.hidden)return;
+ if(earth)earth.onReplayDraw=null;
+ $('#workspace').setAttribute('data-rewinding','');
+ frameCover.textContent='Loading '+new Date(cutoff).toISOString().slice(0,16).replace('T',' ')+' UTC…';
+ frameCover.hidden=false;
+}
 async function timeline(hours,advance=false){
  if(state.track){
    if(hours<0||hours>state.track.hours)state.track=null;
@@ -1288,6 +1313,7 @@ async function timeline(hours,advance=false){
  const reuse=next.future&&(state.live||state.future)&&!loadPending&&state.mode===next.mode&&
    state.asOf===next.asOf&&state.analysis?.asOf===next.asOf;
  const entering=!state.future;
+ if(!reuse)coverLaterFrame(next.asOf,next.mode);
  Object.assign(state,next);
  if(!state.live)activityPanel('REPLAY');
  state.playbackCutoff=advance&&!state.future?state.asOf:null;
@@ -1326,6 +1352,11 @@ function setTimelinePlaying(playing){
  playTimer=setTimeout(tick,state.live&&!loading?0:state.frameMs);
 }
 const timeControls=setupTimeNavigation({state,timeline,playing:setTimelinePlaying,openReplay});
+const sequences=setupSequences({earth,state,play:setTimelinePlaying,selectEvent:inspectCatalogEvent,toast,open:(cutoff,mode)=>{
+ state.search='';state.filter='all';$('#event-search').value='';filterUI();
+ $('[data-mobile="earth"]').click();
+ return loadReplay(cutoff,mode,true);
+}});
 const updateWindows=setupWatchTimeline(state,async(hours,watch)=>{
  setTimelinePlaying(false);
  const target=timelineBase(state)+hours*3600000;
@@ -1340,16 +1371,15 @@ new ResizeObserver(drawTimeline).observe($('#timeline-activity'));
 $('#timeline-slider').oninput=e=>{
  setTimelinePlaying(false);
  const hours=Number(e.target.value);
- const time=timelineBase(state)+hours*3600000;
- $('#timeline-time').textContent=timelineDate(time);
- e.target.setAttribute('aria-valuetext',new Date(time).toISOString());
+ e.target.setAttribute('aria-valuetext',new Date(timelineBase(state)+hours*3600000).toISOString());
  timeControls.preview(hours);
  scrubTimer=setTimeout(()=>{scrubTimer=null;timeline(hours);},180);
 };
-$$('[data-hours]').forEach(b=>b.onclick=()=>{
+$$('.timeline-ticks [data-hours]').forEach(b=>b.onclick=()=>{
  clearTimeout(scrubTimer);setTimelinePlaying(false);timeline(Number(b.dataset.hours));
 });
 $('#go-live').onclick=()=>{
+ sequences.stop();
  if(state.beforeReplayHours!=null){
   state.hours=state.beforeReplayHours;$('#event-window').value=state.hours;
   state.beforeReplayHours=null;
@@ -1406,7 +1436,10 @@ if(earth)new Faults(earth,{getEvent:()=>state.selectedEvent,toast,showTerrain:ce
  openTerrain(earth,center,visibleEvents(),state.asOf);
 }});
 if(earth)new SpatialLayer(earth);
-function loadReplay(cutoff,mode){
+function loadReplay(cutoff,mode,sequence=false){
+  if(!sequence)sequences.stop();
+  coverLaterFrame(cutoff,mode);
+  state.playbackCutoff=null;
   state.beforeReplayHours??=state.hours;
   setTimelinePlaying(false);state.track=null;state.asOf=cutoff;state.timelineAnchor=cutoff;state.live=false;state.future=false;state.mode=mode;state.hours=720;$('#event-window').value=720;
   clearSelection();return load();

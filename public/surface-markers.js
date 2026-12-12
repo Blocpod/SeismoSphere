@@ -35,12 +35,14 @@ export function eventsInView(visible,events,{left,right,top,bottom}){
 // The main point buffer is sorted strongest first. Compare with the leading
 // earthquake in each nearby cell. The size calculation follows eventPoints.
 export function surfaceLayout(points,camera,width,height){
- const {position,eventKind,pointSize,emphasis}=points.geometry.attributes;
+ const {position,eventKind,pointSize,emphasis,compact}=points.geometry.attributes;
  const project=camera.projectionMatrix.clone().multiply(camera.matrixWorldInverse).elements;
  const scale=surfaceScale(camera,height),focal=height*camera.projectionMatrix.elements[5]*.5;
  const eye=camera.position,grid=new Map(),visible=[],cell=24,cols=Math.ceil(width/cell)+6;
+ const occupancy=new Map();
  const separationLimit=16+32*Math.min(1,Math.max(0,(eye.length()-1.5)/1.5));
  emphasis.array.fill(1);
+ compact?.array.fill(1);
  for(let i=0;i<position.count;i++){
    const x=position.getX(i),y=position.getY(i),z=position.getZ(i);
    if(x*eye.x+y*eye.y+z*eye.z<=x*x+y*y+z*z)continue;
@@ -50,30 +52,54 @@ export function surfaceLayout(points,camera,width,height){
    if(w<=0||Math.abs(u)>1||Math.abs(v)>1)continue;
    const px=(1+u)*width/2,py=(1-v)*height/2;
    const id=Math.floor(px/cell)+Math.floor(py/cell)*cols;
+   // Accumulate nearby projected symbols first. Both the leading event
+   // and later, smaller aftershocks need to know the local crowding.
+   const point={index:i,id,x:px,y:py,w};
+   if(compact&&eventKind.getX(i)===0){
+     const bucket=occupancy.get(id);
+     if(bucket)bucket.push(point);else occupancy.set(id,[point]);
+   }
+   visible.push(point);
+ }
+ for(const point of visible){
+   const {index:i,id,x:px,y:py,w}=point;
    const size=pointSize.getX(i);
    const t=Math.max(0,Math.min(1,(size-.029)/.031)),strength=t*t*(3-2*t);
    const diameter=Math.min(14+270*size+38*strength,Math.max(8+31*strength,size*focal/w*(1+.82*strength)));
    const lens=Math.min(1,Math.max(0,(size-.037)/.011));
    const amount=eventKind.getX(i)===0?lens*lens*(3-2*lens):0;
    const spread=1+.23*amount;
-   const radius=diameter*(1+(scale-1)*(.55+.45*strength))*spread*.49;
-   let weight=1;
+   const base=diameter*(1+(scale-1)*(.55+.45*strength))*spread*.49;
+   let weight=1,density=0;
    for(let j=-2;j<=2;j++)for(let k=-2;k<=2;k++){
-     const p=grid.get(id+j*cols+k);
+     const key=id+j*cols+k,p=grid.get(key);
+     if(compact&&amount>0&&density<40){
+       const nearby=occupancy.get(key);
+       if(nearby)for(const q of nearby){
+         const d2=(q.x-px)**2+(q.y-py)**2;
+         density+=Math.max(0,1-d2/2304);
+         if(density>=40)break;
+       }
+     }
      if(p){
-       const spacing=Math.min(separationLimit,Math.max(12*scale,.92*(radius+p.r)));
+       const spacing=Math.min(separationLimit,Math.max(12*scale,.92*(base+p.r)));
        weight=Math.min(weight,((p.x-px)**2+(p.y-py)**2)/(spacing*spacing));
      }
    }
    weight=Math.sqrt(weight);
    emphasis.setX(i,weight);
-   const point={x:px,y:py,index:i,space:weight,r:Math.max(4,radius*(.48+.52*weight)),other:eventKind.getX(i)!==0};
+   const crowd=Math.max(0,Math.min(1,(density-5)/35));
+   const factor=1-amount*crowd*(.48+.38*(1-weight));
+   compact?.setX(i,factor);
+   const radius=base*factor;
+   point.space=weight;point.r=Math.max(4,radius*(.48+.52*weight));point.other=eventKind.getX(i)!==0;
    if(eventKind.getX(i)===0){
      if(!grid.has(id))grid.set(id,point);
      // Keep the ellipse in CSS pixels alongside the existing label layout.
      // In camera space p = normal * length(position) + origin. Removing
      // the component parallel to p projects that normal into the image.
      if(amount>.2&&weight>.35&&radius>9){
+       const x=position.getX(i),y=position.getY(i),z=position.getZ(i);
        const m=camera.matrixWorldInverse.elements;
        const a=m[0]*x+m[4]*y+m[8]*z,b=m[1]*x+m[5]*y+m[9]*z,c=m[2]*x+m[6]*y+m[10]*z;
        const vx=a+m[12],vy=b+m[13],vz=c+m[14];
@@ -86,9 +112,9 @@ export function surfaceLayout(points,camera,width,height){
        point.ring={ax:ax*k,ay:-ay*k,diameter:radius/.49*(.65+.35*u*u*(3-2*u))};
      }
    }
-   visible.push(point);
  }
  emphasis.needsUpdate=true;
+ if(compact)compact.needsUpdate=true;
  return visible;
 }
 
@@ -213,7 +239,8 @@ export class SurfaceMarkers{
    const volcanoes=[e.volcanoActivity,e.weeklyVolcanoes,e.nasaVolcanoes,e.volcanoes].map(layer=>layer?.group.visible&&layer.group.children[0]?.geometry.attributes.position).filter(Boolean);
    const filtered=this.filters&&!this.filters.hidden;
    const inspecting=this.inspector.update(show&&this.groups,points);
-   const key=[attr.version,width,height,show,inspecting,this.enabled,this.groups,!!e.targetCamera,markerMode(e),e.expanded,e.labelsEnabled,e.plates.visible,filtered,...volcanoes.map(a=>a.id+'-'+a.version)].join('|');
+   const hud=e.sequenceHud;
+   const key=[attr.version,width,height,show,inspecting,this.enabled,this.groups,!!e.targetCamera,markerMode(e),e.expanded,e.labelsEnabled,e.plates.visible,filtered,hud?.hidden,...volcanoes.map(a=>a.id+'-'+a.version)].join('|');
    if(this.layout===points&&this.key===key&&this.view.equals(camera.matrixWorld)&&this.projection.equals(camera.projectionMatrix))return;
    this.layout=points;this.key=key;
    (this.view??=camera.matrixWorld.clone()).copy(camera.matrixWorld);
@@ -227,6 +254,10 @@ export class SurfaceMarkers{
    const bounds={...e.labelBounds};
    bounds.top+=e.mobile?7:12;bounds.bottom-=e.mobile?4:6;
    const obstacles=[],point=camera.position.clone();
+   if(hud&&!hud.hidden){
+     const box=hud.getBoundingClientRect(),origin=e.container.getBoundingClientRect();
+     obstacles.push({left:box.left-origin.left,right:box.right-origin.left,top:box.top-origin.top,bottom:box.bottom-origin.top});
+   }
    if(e.mobile){
      const box=e.coordinates?.parentElement;
      if(box?.offsetWidth)obstacles.push({left:box.offsetLeft,right:box.offsetLeft+box.offsetWidth,

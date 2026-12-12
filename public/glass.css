@@ -1858,3 +1858,56 @@ html[data-event-color=depth] #event-rows .magnitude {--tone:var(--event-depth)}
  #event-rows .magnitude i {border:2px solid ButtonText}
  #event-filters button.active {outline:2px solid Highlight}
 }
+
+#time-sequences {width:100%;color:#88ebff;border:1px solid #64caff55;border-radius:13px;margin-bottom:10px;background:linear-gradient(120deg,#199dc42b,#124f790e)}
+#time-panel:has(#sequence-picker:not([hidden])) :is(#time-options,#time-windows,#window-view),
+#time-panel:has(#window-view:not([hidden])) #time-sequences {display:none}
+#sequence-picker p {font-size:12px;line-height:1.45;color:#bcdaef;margin:4px 0 12px}
+#sequence-picker label {display:flex;align-items:center;gap:9px;min-height:44px}
+#sequence-picker input {accent-color:#63def6;width:18px;height:18px;flex:none}
+.sequence-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+#time-panel .sequence-grid button {display:flex;flex-direction:column;align-items:start;justify-content:end;gap:2px;text-align:left;min-height:83px;padding:10px;position:relative;isolation:isolate;overflow:hidden;background:#091f33;border:1px solid #79cfff40;border-radius:14px}
+#time-panel .sequence-grid [aria-pressed=true] {border-color:#7ef7ff;box-shadow:0 0 12px #39eaff27,inset 0 0 15px #6cffff44}
+.sequence-grid canvas,.sequence-grid button::before {position:absolute;inset:0;width:100%;height:100%;z-index:-2}
+.sequence-grid button::before {content:"";z-index:-1;background:linear-gradient(10deg,#021226 0%,#021126d1 39%,#00132c06 88%)}
+#time-panel .sequence-grid strong {font-weight:600;color:#fff;font-size:14px}
+#time-panel .sequence-grid small {font-size:11px;color:#bde8ff}
+#time-panel #sequence-start,#time-panel #sequence-play {width:calc(50% - 4px);border-radius:12px;border:1px solid #9eeaff70;padding:6px 4px}
+#time-panel #sequence-play {background:linear-gradient(115deg,#bbf9ff,#60c6f9);color:#06283b;font-weight:700}
+#sequence-hud:not([hidden]) {
+ display:flex;align-items:center;position:absolute;left:50%;top:8px;transform:translateX(-50%);
+ border-radius:17px;border:1px solid #92dfff65;background:linear-gradient(115deg,#0f354fe8,#051427dc);
+ box-shadow:inset 0 1px 0 #ccfaff35,0 8px 30px #0210275e;backdrop-filter:blur(20px);
+ color:#ecfaff;gap:8px;padding:3px 5px;z-index:3
+}
+#sequence-hud button {min-height:44px;padding:4px 9px;font-size:13px;text-align:left;border-radius:12px;white-space:nowrap}
+#sequence-hud small {display:block;margin-top:3px;font-size:11px;color:#b2e5ff}
+#sequence-hud [data-peak] {border:1px solid #ffac6359;color:#ffbf80;background:#ff812112;font-variant-numeric:tabular-nums}
+#sequence-hud [data-peak]:disabled {opacity:.5}
+.sequence-bars {display:flex;align-items:end;height:30px;gap:3px}
+.sequence-bars i {width:6px;border-radius:3px;background:#67829d66}
+.sequence-bars .elapsed {background:#7da9c8}
+.sequence-bars .recorded {background:linear-gradient(#beffff,#37c6ff 45%,#208abf);box-shadow:0 0 7px #459eff55}
+#workspace:has(#selection:not([hidden]),#event-filter-reset:not([hidden])) #sequence-hud {display:none}
+#workspace[data-rewinding]>:not(.timeline,#time-panel,#frame-cover){visibility:hidden!important}
+#workspace[data-rewinding] :is(#timeline-activity,#time-tip) {visibility:hidden}
+#frame-cover:not([hidden]) {position:absolute;inset:0 0 25%;display:grid;place-items:center;color:#93ebff;pointer-events:none}
+@media(max-width:1024px){
+ #sequence-hud:not([hidden]) {left:auto;transform:none;right:10px;top:58px;gap:3px}
+ #sequence-hud button {font-size:11px;padding-inline:6px}
+ #sequence-hud small {font-size:10px}
+ .sequence-bars {gap:2px}
+ .sequence-bars i {width:4px}
+ body:is(.mobile-events,.mobile-watches,.mobile-copilot) #sequence-hud:not([hidden]) {display:none}
+}
+@media(max-width:460px){
+ #workspace:has(#sequence-hud:not([hidden])) .scene-meta {visibility:hidden}
+ #sequence-hud:not([hidden]) {top:58px;right:50%;transform:translateX(50%);gap:6px}
+}
+@media(min-width:540px) and (max-width:1024px) and (max-height:600px){
+ #sequence-hud:not([hidden]) {left:14px;right:auto;top:131px}
+ #workspace:has(#sequence-hud:not([hidden])) .scene-meta {visibility:hidden}
+}
+@media(max-height:740px){
+ #time-panel .sequence-grid button {min-height:65px;padding:8px}
+}

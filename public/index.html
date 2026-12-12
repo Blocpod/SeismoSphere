@@ -43,6 +43,15 @@
 <section class="timeline"><div class="timeline-controls"><button id="play" aria-label="Play timeline">▶</button><button id="timeline-open" popovertarget="time-panel" title="Playback controls and UTC calendar" aria-label="Playback controls and UTC calendar"><span id="timeline-mode" class="eyebrow">LIVE CATALOG</span><strong id="timeline-time">Synchronizing…</strong><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="4"/><path d="M7 2v6m10-6v6M3 11h18M7 15h4m2 0h4"/></svg></button></div><div class="timeline-track"><output id="time-tip" hidden aria-live="off"></output><div class="timeline-ticks"><button data-hours="-720">−30D</button><button data-hours="-168">−7D</button><button data-hours="-72">−72H</button><button data-hours="-24">−24H</button><button data-hours="0">NOW</button><button data-hours="240">+10D</button></div><input id="timeline-slider" type="range" min="-720" max="240" value="0" step="1" aria-label="Timeline hours relative to now"><div class="timeline-caption"><span>OBSERVED PAST</span><span>HYPOTHESIS ONLY →</span></div></div><div class="time-stepper"><button data-step="-1" aria-label="Previous frame">‹</button><button id="time-rate" popovertarget="time-panel" aria-label="Adjust playback">6h · 1×</button><button data-step="1" aria-label="Next frame">›</button></div><button id="go-live" class="live-button"><i></i> Go live</button></section>
 <section popover id="time-panel" aria-label="Timeline controls">
  <div class="time-row"><strong>Timeline</strong><button class="icon-btn" popovertarget="time-panel" popovertargetaction="hide" aria-label="Close timeline controls">×</button></div>
+ <button id="time-sequences" aria-controls="sequence-picker" aria-expanded="false">Historical sequences ↗</button>
+ <section id="sequence-picker" hidden>
+  <p>Start seven days before the event at 00:00 UTC. Each daily step rebuilds the globe and model drafts from records through that frame.</p>
+  <div class="sequence-grid"></div>
+  <label><input type="checkbox" id="sequence-strict"> Only observations received by each cutoff</label>
+  <p id="sequence-source"></p>
+  <button id="sequence-start">Open on Earth</button>
+  <button id="sequence-play">Play daily</button>
+ </section>
  <button id="time-windows" aria-controls="window-view" aria-expanded="false" hidden>Explore watch windows ↗</button>
  <div id="window-view" hidden>
   <div class="window-counts"><b data-frozen></b><b data-drafts></b></div>

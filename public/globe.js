@@ -133,6 +133,9 @@ export class Earth {
     try{this.adaptiveMotion=localStorage.getItem('seismosphere-adaptive')!=='off';}catch{}
     this.renderer.domElement.tabIndex=0;this.renderer.domElement.setAttribute('role','group');this.renderer.domElement.setAttribute('aria-label','Interactive Earth. Arrow keys rotate; plus and minus zoom; Home resets the view. Hold Shift for larger rotation steps.');this.renderer.domElement.addEventListener('keydown',event=>this.navigateKeyboard(event));
     this.scene=new THREE.Scene();this.camera=new THREE.PerspectiveCamera(35,1,.01,100);this.camera.position.copy(position(homeView,3.35));
+    // Three uploads attributes before an object's onBeforeRender. Sync the
+    // ring buffers at scene level so a paused frame and a capture agree.
+    this.scene.onBeforeRender=()=>this.points?.syncOutlineGain?.();
     this.controls=new OrbitControls(this.camera,this.renderer.domElement);this.controls.enableDamping=!this.reduced;this.controls.dampingFactor=.055;this.controls.enablePan=false;this.controls.minDistance=1.2;this.controls.maxDistance=6;this.controls.rotateSpeed=.45;this.controls.zoomSpeed=.6;this.controls.autoRotateSpeed=.18;
     this.controls.addEventListener('start',()=>{this.targetCamera=null;this.cameraMove=null;});
     this.scene.add(new THREE.AmbientLight(0x9dc9ef,.52));this.sun=new THREE.DirectionalLight(0xffefd8,2.65);
@@ -886,13 +889,14 @@ export class Earth {
     this.events=events;this.asOf=asOf;this.clear(this.eventGroup);
     this.updateDestinations?.();
     const ranked=[...events].sort((a,b)=>b.mag-a.mag),positions=[];
-    const ringVertices=[],ringColors=[],ringEdges=[],ringEvents=[];
-    for(const e of ranked){
+    const ringVertices=[],ringColors=[],ringEdges=[],ringEvents=[],ringIndices=[];
+    for(const [index,e] of ranked.entries()){
       const radius=Math.max(.04,1-e.depth/R*this.depthScale);
       positions.push(...position(e,this.xray?radius:1.009).toArray());
       if((e.type===undefined||e.type==='earthquake')&&e.mag>=5.2){
         const first=ringVertices.length/3;
         ringEvents.push(e);
+        ringIndices.push(index);
         const tint=new THREE.Color(eventColor(e,markerMode(this)));
         const opacity=Math.max(.22,Math.exp(-Math.max(0,asOf-e.time)/(8*86400000)));
         const km=35+Math.pow(10,(e.mag-4)*.18)*18;
@@ -903,14 +907,24 @@ export class Earth {
         }
       }
     }
+    let outlines;
     if(ringEdges.length){
       const geometry=new THREE.BufferGeometry();
       geometry.setAttribute('position',new THREE.Float32BufferAttribute(ringVertices,3));
       geometry.setAttribute('color',new THREE.Float32BufferAttribute(ringColors,4));
       geometry.setIndex(ringEdges);
       const rings=new THREE.LineSegments(geometry,new THREE.LineBasicMaterial({vertexColors:true,transparent:true,depthWrite:false}));
-      if(!this.xray)rings.material.onBeforeCompile=surfaceHorizon;
       rings.userData.ringEvents=ringEvents;
+      if(!this.xray){
+        outlines=rings;
+        const gain=new THREE.BufferAttribute(new Float32Array(ringVertices.length/3).fill(1),1);
+        geometry.setAttribute('gain',gain);
+        rings.material.onBeforeCompile=shader=>{
+          surfaceHorizon(shader);
+          shader.vertexShader='attribute float gain;\n'+shader.vertexShader.replace(
+            '#include <color_vertex>','#include <color_vertex>\nvColor.a*=gain;');
+        };
+      }
       rings.userData.colorMode=markerMode(this);
       this.eventGroup.add(rings);
     }
@@ -920,6 +934,17 @@ export class Earth {
     points.geometry.setIndex(ranked.map((_,i)=>ranked.length-1-i));
     this.eventGroup.add(points);
     this.points=points;
+    if(outlines){
+      const gain=outlines.geometry.attributes.gain,compact=points.geometry.attributes.compact;
+      let revision=-1,adapt;
+      points.syncOutlineGain=()=>{
+        const enabled=!this.scientific&&!this.capturing&&!this.spatialView?.active;
+        if(revision===compact.version&&adapt===enabled)return;
+        revision=compact.version;adapt=enabled;
+        ringIndices.forEach((index,i)=>gain.array.fill(enabled?compact.getX(index)**3:1,i*96,(i+1)*96));
+        gain.needsUpdate=true;
+      };
+    }
     // Stagger new observations within one forward playback step. Scrubs and
     // filter changes never trigger a pulse for the whole catalog.
     const duration=asOf-previous;
@@ -974,12 +999,13 @@ export class Earth {
     const points=this.points;
     if(points.children.length)this.clear(points);
     if(!points.userData.projection)return;
-    const events=[],centers=[],colors=[],times=[],tint=new THREE.Color();
+    const events=[],centers=[],colors=[],times=[],indicesByEvent=[],tint=new THREE.Color();
     const {arrival,color}=points.geometry.attributes;
     for(let i=0;i<arrival.count&&events.length<48;i++){
       const t=arrival.getX(i),e=points.userData.events[i];
       if(t<0||e.type!=='earthquake')continue;
       events.push(e);
+      indicesByEvent.push(i);
       centers.push(...position(e).toArray(),.039+.014*THREE.MathUtils.clamp(e.mag,0,8));
       tint.fromBufferAttribute(color,i).toArray(colors,colors.length);
       times.push(t);
@@ -996,18 +1022,21 @@ export class Earth {
     geometry.setAttribute('origin',new THREE.InstancedBufferAttribute(new Float32Array(centers),4));
     geometry.setAttribute('color',new THREE.InstancedBufferAttribute(new Float32Array(colors),3));
     geometry.setAttribute('delay',new THREE.InstancedBufferAttribute(new Float32Array(times),1));
+    geometry.setAttribute('gain',new THREE.InstancedBufferAttribute(new Float32Array(times.length).fill(1),1));
     geometry.instanceCount=events.length;
     const mesh=new THREE.Mesh(geometry,new THREE.ShaderMaterial({
       uniforms:{elapsed:points.material.uniforms.elapsed},
       vertexShader:`
         attribute vec4 origin;
         attribute vec3 color;
-        attribute float delay;
+        attribute float delay,gain;
+        varying float intensity;
         uniform float elapsed;
         varying vec3 tint;
         varying float edge,age;
         void main(){
           age=elapsed-delay;
+          intensity=gain;
           tint=color;
           edge=position.z;
           vec3 n=origin.xyz;
@@ -1023,18 +1052,27 @@ export class Earth {
       fragmentShader:`
         varying vec3 tint;
         varying float edge,age;
+        varying float intensity;
         void main(){
           if(age<0.||age>=1.)discard;
           float w=clamp(fwidth(edge)*.7,.04,.65);
           float rim=1.-smoothstep(.065,.065+w,abs(edge));
           float glow=exp(-4.5*abs(edge));
           float tail=.38*exp(-9.*abs(edge+.61));
-          gl_FragColor=vec4(mix(tint,vec3(1.),.48*rim),(.8*rim+.2*glow+tail)*(1.-age*age));
+          gl_FragColor=vec4(mix(tint,vec3(1.),.48*rim),intensity*(.8*rim+.2*glow+tail)*(1.-age*age));
           #include <colorspace_fragment>
         }`,
       side:THREE.DoubleSide,forceSinglePass:true,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false
     }));
     mesh.userData.arrivals=events;
+    let revision=-1;
+    mesh.syncArrivalGain=()=>{
+      const gain=geometry.attributes.gain,compact=points.geometry.attributes.compact;
+      if(revision===compact.version)return;
+      revision=compact.version;
+      indicesByEvent.forEach((index,i)=>gain.setX(i,compact.getX(index)**2));
+      gain.needsUpdate=true;
+    };
     mesh.userData.colorMode=points.userData.colorMode;
     mesh.renderOrder=1;
     mesh.frustumCulled=false;
@@ -1076,7 +1114,7 @@ export class Earth {
       },
       vertexShader:`
         attribute vec3 color;
-        attribute float pointSize,alpha,eventKind,watchSource,arrival,emphasis,depthFocus,deepEvent;
+        attribute float pointSize,alpha,eventKind,watchSource,arrival,emphasis,depthFocus,deepEvent,compact;
         varying float deep;
         uniform float pixelScale,showSources,elapsed,density,adaptRings,orbitSize,sheenTime;
         varying vec3 lens;
@@ -1093,6 +1131,8 @@ export class Earth {
           deep=surfaceOnly?deepEvent*earthquakeOutline:0.0;
           linked=watchSource*showSources;
           separation=mix(1.0,emphasis,adaptRings);
+          float compression=mix(1.,compact,adaptRings);
+          opacity*=min(1.,.22+1.48*compression);
           strength=smoothstep(0.029,0.060,pointSize);
           vec4 p=modelViewMatrix*vec4(position,1.0);
           float diameter=pointSize*pixelScale/max(0.1,-p.z);
@@ -1109,7 +1149,7 @@ export class Earth {
           // get an expanding front. Offset the reflection by globe position.
           float angle=sheenTime+dot(position,vec3(3.,-4.,2.));
           lens=vec3(cos(angle),sin(angle),adaptRings*(1.-kind)*smoothstep(.037,.048,pointSize));
-          span*=1.+.23*lens.z;
+          span*=compression*(1.+.23*lens.z);
           // A tangent circle projects to an ellipse. Its short axis follows
           // the surface normal projected onto the viewer's image plane.
           // Limit flattening so a symbol near the horizon stays readable.
@@ -1120,7 +1160,7 @@ export class Earth {
           float tilt=lens.z*(1.-facing)*${ringTilt};
           foreshorten=axis/max(.001,length(axis))*sqrt(tilt/(1.-tilt));
           float crowd=1.0-smoothstep(.08,.95,separation);
-          span*=1.0-.35*crowd*(1.0-step(0.,phase)*(1.0-step(1.,phase)));
+          span*=1.0-.35*crowd;
           gl_PointSize=clamp(diameter*(1.0+0.82*strength),minimum,maximum)*span*scaleFactor;
           gl_Position=projectionMatrix*p;
           if(surfaceOnly&&dot(p.xyz,mat3(modelViewMatrix)*position)>=0.)gl_Position=vec4(2.,2.,2.,1.);
@@ -1264,6 +1304,7 @@ export class Earth {
     material.uniforms.contextAlpha={value:1};
     material.uniforms.branchMode={value:false};
     geometry.setAttribute('emphasis',new THREE.BufferAttribute(new Float32Array(events.length).fill(1),1).setUsage(THREE.DynamicDrawUsage));
+    geometry.setAttribute('compact',new THREE.BufferAttribute(new Float32Array(events.length).fill(1),1).setUsage(THREE.DynamicDrawUsage));
     geometry.setAttribute('arrival',new THREE.BufferAttribute(new Float32Array(events.length).fill(-2),1));
     geometry.setAttribute('watchSource',new THREE.BufferAttribute(new Float32Array(events.length),1));
     geometry.setAttribute('deepEvent',new THREE.BufferAttribute(Float32Array.from(events,e=>e.type==='earthquake'&&e.depth>300?1:0),1));
@@ -2490,11 +2531,13 @@ export class Earth {
       const {started,pulseMs}=this.points.userData;
       const elapsed=performance.now()-started;
       rings.visible=elapsed<pulseMs&&!this.scientific&&!this.reduced&&!this.capturing&&!spatial;
+      if(rings.visible)rings.syncArrivalGain();
       rings.material.uniforms.elapsed.value=1.65*elapsed/pulseMs;
     }
     if(spatial){this.updateFieldPin?.();this.spatialView.render(time,frame);return;}
     this.renderer.render(this.scene,this.camera);
     presentDisplay(this.renderer);
+    if(this.onReplayDraw){const reveal=this.onReplayDraw;this.onReplayDraw=null;reveal();}
     this.updateFieldPin?.();
     this.branchView?.update();
     this.focusAnnotation?.update();this.onRecordingFrame?.(performance.now());this.updateGlobeLabels();

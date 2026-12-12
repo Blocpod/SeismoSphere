@@ -33,7 +33,7 @@ export function watchLocation(center){
 
 // Shade only the verified static global grid. The geography is context, never
 // an input to the watch model or a replacement for a missing route.
-function terrain(ctx,center,kmPerPixel,grid){
+export function terrain(ctx,center,kmPerPixel,grid){
  const {width:w,height:h}=ctx.canvas,at=watchLocation(center);
  const image=ctx.createImageData(w,h),pixels=image.data;
  const previous=new Float32Array(w);

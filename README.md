@@ -38,6 +38,16 @@ Open **Ask about these targets** to explain the ranking, challenge the lead, or 
 
 ![Astra explaining a five-target comparison with the recorded score differences](docs/images/branch-copilot.png)
 
+### Replay a historical sequence
+
+Open the timeline calendar and choose **Historical sequences**. Pick Tōhoku, Sumatra, Maule, Gorkha, Kaikōura or Türkiye–Syria. **Open on Earth** pauses seven days before the event date in UTC. **Play daily** advances through a ten-day window.
+
+The chart counts earthquakes within 800 km of the regional center since playback began. Select the magnitude to inspect the strongest event so far, or the region name to recenter the globe. **Go live** returns to current observations.
+
+The revised catalog includes later corrections. To see what this installation had received at each point in time, check **Only observations received by each cutoff**. This can produce an empty replay for dates before collection began. The watches use the current model and routes.
+
+![Tōhoku replay on day eight with a regional activity chart and aftershock rings off Japan](docs/images/tohoku-sequence.png)
+
 ### Follow a watch from opening to expiry
 
 Open the calendar on the timeline and choose **Explore watch windows**. Scrub up to ten days forward and select a region to see its sources, reasoning and footprint on Earth. The timeline keeps the observation cutoff fixed while you explore. Violet marks draft hypotheses and amber marks frozen watches.

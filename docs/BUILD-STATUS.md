@@ -6,6 +6,12 @@ The goal remains active. Do not describe this research build as the complete six
 
 ## Verified implementation
 
+### Historical sequences
+
+The calendar opens six regional replays, each with a seven-day lead-in and a ten-day timeline. The picker reports the available global import threshold. A revised catalog may include corrections made after the event. Strict playback requires local receipts by the selected cutoff. Neither mode reconstructs historical model settings.
+
+`node scripts/sequence-check.mjs` exercises the six presets in Edge against the local archive on port 4318. The desktop and 320 × 690 WebKit checks cover Tōhoku playback, inspection of M9.1, a delayed rewind, strict Sumatra with no local observations and return to live data. The mobile check uses emulation. Crowded rings adjust to projected spacing without moving or dropping epicenters.
+
 ### Camera and event list
 
 **In view** follows projected event centers between the permanent panels. It includes overlapping events and leaves the globe, timeline and model inputs intact. A regional row selection retains close zoom. X-ray and scientific rendering pause this filter. The sort preference persists locally and the camera filter resets on launch.

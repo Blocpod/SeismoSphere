@@ -66,6 +66,7 @@ test('scrubbing during a live load renders only the latest requested historical 
  const load=new Function('state','api','renderEvents','activityPanel',`
   const earth=null,previewIds=new Map(),renderCatalogBadge=()=>{},setupLiveEvents=()=>({update(){}}),
    updateStatus=()=>{},renderForecasts=()=>{},renderActivity=()=>{},updateTime=()=>{},toast=()=>{};
+  const sequences={update(){}},frameCover={hidden:true};
   ${loadSource}
   return load;
  `)(state,api,()=>applied.push([...state.events]),label=>activity.push(label));
@@ -105,6 +106,7 @@ test('preview skips analysis and repeated catalog notifications during load prod
  const load=new Function('state','api','renderEvents','activityPanel',`
   const earth=null,previewIds=new Map(),renderCatalogBadge=()=>{},setupLiveEvents=()=>({update(){}}),
    updateStatus=s=>state.status=s,renderSwarmSummary=()=>{},renderForecasts=()=>{},renderActivity=()=>{},updateTime=()=>{},toast=()=>{};
+  const sequences={update(){}},frameCover={hidden:true};
   ${loadSource}
   return load;
  `)(state,api,()=>renders.push(state.status.feed.fetchedAt),()=>assert.fail('Live load disabled activity'));
@@ -133,6 +135,7 @@ test('first live catalog renders while analysis is pending and survives a model 
  const load=new Function('state','api','renderEvents','$',`
   const earth=null,renderCatalogBadge=()=>{},setupLiveEvents=()=>({update(){}}),
    updateStatus=()=>{},renderActivity=()=>{},updateTime=()=>{},toast=()=>{};
+  const sequences={update(){}},frameCover={hidden:true};
   ${loadSource}
   return load;
  `)(state,api,()=>applied.push([...state.events]),()=>list);
