@@ -445,12 +445,15 @@ const handler=async(req,res)=>{
             context={asOf,mode:frozen.mode,selected:frozen,frozenForecastEvidence:frozenForecastEvidence(frozen),candidates:[frozen],routeStatus:frozen.routeConfig.status,limitations:['Explain the frozen reasoning; do not use later earthquake knowledge.']};
             delete context.selected.resolution;
           }else{
-            const a=(b.analysisId?drafts.get(b.analysisId)?.analysis:null)??analysisAt(asOf,b.mode??'catalog-replay');
+            const requested=b.analysisId?drafts.get(b.analysisId):null;
+            if(b.selectedKey&&b.analysisId&&!requested)throw new Error('The selected watch preview expired. Select a current watch or open its frozen record.');
+            const a=requested?.analysis??analysisAt(asOf,b.mode??'catalog-replay');
             const draft=drafts.get(a.analysisId);
             asOf=a.asOf;const selected=a.candidates.find(c=>c.key===b.selectedKey)??null;
+            if(b.selectedKey&&!selected)throw new Error('The selected watch is unavailable in this analysis snapshot. Select a current watch or open its frozen record.');
             const selectedEvent=b.eventId?draft.events.find(e=>e.id===b.eventId):null;
             if(b.eventId&&!selectedEvent)throw new Error('Selected event is unavailable in this analysis snapshot. Refresh and select it again.');
-            context={asOf,mode:draft.mode,stats:a.stats,candidates:a.candidates.slice(0,3),selected,selectedEvent,limitations:a.limitations,routeStatus:a.routeStatus,eventView:commandEventView(b.message,draft.events,asOf)};
+            context={asOf,mode:draft.mode,stats:a.stats,candidates:selected?[selected]:a.candidates.slice(0,3),selected,selectedEvent,limitations:a.limitations,routeStatus:a.routeStatus,eventView:commandEventView(b.message,draft.events,asOf)};
             if(/fault|geolog|tectonic/i.test(b.message))context.geologicalReference=await faultContext(selectedEvent,asOf);
           }
           if(b.statisticalRunId){
@@ -501,6 +504,7 @@ const handler=async(req,res)=>{
           const result=await chat(b.message,context,b.spatialQuestion&&b.brain?{...config,aiProvider:b.brain==='astra'?'codex':'ollama'}:config);
           if(b.spatialQuestion)result.notice='Explanation of the selected retained analysis snapshot. Spatial model watches are unissued drafts; no UI actions are applied.';
           store.db.prepare('INSERT INTO conversations VALUES(?,?,?)').run(crypto.randomUUID(),Date.now(),JSON.stringify({question:b.message,result,asOf,evidenceContext:context}));
+          if(b.selectedKey&&!b.spatialQuestion&&!frozen&&context.selected?.key===b.selectedKey)result.draftReference={key:b.selectedKey,region:context.selected.region,asOf:context.asOf};
           if(frozen)result.forecastReference={id:frozen.id,asOf:frozen.asOf,issuedAt:frozen.issuedAt,hash:frozen.hash};
           return send(res,200,result);
         }finally{aiBusy=false;}
