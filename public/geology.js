@@ -60,6 +60,14 @@ function sectionFace(earth,layer,index,side){
             color+=vec3(.035,.12,.16)*exp(-abs(r-crust)*26.0);
           }else color=vec3(.46,.69,.72);
           color*=.68+.39*grain;
+          if(layer==2){
+            // Fine, irregular rock shading at profile zoom. No inferred
+            // fault, slab, temperature or pressure values enter this pass.
+            float fleck=noise(plane*510.)+.48*noise(plane*1310.);
+            float folded=noise(vec2(plane.y*70.,r*340.+grain*8.));
+            color*=.58+.29*fleck+.41*folded;
+            color+=vec3(.11,.044,.018)*pow(folded,4.)*fleck;
+          }
           color+=vec3(.5,.23,.04)*exp(-abs(r-mantle)*240.0);
           color+=vec3(.18,.37,.52)*exp(-abs(r-crust)*295.0);
           color*=.76+.24*smoothstep(.0,.13,abs(plane.x));
@@ -112,12 +120,60 @@ export class Geology {
     this.caption.innerHTML=this.section?`<strong>${this.cutawayMode==='hemisphere'?'HEMISPHERE CUTAWAY':'OBLIQUE CUTAWAY'} · TRUE DEPTH</strong><span>${this.sectionEvents?.length??0} catalog ${(this.sectionEvents?.length===1)?'event':'events'} projected · ${this.frame.bearing.toFixed(1)}° bearing · ±${this.frame.halfWidthKm} km</span><span class="section-legend"><i style="background:#56666a"></i>Mantle <i style="background:#c18b42"></i>Outer core <i style="background:#edcf8d"></i>Inner core</span><small>${this.locked?'Fixed corridor.':'Follows selected event.'} Reference layers; uniform 35 km crust is schematic.${this.earth.lithosphere?.metadata&&this.earth.lithosphere.enabled.some(Boolean)?' LITHO1.0 section bands: '+(this.earth.lithosphere.enabled[0]?'teal mantle lid; ':'')+(this.earth.lithosphere.enabled[1]?'amber asthenosphere; ':'')+'static model.':''}${this.crustProfile?' CRUST1.0 sampled-column overlay · 1° source cells · true depth.':''}</small><button class="secondary" id="section-configure">Configure & inspect section</button>`:`<strong>USGS SLAB2 · ${this.features?.length??0} DEPTH CONTOURS</strong><span>Published slab geometry model · Hayes et al., 2018</span><small>Not a measured slab boundary. Depth scale ${this.earth.depthScale}×.</small>`;
     this.caption.querySelector('#section-configure')?.addEventListener('click',()=>this.openTools());
     if(this.section){
+      if(this.frame.lengthKm<=3000){
+        const configure=this.caption.querySelector('#section-configure');
+        configure.textContent='Configure';
+        const focus=document.createElement('button');
+        focus.className='secondary';focus.id='section-fit';
+        focus.textContent=this.earth.depthFrame?.section?'Whole Earth':'Fit profile';
+        focus.onclick=()=>this.focusProfile(!this.earth.depthFrame?.section);
+        configure.before(focus);
+      }
       const exit=document.createElement('button');
       exit.className='secondary';exit.textContent='Exit cutaway';
       exit.onclick=()=>{this.exitCutaway();this.earth.renderer.domElement.focus({preventScroll:true});};
       this.caption.append(exit);
     }
     document.querySelector('#view-label').textContent=this.section?'GEOLOGICAL SECTION':this.earth.xray?'SUBSURFACE · X-RAY':'ORBITAL VIEW';
+  }
+  focusProfile(close=true){
+    if(!this.section)return;
+    const e=this.earth,frame=this.frame;
+    const radial=new THREE.Vector3().fromArray(frame.radial);
+    const normal=this.normal.clone().multiplyScalar(this.hemisphereSide);
+    const axis=radial.clone().multiplyScalar(close ? 1.52 : 2.6).addScaledVector(normal,close?1:1.3).normalize();
+    const button=this.caption.querySelector('#section-fit');
+    if(button)button.textContent=close?'Whole Earth':'Fit profile';
+    let distance=e.baseDistance*1.06,depthFrame=null;
+    if(close){
+      // Use the same perspective lens shift as the deep-event ruler.
+      // Fit both ends of the curved profile and its interior, including
+      // the upper mantle, within the space left by the inspector.
+      const {left,right,top,bottom}=e.labelBounds;
+      const focal=e.container.clientHeight/(2*Math.tan(e.camera.fov*RAD/2));
+      const side=new THREE.Vector3(axis.z,0,-axis.x);
+      if(side.lengthSq()<1e-12)side.set(1,0,0);
+      const up=new THREE.Vector3().crossVectors(axis,side.normalize());
+      const radius=1-(this.sectionEvents??[]).reduce((max,row)=>Math.max(max,row.depth),700)/R;
+      const z=radial.dot(axis);
+      depthFrame={section:frame,radius,z,x:radial.dot(side)*focal*.5,y:-radial.dot(up)*focal*.5};
+      const samples=[];
+      for(let i=-8;i<=8;i++){
+        for(const depth of [-10,(1-radius)*R]){
+          const v=new THREE.Vector3().fromArray(sectionVector(frame.lengthKm*i/16,depth,frame));
+          samples.push({x:v.dot(side)*focal,y:-v.dot(up)*focal,z:v.dot(axis)});
+        }
+      }
+      let near=e.controls.minDistance,far=distance;
+      for(let i=0;i<18;i++){
+        const d=(near+far)/2,ratio=1/(d-z)+radius/(d-radius*z);
+        const fits=samples.every(p=>Math.abs(p.x/(d-p.z)-depthFrame.x*ratio)<(right-left)*.40&&
+          Math.abs(p.y/(d-p.z)-depthFrame.y*ratio)<(bottom-top)*.40);
+        if(fits)far=d;else near=d;
+      }
+      distance=far;
+    }
+    e.focus({lat:Math.asin(axis.y)/RAD,lon:Math.atan2(-axis.z,axis.x)/RAD},distance,false,{regional:true,depthFrame});
   }
   exitCutaway(){
     const earth=this.earth;
@@ -146,7 +202,10 @@ export class Geology {
       // Capped central planes expose a radial wedge or one hemisphere. Layer radii are schematic.
       earth.clear(this.cap);
       const layers=[{a:0,b:(R-5120)/R,color:0xedcf8d},{a:(R-5120)/R,b:(R-2900)/R,color:0xc18b42},{a:(R-2900)/R,b:(R-35)/R,color:0x56666a},{a:(R-35)/R,b:1,color:0xabc3bc}];
-      const hemisphere=this.cutawayMode==='hemisphere',sweep=hemisphere?2*Math.PI:Math.PI,faces=hemisphere?[[radial,this.normal,this.normal.clone().multiplyScalar(this.hemisphereSide)]]:[[radial,this.normal,this.normal],[this.normal,radial.clone().negate(),radial]];
+      const hemisphere=this.cutawayMode==='hemisphere',sweep=hemisphere?2*Math.PI:Math.PI;
+      const removed=this.normal.clone().multiplyScalar(this.hemisphereSide);
+      const faces=[[radial,this.normal,removed]];
+      if(!hemisphere)faces.push([removed,radial.clone().multiplyScalar(-this.hemisphereSide),radial]);
       let faceIndex=0;
       for(const [x,z,offset] of faces){
         const face=new THREE.Group();
@@ -164,7 +223,7 @@ export class Geology {
       }
       this.cap.visible=true;
       if(earth.mobile){this.updateCaption();earth.resize();}
-      const look=this.normal.clone().multiplyScalar(hemisphere?1.4*this.hemisphereSide:1.3).add(radial.clone().multiplyScalar(2.6)).add(tangent.clone().multiplyScalar(.5)).normalize();
+      const look=this.normal.clone().multiplyScalar((hemisphere?1.4:1.3)*this.hemisphereSide).add(radial.clone().multiplyScalar(2.6)).add(tangent.clone().multiplyScalar(.5)).normalize();
       earth.targetCamera=look.multiplyScalar(earth.baseDistance*1.06);earth.controls.autoRotate=false;
       if(earth.reduced||earth.scientific){earth.camera.position.copy(earth.targetCamera);earth.targetCamera=null;}
       document.querySelector('#depth-scale').value='1';document.querySelector('#depth-scale').disabled=true;
@@ -189,7 +248,7 @@ export class Geology {
   }
   projected(point){const angle=Math.atan2(point.dot(new THREE.Vector3().fromArray(this.frame.tangent)),point.dot(new THREE.Vector3().fromArray(this.frame.radial)));return new THREE.Vector3().fromArray(sectionVector(angle*R,(1-point.length())*R,this.frame));}
   contains(event){return sectionCoordinates(event,this.frame).inside;}
-  evidence(){return this.section?{schema:'seismosphere.section.v1',capturedAt:new Date().toISOString(),catalogContext:structuredClone(this.getContext()),frame:structuredClone(this.frame),cutaway:{mode:this.cutawayMode,appearance:this.earth.scientific?'Flat schematic layers':'Decorative shading on schematic layers, no temperature data',hemisphereSide:this.hemisphereSide,clippingPlanes:this.planes.map(p=>({normal:p.normal.toArray(),constant:p.constant})),capFaces:this.cap.children.length,projection:'Corridor catalog events and slab contours projected onto the central section plane; other reference layers retain their own positions'},fixed:!!this.locked,asOf:this.earth.asOf,method:'Spherical great-circle corridor, surface cross-track distance; radial depth preserved on projection. Contour segments are clipped linearly in oblique coordinates.',events:(this.sectionEvents??[]).map(e=>({...e,...sectionCoordinates(e,this.frame)})),slabContours:this.slabsEnabled?{provenance:this.provenance,segments:this.sectionSlabs??[]}:null,crustProfile:this.crustProfile??null,lithosphere:this.earth.lithosphere?.evidence()??null,referenceDepthsKm:{schematicCrust:35,mantleCore:2900,outerInnerCore:5120}}:null;}
+  evidence(){return this.section?{schema:'seismosphere.section.v1',capturedAt:new Date().toISOString(),catalogContext:structuredClone(this.getContext()),frame:structuredClone(this.frame),cutaway:{mode:this.cutawayMode,appearance:this.earth.scientific?'Flat schematic layers':'Decorative shading on schematic layers, no temperature data',hemisphereSide:this.hemisphereSide,clippingPlanes:this.planes.map(p=>({normal:p.normal.toArray(),constant:p.constant})),capFaces:this.cap.children.filter(c=>c!==this.crustGroup).length,projection:'Corridor catalog events and slab contours projected onto the central section plane; other reference layers retain their own positions'},fixed:!!this.locked,asOf:this.earth.asOf,method:'Spherical great-circle corridor, surface cross-track distance; radial depth preserved on projection. Contour segments are clipped linearly in oblique coordinates.',events:(this.sectionEvents??[]).map(e=>({...e,...sectionCoordinates(e,this.frame)})),slabContours:this.slabsEnabled?{provenance:this.provenance,segments:this.sectionSlabs??[]}:null,crustProfile:this.crustProfile??null,lithosphere:this.earth.lithosphere?.evidence()??null,referenceDepthsKm:{schematicCrust:35,mantleCore:2900,outerInnerCore:5120}}:null;}
   updateSectionEvents(){
     this.drawCurvedSection?.();
     if(!this.section)return;

@@ -612,9 +612,10 @@ export class Earth {
     this.camera.setViewOffset(w,h,(w-left-right)/2,(h-top-bottom)/2,w,h);
     this.depthOffset=null;
     if(this.depthFrame){
-      const event=this.depthFrame.event;
+      const {event,section}=this.depthFrame;
       this.depthFrame=null;
-      if(this.xray&&event===this.selected)this.focusDepth(event);
+      if(section&&this.geology?.section&&this.geology.frame===section)this.geology.focusProfile();
+      else if(this.xray&&event===this.selected)this.focusDepth(event);
     }
     this.scene?.traverse(child=>{
       const scale=child.material?.uniforms?.pixelScale;
@@ -1925,6 +1926,10 @@ export class Earth {
     this.needsFrame=true;
   }
   resetDepthFrame(){
+    if(this.depthFrame?.section){
+      const button=this.geology?.caption?.querySelector('#section-fit');
+      if(button)button.textContent='Fit profile';
+    }
     this.depthFrame=null;
     this.applyDepthFrame(1);
     if(this.cameraMove)this.cameraMove.offset=null;
@@ -2012,12 +2017,14 @@ export class Earth {
   }
   selectEvent(e,{autoDepth=true,keepZoom=false}={}){
     this.selected=e;this.routeHighlightStart=performance.now();
-    this.clear(this.selectionGroup,{retainLens:!this.geology?.section&&!this.geology?.curvedPath});
+    this.clear(this.selectionGroup,{retainLens:!!this.depthFrame?.section||!this.geology?.section&&!this.geology?.curvedPath});
     if(this.geology?.section||this.geology?.curvedPath){
       if(this.geology.section&&!this.geology.locked)this.geology.setSection(true,e);const projected=this.geology.projectEvent(e);if(!projected)return;
       const {point,surface}=projected;
       const marker=new THREE.Sprite(new THREE.SpriteMaterial({map:this.glow,color:0xffffff,transparent:true,depthTest:false,depthWrite:false}));marker.position.copy(point);marker.scale.setScalar(.055);this.selectionGroup.add(marker);
-      const pts=[surface,point];this.selectionGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:0xffffff,transparent:true,opacity:.85,depthTest:false})));this.syncPresentation();return;
+      const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints([surface,point]),new THREE.LineBasicMaterial({color:0xffffff,transparent:true,opacity:.85,depthTest:false}));
+      line.userData.sectionDepthLine=true;
+      this.selectionGroup.add(line);this.syncPresentation();return;
     }
     const ring=this.ring(e,120,0xffffff,1.009,.9);
     ring.userData.eventSurface=true;ring.visible=!this.xray;

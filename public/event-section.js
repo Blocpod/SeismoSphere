@@ -1,3 +1,5 @@
+import {sectionRelief,paintRelief,crustBands} from './section-relief.js';
+import {eventColor} from './event-colors.js';
 import {makeSection,sectionCoordinates,sectionSlabs} from './section-geometry.js';
 
 export function eventSection(event,events,bearing,features){
@@ -11,41 +13,57 @@ export function eventSection(event,events,bearing,features){
   return {frame,points,slabs};
 }
 
-export function drawEventSection({points,slabs,frame},selected){
+export function drawEventSection({points,slabs,frame},selected,{samples=[],shallow=false}={}){
   let low=Math.min(0,selected.depth),high=Math.max(700,selected.depth);
   for(const {row} of points){low=Math.min(low,row.depth);high=Math.max(high,row.depth);}
   for(const {depth} of slabs){low=Math.min(low,depth);high=Math.max(high,depth);}
-  low=Math.floor(low/100)*100;high=Math.ceil(high/100)*100;
-  const x=km=>169+km*135/800,y=km=>20+(km-low)*119/(high-low);
+  const detail=shallow&&selected.depth<=80&&selected.depth>=-10;
+  low=detail?-10:Math.floor(low/100)*100;
+  high=detail?80:Math.ceil(high/100)*100;
+  const x=km=>169+km*135/800,y=km=>56+(km-low)*138/(high-low);
   const fmt=n=>n.toFixed(2);
-  const ticks=[];
-  for(let km=low;km<=high;km+=high-low>1000?500:200)
-    ticks.push(`<path d="M34 ${y(km)}h270"/><text x="29" y="${y(km)+3}">${km}</text>`);
+  const ticks=[],step=detail?20:high-low>1000?500:200;
+  for(let km=Math.ceil(low/step)*step;km<=high;km+=step)
+    ticks.push(`<path d="M34 ${y(km)}h270"/><text x="29" y="${y(km)+4}">${km}</text>`);
   const paths=slabs.map(({depth,a,b})=>`M${fmt(x(a.alongKm))} ${fmt(y(depth))}H${fmt(x(b.alongKm))}`).join('');
-  const dots=points.map(({row,alongKm},i)=>row.id===selected.id?'':`<circle data-neighbor="${i}" cx="${fmt(x(alongKm))}" cy="${fmt(y(row.depth))}" r="${Math.max(2,Math.min(6,2.5*10**((row.mag-4)*.14)))}" fill="${row.depth>300?'#bd9aff':row.depth>=70?'#ffb85f':'#7ce4d1'}"/>`).join('');
-  const d=y(selected.depth),label=selected.depth.toFixed(1)+' km';
+  const dots=points.map(({row,alongKm},i)=>row.id===selected.id||row.depth>high||row.depth<low?'':`<circle data-neighbor="${i}" cx="${fmt(x(alongKm))}" cy="${fmt(y(row.depth))}" r="${Math.max(2,Math.min(6,2.5*10**((row.mag-4)*.14)))}" fill="${eventColor(row,'depth')}"/>`).join('');
+  const d=y(selected.depth),label=selected.depth.toFixed(1)+' km',color=eventColor(selected,'depth');
   const bearing=frame.bearing===90?'west to east':'south to north';
-  return `<svg viewBox="0 0 320 168" role="img" aria-label="Cross-section from ${bearing}. Selected catalog depth ${label}. ${points.length} filtered observations.">
+  const count=detail?points.filter(p=>p.row.depth>=low&&p.row.depth<=high).length+' of '+points.length:points.length;
+  const above=d>128,callout=d+(above?-26:26);
+  return `<svg viewBox="0 0 328 222" data-low="${low}" data-high="${high}" role="img" aria-label="Cross-section from ${bearing}. Selected catalog depth ${label}. Depth range ${low} to ${high} km. Filtered observations in range, ${count}.">
     <defs>
-      <linearGradient id="mantle" x2="0" y2="1"><stop stop-color="#10405e"/><stop offset=".42" stop-color="#112c46"/><stop offset="1" stop-color="#271c3c"/></linearGradient>
-      <radialGradient id="depth-halo"><stop stop-color="#e5d6ff" stop-opacity=".78"/><stop offset="1" stop-color="#ad7dff" stop-opacity="0"/></radialGradient>
+      <linearGradient id="section-rock" x2="0" y2="1"><stop stop-color="#103448"/><stop offset=".23" stop-color="#0b2335"/><stop offset=".69" stop-color="#201f36"/><stop offset="1" stop-color="#472638"/></linearGradient>
+      <linearGradient id="section-side" x2="0" y2="1"><stop stop-color="#31637b"/><stop offset=".5" stop-color="#141c2a"/><stop offset="1" stop-color="#432234"/></linearGradient>
+      <radialGradient id="depth-halo"><stop stop-color="${color}" stop-opacity=".82"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></radialGradient>
+      <clipPath id="section-face"><rect x="34" y="56" width="270" height="138"/></clipPath>
     </defs>
-    <rect x="34" y="20" width="270" height="119" rx="4" fill="url(#mantle)"/>
-    <g text-anchor="end" class="depth-grid">${ticks.join('')}</g>
-    <path d="M34 ${y(0)}h270" stroke="#8bd8ff"/>
-    <path d="${paths}" stroke="#68cafa" stroke-width="2" stroke-linecap="round" opacity=".85"/>
-    <path d="M169 20V139" stroke="#c2d9f2" stroke-dasharray="2 4" opacity=".55"/>
-    <text x="34" y="13">${frame.bearing===90?'W':'S'} · 800 km</text>
-    <text x="304" y="13" text-anchor="end">800 km · ${frame.bearing===90?'E':'N'}</text>
-    <text x="169" y="13" text-anchor="middle">Epicenter</text>
-    <g stroke="#021126" stroke-width=".65">${dots}</g>
-    <g transform="translate(169 ${d})">
-      <circle r="20" fill="url(#depth-halo)"/><circle r="7" fill="none" stroke="white"/>
-      <circle r="3" fill="#fff"/><path d="M9 0h13" stroke="white"/>
-      <rect x="22" y="-10" width="75" height="20" rx="5" fill="#071321ea"/>
-      <text x="59" y="4" text-anchor="middle" class="depth-value">${label}</text>
+    <path d="M304 56l16 -23v138l-16 23Z" fill="url(#section-side)" stroke="#79ccff42"/>
+    <rect x="34" y="56" width="270" height="138" fill="url(#section-rock)" stroke="#86c3e25c"/>
+    <g clip-path="url(#section-face)">
+      <g class="crust-bands">${crustBands(samples,x,y)}</g>
+      <path d="M34 ${y(0)}h270" stroke="#8bd8ff"/>
+      <path d="${paths}" stroke="#68cafa" stroke-width="2.2" stroke-linecap="round" opacity=".92"/>
     </g>
-    <text x="34" y="157">Depth (km)</text><text x="304" y="157" text-anchor="end">${points.length} in corridor</text>
+    <g text-anchor="end" class="depth-grid">${ticks.join('')}</g>
+    <g class="profile-axis"><text x="12" y="20">${frame.bearing===90?'W':'S'} −800</text>
+    <text x="316" y="20" text-anchor="end">+800 ${frame.bearing===90?'E':'N'}</text>
+    <text x="169" y="20" text-anchor="middle">Epicenter</text></g>
+    <path d="M169 25V${d}" stroke="${color}" stroke-width="5" opacity=".23"/>
+    <path d="M169 25V${d}" stroke="#edfcff" stroke-dasharray="2 3"/>
+    <g stroke="#021126" stroke-width=".85">${dots}</g>
+    <g transform="translate(169 ${d})" pointer-events="none">
+      <circle r="28" fill="url(#depth-halo)"/>
+      <circle r="12" fill="none" stroke="${color}" opacity=".6"/>
+      <circle r="7" fill="none" stroke="white"/><circle r="3" fill="white"/>
+    </g>
+    <g pointer-events="none" stroke="${color}" fill="none">
+      <path d="M178 ${d}l14 ${callout-d}h5"/>
+      <rect x="197" y="${callout-11}" width="82" height="22" rx="6" fill="#031222ee"/>
+      <text x="238" y="${callout+4}" text-anchor="middle" stroke="none" class="depth-value">${label}</text>
+    </g>
+    <g class="section-probe" style="display:none" pointer-events="none"><circle r="5" fill="#031929" stroke="#7ffbff" stroke-width="2"/><circle r="2" fill="white"/></g>
+    <text x="34" y="213">Depth (km)</text><text x="304" y="213" text-anchor="end">${count} in corridor</text>
   </svg>`;
 }
 
@@ -57,17 +75,58 @@ export function setupEventSection(event,earth,selectEvent){
   const cache=new Map();
   const graph=root.querySelector('.section-plot'),status=root.querySelector('.section-description');
   const nearby=root.querySelector('select');
+  const range=root.querySelector('[data-depth-range]'),caption=root.querySelector('.section-scale span');
+  let shallow=event.depth>=-10&&event.depth<=80;
+  range.hidden=!shallow;
+  range.onclick=()=>{shallow=!shallow;draw();};
+  root.showProbe=depth=>{
+    const svg=graph.querySelector('svg'),probe=svg.querySelector('.section-probe');
+    const {low,high}=svg.dataset;
+    probe.style.display=Number.isFinite(depth)&&depth<event.depth-.1?'':'none';
+    if(Number.isFinite(depth))probe.setAttribute('transform',`translate(169 ${56+138*(depth-low)/(high-low)})`);
+  };
+  async function loadProfile(entry,frame){
+    const {lat,lon,bearing:axis,lengthKm,halfWidthKm}=frame;
+    try{
+      const response=await fetch('/api/crust-profile?'+new URLSearchParams({lat,lon,bearing:axis,lengthKm,halfWidthKm}));
+      if(!response.ok)throw Error();
+      entry.profile=await response.json();
+      entry.samples=entry.profile.samples;
+    }catch{entry.samples=[];}
+    if(root.isConnected&&axis===bearing)draw();
+    return entry.profile;
+  }
   function draw(){
     if(!root.isConnected)return;
     const features=geology.slabsEnabled?geology.features:null;
-    const saved=cache.get(bearing);
-    const cached=saved&&saved.features===features;
+    const saved=cache.get(bearing)??{};
+    const cached=saved.slabs&&saved.features===features;
     section=eventSection(event,earth.events,bearing,cached?null:features);
     if(cached)section.slabs=saved.slabs;
-    else cache.set(bearing,{features,slabs:section.slabs});
-    graph.innerHTML=drawEventSection(section,event);
+    else Object.assign(saved,{features,slabs:section.slabs});
+    if(!cache.has(bearing)){
+      cache.set(bearing,saved);
+      saved.pending=loadProfile(saved,section.frame);
+    }
+    if(!saved.canvas&&earth.relief?.grid){
+      const canvas=document.createElement('canvas');
+      canvas.width=574;canvas.height=112;canvas.setAttribute('aria-hidden','true');
+      paintRelief(canvas,sectionRelief(section.frame,earth.relief.grid));
+      saved.canvas=canvas;
+    }
+    graph.innerHTML=drawEventSection(section,event,{samples:saved.samples,shallow});
+    if(saved.canvas)graph.prepend(saved.canvas);
+    const scrub=document.querySelector('#probe-depth');
+    if(scrub&&!scrub.parentElement.hidden)root.showProbe(scrub.valueAsNumber);
+    range.textContent=shallow?'Full depth':'Top 80 km';
+    const samples=saved.samples,center=samples?.[Math.floor(samples.length/2)];
+    caption.textContent=center?'Moho at center · '+center.layers[8].topDepthKm.toFixed(1)+' km':
+      samples?'Crust data unavailable':'Loading crust…';
     const regions=[...new Set(section.slabs.map(s=>s.region).filter(Boolean))];
-    status.textContent='±100 km corridor · independent depth axis. '+(section.slabs.length?
+    status.textContent='Events within 100 km of either side. The depth axis is linear and independent of globe exaggeration. '+
+      (saved.canvas?'The top shows shaded ETOPO relief with exaggerated height on a separate scale. ':'')+
+      (center?'Colored bands show static CRUST1.0 one-degree averages sampled every 50 km. Moho is the model crust–mantle boundary below sea level. ':'')+
+      'Background shading is decorative. '+(section.slabs.length?
       'Blue marks are Slab2 reference contours'+(regions.length?' ('+regions.join(', ')+')':'.'):
       features?'No Slab2 contours cross this corridor.':geology.loading?'Loading Slab2 contours…':'Slab2 reference contours are off.');
     const visible=section.points.some(p=>p.row.id===event.id);
@@ -88,10 +147,12 @@ export function setupEventSection(event,earth,selectEvent){
     // A slow contour download may outlive the inspector. Only this exact
     // section can inherit the pending overlay when its data arrives.
     const pending=event.depth>300&&earth.xray?geology.loading:null;
-    Object.assign(geology,{bearing,lengthKm:frame.lengthKm,halfWidthKm:frame.halfWidthKm,cutawayMode:'wedge',locked:true});
+    Object.assign(geology,{bearing,lengthKm:frame.lengthKm,halfWidthKm:frame.halfWidthKm,cutawayMode:'wedge',hemisphereSide:-1,locked:true});
     document.querySelector('#selection .close-selection').click();
     geology.setSection(true,event);
     earth.selectEvent(event);
+    geology.focusProfile();
+    void geology.showCrustProfile(cache.get(bearing).pending);
     if(pending){
       const active=geology.frame;
       pending.then(()=>{
@@ -109,4 +170,5 @@ export function setupEventSection(event,earth,selectEvent){
   };
   root.drawSection=draw;
   draw();
+  if(!earth.relief?.grid)earth.relief?.loading?.then(draw,()=>{});
 }

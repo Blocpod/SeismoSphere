@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {drawEventSection,eventSection} from '../public/event-section.js';
-import {SECTION_EARTH_KM as R,sectionVector} from '../public/section-geometry.js';
+import {SECTION_EARTH_KM as R,sectionVector,sectionCoordinates} from '../public/section-geometry.js';
+import {sectionLocation,sectionRelief,crustBands} from '../public/section-relief.js';
 
 const focus={id:'hypo',lat:0,lon:179.8,depth:601.711,mag:4.6};
 const east={...focus,id:'east',lon:-179,depth:335};
@@ -40,4 +41,38 @@ test('turning the inspector swaps nearby observations and excludes unfiltered ro
  const filtered=eventSection(focus,[focus],0,null);
  assert.equal(filtered.points.length,1);
  assert.doesNotMatch(drawEventSection(filtered,focus),/data-neighbor/);
+});
+
+test('shaded relief follows the centerline and far edge at the dateline and pole',()=>{
+ for(const anchor of [focus,{...focus,lat:89.9}]){
+   for(const bearing of [0,90]){
+     const {frame}=eventSection(anchor,[anchor],bearing);
+     for(const [along,cross] of [[-800,0],[0,0],[800,100],[-50,85]]){
+       const p=sectionCoordinates(sectionLocation(frame,along,cross),frame);
+       assert.ok(Math.abs(p.alongKm-along)<1e-6&&Math.abs(p.crossKm-cross)<1e-6);
+     }
+     const heights=sectionRelief(frame,{heightAt:(lat,lon)=>sectionCoordinates({lat,lon},frame).crossKm});
+     assert.equal(heights.length,271*21);
+     assert.ok(heights.slice(0,271).every(m=>Math.abs(m-100)<1e-4));
+     assert.ok(heights.slice(-271).every(m=>Math.abs(m)<1e-4));
+   }
+ }
+});
+
+test('shallow zoom clips the profile without dropping deeper catalog neighbors or changing the wedge',()=>{
+ const section=eventSection(north,[focus,north],0,features);
+ const detail=drawEventSection(section,north,{shallow:true});
+ assert.match(detail,/data-low="-10" data-high="80"/);
+ assert.match(detail,/1 of 2 in corridor/);
+ assert.doesNotMatch(detail,/data-neighbor/);
+ assert.match(drawEventSection(section,north),/data-neighbor="0"/);
+ assert.equal(section.points.length,2);
+ assert.match(drawEventSection(section,focus,{shallow:true}),/data-high="700"/);
+});
+
+test('crust colors respect measured boundaries and do not bridge absent strata',()=>{
+ const samples=[-50,0,50].map(alongKm=>({alongKm,layers:[{topDepthKm:-2,bottomDepthKm:4,present:alongKm!==0}]}));
+ const bands=crustBands(samples,x=>x+50,y=>y*2);
+ assert.match(bands,/M0 -4H25V8H0ZM75 -4H100V8H75Z/);
+ assert.equal(crustBands([],x=>x,y=>y),'');
 });

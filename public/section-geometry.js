@@ -23,7 +23,7 @@ export function sectionVector(alongKm,depthKm,s){const angle=alongKm/R,radius=1-
 // Three.js discards the negative side of every supplied plane when clipIntersection is true.
 export function cutawayNormals(frame,mode='wedge',side=1){
   if(!['wedge','hemisphere'].includes(mode)||![1,-1].includes(side))throw new Error('Choose a radial wedge or hemisphere and a valid hemisphere side');
-  return mode==='hemisphere'?[frame.normal.map(v=>-v*side)]:[frame.normal.map(v=>-v),frame.radial.map(v=>-v)];
+  return mode==='hemisphere'?[frame.normal.map(v=>-v*side)]:[frame.normal.map(v=>-v*side),frame.radial.map(v=>-v)];
 }
 // Source line segments are linear in the oblique profile coordinates; clip both ends.
 export function clipSectionSegment(a,b,s){

@@ -502,6 +502,7 @@ if(earth){
    if(!scrub)return;
    $('#depth-track').style.setProperty('--progress',value);
    scrub.value=value*Number(scrub.max);
+   $('#event-section')?.showProbe?.(scrub.parentElement.hidden?null:scrub.valueAsNumber);
    const text=scrub.valueAsNumber.toFixed(1)+' km';
    scrub.setAttribute('aria-valuetext',text);
    scrub.parentElement.querySelector('strong').textContent=text+(earth.depthScale>1?' · '+earth.depthScale+'× view':' · 1×');
@@ -549,19 +550,21 @@ function selectEvent(e,pointIds=[]){
  <div class="event-measures"><b>M${e.mag.toFixed(1)} <small>${esc(e.magType.toUpperCase())}</small></b><b>${e.depth.toFixed(1)} km</b><span>${e.depth>300?'Deep':e.depth>=70?'Intermediate':'Shallow'}</span></div>
  <p class="event-origin">${date(e.time)} · ${e.lat.toFixed(3)}°, ${e.lon.toFixed(3)}°</p>
  ${earth?inspectionRuler(e.depth):''}
+ ${earth?.geology?`<section id="event-section">
+  <div class="section-heading"><h3>Cross-section</h3><button data-bearing="90" aria-label="West to east">W–E</button><button data-bearing="0" aria-label="South to north">S–N</button></div>
+  <div class="section-plot"></div>
+  <div class="section-scale"><button type="button" data-depth-range hidden>Full depth</button><span></span></div>
+  <details class="section-sources"><summary>Profile data &amp; scale</summary><p class="section-description"></p></details>
+  <select aria-label="Other events in this cross-section"></select>
+  <button class="open-cutaway secondary full">Open 3D cutaway ↗</button>
+ ${earth.slabSurfaces&&e.type==='earthquake'?'<div id="event-slab"><select aria-label="Slab2 regional model" hidden></select><button class="secondary full">Compare with Slab2 ↗</button><p class="watch-note" role="status" hidden></p></div>':''}
+ </section>`:''}
  ${earth?.lithosphere&&e.type==='earthquake'&&e.depth>=0?'<button class="secondary full" id="event-mantle">Fly to hypocenter · 1× ↗</button>':''}
  ${e.type==='earthquake'&&['EMSC','USGS'].includes(e.provider)?'<button class="secondary full" id="event-reports">Compare with '+(e.provider==='EMSC'?'USGS':'EMSC')+' ↗</button>':''}
  ${coverageBox}
  ${earth?'<section id="source-paths" hidden><label for="source-target"></label><select id="source-target"></select><p role="status"></p><div><button class="secondary" data-trace>Trace top path</button><button class="secondary" data-target>Inspect target</button></div></section>':''}
  ${pointIds.length>1?'<label id="point-choices"><span></span><select></select></label>':''}
- ${earth?.geology?`<section id="event-section">
-  <div class="section-heading"><h3>Cross-section</h3><button data-bearing="90" aria-label="West to east">W–E</button><button data-bearing="0" aria-label="South to north">S–N</button></div>
-  <div class="section-plot"></div><p class="section-description"></p>
-  <select aria-label="Other events in this cross-section"></select>
-  <button class="open-cutaway secondary full">Open 3D cutaway ↗</button>
- ${earth.slabSurfaces&&e.type==='earthquake'?'<div id="event-slab"><select aria-label="Slab2 regional model" hidden></select><button class="secondary full">Compare with Slab2 ↗</button><p class="watch-note" role="status" hidden></p></div>':''}
- </section>
- <div class="event-view"><button id="inspect-depth" class="secondary"></button><select id="inspect-scale" aria-label="Globe depth scale">${$('#depth-scale').innerHTML}</select></div>
+ ${earth?.geology?` <div class="event-view"><button id="inspect-depth" class="secondary"></button><select id="inspect-scale" aria-label="Globe depth scale">${$('#depth-scale').innerHTML}</select></div>
  <p id="event-projection" role="status"></p>
  <button id="inspect-shell" class="secondary full">Explore this depth on Earth</button>
  ${earth.relief?'<button id="terrain-block" class="secondary full">Explore 3D terrain ↗</button><button id="inspect-terrain" class="secondary full">Zoom to epicenter terrain</button><p id="terrain-reading" role="status" class="watch-note" hidden></p>':''}

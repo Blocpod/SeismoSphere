@@ -84,7 +84,8 @@ export class FocusAnnotation{
  }
  updateGuide(p,width,height){
   const e=this.earth;
-  const line=p.event&&e.xray&&e.selectionGroup.children.find(child=>child.visible&&child.userData.inspectionDepthLine);
+  const line=p.event&&(e.xray||e.depthFrame?.section)&&e.selectionGroup.children.find(child=>
+    child.visible&&(child.userData.inspectionDepthLine||child.userData.sectionDepthLine));
   const surface=line&&new Vector3().fromBufferAttribute(line.geometry.attributes.position,0);
   const start=surface&&surface.clone().project(e.camera);
   const x=start&&(start.x+1)*width/2,y=start&&(1-start.y)*height/2;

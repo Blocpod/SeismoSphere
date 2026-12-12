@@ -24,6 +24,13 @@ test('section clipping retains crossing segments with both endpoints outside and
   assert.equal(clipSectionSegment({alongKm:-20000,crossKm:0},{alongKm:20000,crossKm:0},s),null);
 });
 
+test('changing the open side of a wedge keeps the centerline and reverses its cross-track plane',()=>{
+ const f=makeSection({lat:44,lon:-120,bearing:90});
+ const [left,front]=cutawayNormals(f,'wedge',1),[right,same]=cutawayNormals(f,'wedge',-1);
+ assert.deepEqual(left,right.map(v=>-v));
+ assert.deepEqual(front,same);
+ assert.ok(left[1]<0&&right[1]>0);
+});
 test('central cutaway planes remove one quarter or either complementary hemisphere without changing projection',()=>{
  for(const bearing of [0,37,90,270]){const frame=makeSection({lat:31,lon:177,bearing}),dot=(a,b)=>a.reduce((sum,v,i)=>sum+v*b[i],0),wedge=cutawayNormals(frame),left=cutawayNormals(frame,'hemisphere',1),right=cutawayNormals(frame,'hemisphere',-1);assert.equal(wedge.length,2);assert.equal(left.length,1);assert.deepEqual(right[0],left[0].map(v=>-v));let w=0,l=0,r=0;
  for(const a of [-1,1])for(const b of [-1,1])for(const c of [-1,1]){const point=frame.radial.map((v,i)=>(v*a+frame.tangent[i]*b+frame.normal[i]*c)/Math.sqrt(3)),removed=normals=>normals.every(n=>dot(n,point)<0);w+=removed(wedge);l+=removed(left);r+=removed(right);assert.notEqual(removed(left),removed(right));}assert.equal(w,2);assert.equal(l,4);assert.equal(r,4);for(const distance of [-2000,0,2000])close(dot(left[0],sectionVector(distance,600,frame)),0);

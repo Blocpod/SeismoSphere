@@ -8,10 +8,17 @@ export function crustProfileSvg(profile,x,y){
   return sample.layers.slice(0,8).map((layer,j)=>layer.present?`<rect x="${x(left)}" y="${y(layer.topDepthKm)}" width="${x(right)-x(left)}" height="${y(layer.bottomDepthKm)-y(layer.topDepthKm)}" fill="#${palette[j].toString(16).padStart(6,'0')}"/>`:'').join('');
  }).join('');
 }
-export async function showCrustProfile(geology){
+export async function showCrustProfile(geology,profile){
  if(!geology.section)throw new Error('Apply a straight section before loading its crust profile.');
- const frame=geology.frame,response=await fetch('/api/crust-profile?'+new URLSearchParams(Object.fromEntries(['lat','lon','bearing','lengthKm','halfWidthKm'].map(key=>[key,frame[key]]))));
- const data=await response.json();if(!response.ok)throw new Error(data.error??'Crust profile unavailable.');
+ const frame=geology.frame;
+ let data;
+ if(profile===undefined){
+   const response=await fetch('/api/crust-profile?'+new URLSearchParams(Object.fromEntries(['lat','lon','bearing','lengthKm','halfWidthKm'].map(key=>[key,frame[key]]))));
+   data=await response.json();if(!response.ok)throw new Error(data.error??'Crust profile unavailable.');
+ }else{
+   data=await profile;
+   if(!data||['lat','lon','bearing','lengthKm','halfWidthKm'].some(key=>data.frame?.[key]!==frame[key]))return false;
+ }
  if(!geology.section||geology.frame!==frame)return false;
  if(geology.crustGroup){geology.earth.clear(geology.crustGroup);geology.crustGroup.removeFromParent();}
  const group=new THREE.Group();
@@ -24,5 +31,5 @@ export async function showCrustProfile(geology){
   }
   const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));group.add(new THREE.Mesh(geometry,new THREE.MeshBasicMaterial({color:palette[layer],side:THREE.DoubleSide,depthTest:false,depthWrite:false})));
  }
- group.renderOrder=5;group.children.forEach(child=>child.renderOrder=5);geology.cap.add(group);geology.crustGroup=group;geology.crustProfile=data;geology.updateCaption();return true;
+ group.renderOrder=5;group.children.forEach(child=>child.renderOrder=5);geology.cap.add(group);geology.crustGroup=group;geology.crustProfile=data;geology.updateCaption();geology.earth.needsFrame=true;return true;
 }

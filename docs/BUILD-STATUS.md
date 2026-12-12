@@ -6,6 +6,12 @@ The goal remains active. Do not describe this research build as the complete six
 
 ## Verified implementation
 
+### Event profiles and 3D inspection
+
+Event inspection samples the verified ETOPO display grid for the relief strip and reuses the server's CRUST1.0 profile for both the chart and the 3D cutaway. Zooming the chart preserves the corridor, catalog and source depths. The fitted view uses a perspective lens shift and samples both ends and the interior of the section. The wedge can now open on either side.
+
+Run `node scripts/event-profile-check.mjs` with the local server running and shallow and deep events in view. Desktop Edge and touch WebKit checks covered both profile directions, cached requests, 33 columns, the zoom or probe control, repeated fit and whole-Earth transitions, exit, WebGL errors and projected endpoints. The touch run included a portrait to landscape resize. The separate depth probe check passed on desktop and at 320 × 690 in WebKit. These are browser checks on Windows.
+
 ### 2026-12-12 Globe motion and rendering diagnostics
 
 Camera inertia now follows elapsed time. Plate labels move with the compositor. Four consecutive slow camera frames trigger lighter glass shadows until motion settles for 200 ms. Layers includes an opt-out and live renderer counters. Resolution, textures, marker positions and layer selection stay unchanged.

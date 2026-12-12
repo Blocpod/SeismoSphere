@@ -219,6 +219,16 @@ Open **Layers → Depth shell** to sweep the visible catalog in X-ray. The blue 
 
 **Next** visits matching events in descending magnitude. **Explore this depth on Earth** centers the band on the selected event, rounded to the nearest kilometer. Depth exaggeration changes the display only. The count uses original catalog depths, including when the shell reaches the core limit and disappears.
 
+### From an epicenter to a 3D cross-section
+
+Select an event and open **Cross-section**. The chart spans 800 km on either side of the epicenter and includes visible catalog events within 100 km of the centerline. Choose **W–E** or **S–N** to turn the profile. For shallow events, switch between the upper 80 km and full depth. A neighboring dot or its entry in the list opens that observation.
+
+The shaded terrain strip uses the local ETOPO grid with exaggerated relief. The depth chart below uses a separate linear axis. Colored bands show CRUST1.0 columns from one-degree cells, sampled every 50 km. The center readout gives the model depth of the crust–mantle boundary. These static references remain separate from the catalog and forecast models.
+
+Choose **Open 3D cutaway** to fly to that corridor at true depth. **Whole Earth** pulls back, **Fit profile** returns to the corridor, and **Configure** changes the geometry or removed side. The background rock shading is illustrative. The projected ruler and depth ticks follow the selected deep event.
+
+![Fitted 3D profile showing the Fiji event, a projected depth ruler, and Slab2 contour segments](docs/images/event-profile.png)
+
 ![True-depth cutaway centered on a 601.7 km deep earthquake south of Fiji](docs/images/earthquake-cutaway.png)
 
 Choose **Deep** in the events list and select an earthquake. The X-ray view connects the epicenter on the surface to the earthquake’s recorded depth. Switch between west–east and south–north profiles to explore nearby events and USGS Slab2 reference contours.

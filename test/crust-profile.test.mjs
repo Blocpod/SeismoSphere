@@ -10,6 +10,20 @@ test('crust overlay preserves layer radii and drops late section responses',asyn
  const original=geology.crustGroup,late=showCrustProfile(geology);geology.frame={...frame};finish();assert.equal(await late,false);assert.equal(geology.crustGroup,original);
 });
 
+test('the inspector can hand off a pending model only to its original corridor',async()=>{
+ const frame=makeSection({lat:4,lon:176,bearing:90,lengthKm:1600,halfWidthKm:100});
+ const geology={section:true,frame,cap:new THREE.Group(),earth:{},updateCaption(){}};
+ const data={frame,samples:[-800,800].map(alongKm=>({alongKm,layers:Array.from({length:8},()=>({present:false}))}))};
+ assert.equal(await showCrustProfile(geology,Promise.resolve(null)),false);
+ assert.equal(await showCrustProfile(geology,{...data,frame:{...frame,bearing:0}}),false);
+ const late=showCrustProfile(geology,Promise.resolve(data));
+ geology.frame={...frame};
+ assert.equal(await late,false);
+ assert.equal(geology.cap.children.length,0);
+ assert.equal(await showCrustProfile(geology,Promise.resolve(data)),true);
+ assert.equal(geology.crustProfile,data);
+ assert.equal(geology.earth.needsFrame,true);
+});
 test('SVG crust bands preserve sample bins, source depths and absent layers',()=>{
  const profile={samples:[-50,50].map(alongKm=>({alongKm,layers:[{present:true,topDepthKm:-2,bottomDepthKm:10},{present:false,topDepthKm:10,bottomDepthKm:10}]}))};
  const svg=crustProfileSvg(profile,x=>x+50,y=>y*2+4);

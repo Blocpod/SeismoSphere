@@ -457,7 +457,14 @@ dialog .dialog-heading{background:linear-gradient(135deg,#17344afa,#0b1e30fa);ba
 .section-heading h3 {font-size:13px;letter-spacing:.25px;flex:1;margin:0}
 .section-heading button {border:1px solid #99dbf52e;padding:0 8px;min-width:44px;height:36px;border-radius:9px;color:#aed1e8;font-size:11px}
 .section-heading button[aria-pressed=true] {color:white;background:#337fa969;border-color:#87dbff7a}
-.section-plot svg {display:block;width:100%;margin-top:8px;font:11px system-ui;fill:#badef6}
+.section-plot {position:relative;isolation:isolate;margin-top:8px;border-radius:12px;overflow:hidden;background:radial-gradient(ellipse at 50% 0,#214260,#061422 66%);box-shadow:inset 0 0 0 1px #98e7ff2b}
+.section-plot canvas {position:absolute;top:0;left:10.36585%;width:87.5%;height:25.22523%;pointer-events:none}
+.section-plot svg {position:relative;display:block;width:100%;font:13px system-ui;fill:#c8e4f8}
+.section-plot .profile-axis {font-weight:600;fill:white;paint-order:stroke;stroke:#031223;stroke-width:3;stroke-linejoin:round}
+.section-scale {display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:6px;color:#a4d4ec;font-size:11px}
+.section-scale button {border:1px solid #95dcff56;background:#12334a;color:#c4f3ff;border-radius:9px;padding:5px 9px;min-height:36px;font-size:12px}
+.section-sources summary {font-size:12px;color:#8ddffa;cursor:pointer;padding:9px 0}
+@media(pointer:coarse){.section-scale button,.section-sources summary {min-height:44px}}
 .section-plot .depth-grid path {stroke:#d1f2ff36;stroke-dasharray:3 4;fill:none}
 .section-plot .depth-value {fill:white;font-weight:600}
 .focus-annotation .probe-guide path:first-child {stroke:#031228;stroke-width:4}
