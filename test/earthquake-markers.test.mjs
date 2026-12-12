@@ -110,6 +110,24 @@ test('watch highlights use retained geometry and honor existing layer visibility
  earth.clear(earth.forecastGroup);earth.clear(earth.pathGroup);earth.highlightSourceForecasts([linked],{id:'deep',depth:300});earth.highlightSourceForecasts([other],{id:'deep',depth:602});assert.equal(earth.forecastGroup.children.length,0);
 });
 
+test('a volcano tap selects the closest visible record across report, status and reference layers',()=>{
+ const camera=new THREE.PerspectiveCamera(35,1,.01,100);
+ camera.position.set(0,0,4);camera.updateMatrixWorld();
+ const selected=[];
+ const layer=(id,lon)=>({group:{visible:true},displayed:[{id,lat:0,lon}],select(value){selected.push(value);},dialog:{showModal(){selected.push('open');}}});
+ const earth=Object.assign(Object.create(Earth.prototype),{camera,renderer:{domElement:{getBoundingClientRect:()=>({left:10,top:5,width:400,height:400})}},
+  weeklyVolcanoes:layer('report',-86),volcanoActivity:layer('status',-90),volcanoes:layer('reference',90)});
+ const tap={pointerType:'touch',clientX:210,clientY:205};
+ assert.ok(earth.pickVolcano(tap));assert.deepEqual(selected.splice(0),['status','open']);
+ earth.weeklyVolcanoes.displayed[0].lon=-90;
+ assert.ok(earth.pickVolcano(tap));assert.deepEqual(selected.splice(0),['report','open']);
+ earth.weeklyVolcanoes.group.visible=false;
+ assert.equal(earth.pickVolcano({...tap,pointerType:'mouse',clientX:226}),false);
+ assert.ok(earth.pickVolcano({...tap,clientX:226}));assert.deepEqual(selected.splice(0),['status','open']);
+ earth.volcanoActivity.group.visible=false;
+ assert.equal(earth.pickVolcano(tap),false);assert.deepEqual(selected,[]);
+});
+
 test('deep-source highlights follow saved route order and complete immediately in static modes',()=>{
  const watch={kind:'reflection',sources:['source'],center:{lat:1,lon:160},radiusKm:400,
   path:[{lat:0,lon:179},{lat:2,lon:-179},{lat:1,lon:160}]};

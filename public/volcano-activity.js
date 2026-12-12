@@ -1,6 +1,5 @@
 import {VolcanoPulses} from './volcano-pulses.js';
 import * as THREE from 'three';
-import {Volcanoes} from './volcanoes.js';
 import {unit} from './fault-geometry.js';
 const elevated=v=>['ADVISORY','WATCH','WARNING'].includes(v.alertLevel)||['YELLOW','ORANGE','RED'].includes(v.aviationColor);
 const colors={GREEN:0x83d7b6,YELLOW:0xf2ce62,ORANGE:0xffa25e,RED:0xff667a,UNASSIGNED:0x98a8b2};
@@ -34,6 +33,5 @@ export class VolcanoActivity{
  }
  async explain(){if(!this.selected||!this.eligible()||this.aiBusy)return;const data=this.data,selected=this.selected,state=this.getState(),output=this.detail.querySelector('#volcano-activity-answer');this.aiBusy=true;output.textContent='Reading the saved official status…';this.sync();try{const result=await this.api('chat',{message:'Explain this saved USGS volcano status. State the exact ground alert and aviation code, distinguish notice date from retrieval, and explain unassigned or stale data without inventing current activity or earthquake causation.',volcanoStatusId:data.id,volcanoStatusCode:selected.code,asOf:state.live?Date.now():state.asOf,mode:state.mode});if(this.data?.id===data.id&&this.data?.checkedAt===data.checkedAt&&this.selected===selected&&this.eligible())output.textContent=result.model+' · '+result.answer;}catch(e){if(this.data?.id===data.id&&this.data?.checkedAt===data.checkedAt&&this.selected===selected&&this.eligible())output.textContent=e.message;}finally{this.aiBusy=false;this.sync();}}
  updateClipping(){this.group.traverse(c=>{if(c.material){c.material.clippingPlanes=this.earth.geology?.section?this.earth.geology.planes:[];c.material.clipIntersection=true;c.material.needsUpdate=true;}});}
- pick(pointer){return Volcanoes.prototype.pick.call(this,pointer);}
  evidence(){return this.group.visible?{id:this.data.id,receipt:this.data.receipt,provenance:this.data.provenance,checkedAt:this.data.checkedAt,stale:(this.getState().live?Date.now():this.getState().asOf)-this.data.checkedAt>30*60000,displayed:this.displayed,selected:this.selected??null,animation:this.pulses.evidence(),symbols:'Surface triangles colored by official aviation code; selected triangle white. Ground alert retained separately.'}:null;}
 }

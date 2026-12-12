@@ -65,7 +65,7 @@ export class Earth {
     }));
     this.scene.add(this.field);
     this.labels=document.createElement('div');this.labels.className='plate-labels';container.appendChild(this.labels);this.labelPoints=[['EURASIAN PLATE',47,93],['PACIFIC PLATE',8,-155],['AUSTRALIAN PLATE',-28,129],['PHILIPPINE SEA PLATE',21,132],['NORTH AMERICAN PLATE',52,-118],['NAZCA PLATE',-25,-98],['AFRICAN PLATE',8,21],['SOUTH AMERICAN PLATE',-10,-52]].map(([name,lat,lon])=>{const el=document.createElement('span');el.textContent=name;this.labels.appendChild(el);return {el,p:position({lat,lon},1.014)};});
-    this.raycaster=new THREE.Raycaster();this.raycaster.params.Points.threshold=.016;let start;this.renderer.domElement.addEventListener('pointerdown',e=>{start=[e.clientX,e.clientY];this.targetCamera=null;});this.renderer.domElement.addEventListener('pointerup',e=>{if(this.spatialView?.active)return;if(!start||Math.hypot(e.clientX-start[0],e.clientY-start[1])>6)return;const rect=container.getBoundingClientRect();const pointer=new THREE.Vector2((e.clientX-rect.left)/rect.width*2-1,-(e.clientY-rect.top)/rect.height*2+1);this.raycaster.setFromCamera(pointer,this.camera);if(this.onSurfacePick){const p=this.relief?.enabled?this.raycaster.intersectObject(this.surface,false).find(h=>!this.geology?.section||!this.geology.planes.every(plane=>plane.distanceToPoint(h.point)<0))?.point:this.raycaster.ray.intersectSphere(new THREE.Sphere(new THREE.Vector3(),1),new THREE.Vector3());if(p)this.onSurfacePick({lat:Math.asin(p.y/p.length())/RAD,lon:Math.atan2(-p.z,p.x)/RAD});return;}if(this.stressLayer?.pick(e))return;if(this.weeklyVolcanoes?.pick(e))return;if(this.volcanoActivity?.pick(e))return;if(this.volcanoes?.pick(e))return;if(this.geodesy?.pick(e))return;const hits=this.raycaster.intersectObjects(this.pickableEventObjects(),false).filter(h=>h.object.userData.events&&h.index!==undefined).sort((a,b)=>a.distanceToRay-b.distanceToRay);const hit=hits.find(h=>h.object.userData.section||this.xray||position(h.object.userData.events[h.index]).dot(this.camera.position)>1);if(hit)this.onSelect(hit.object.userData.events[hit.index]);else if(!this.instruments?.pick(this.raycaster))this.slabSurfaces?.pick(this.raycaster);});
+    this.raycaster=new THREE.Raycaster();this.raycaster.params.Points.threshold=.016;let start;this.renderer.domElement.addEventListener('pointerdown',e=>{start=[e.clientX,e.clientY];this.targetCamera=null;});this.renderer.domElement.addEventListener('pointerup',e=>{if(this.spatialView?.active)return;if(!start||Math.hypot(e.clientX-start[0],e.clientY-start[1])>6)return;const rect=container.getBoundingClientRect();const pointer=new THREE.Vector2((e.clientX-rect.left)/rect.width*2-1,-(e.clientY-rect.top)/rect.height*2+1);this.raycaster.setFromCamera(pointer,this.camera);if(this.onSurfacePick){const p=this.relief?.enabled?this.raycaster.intersectObject(this.surface,false).find(h=>!this.geology?.section||!this.geology.planes.every(plane=>plane.distanceToPoint(h.point)<0))?.point:this.raycaster.ray.intersectSphere(new THREE.Sphere(new THREE.Vector3(),1),new THREE.Vector3());if(p)this.onSurfacePick({lat:Math.asin(p.y/p.length())/RAD,lon:Math.atan2(-p.z,p.x)/RAD});return;}if(this.stressLayer?.pick(e))return;if(this.pickVolcano(e))return;if(this.geodesy?.pick(e))return;const hits=this.raycaster.intersectObjects(this.pickableEventObjects(),false).filter(h=>h.object.userData.events&&h.index!==undefined).sort((a,b)=>a.distanceToRay-b.distanceToRay);const hit=hits.find(h=>h.object.userData.section||this.xray||position(h.object.userData.events[h.index]).dot(this.camera.position)>1);if(hit)this.onSelect(hit.object.userData.events[hit.index]);else if(!this.instruments?.pick(this.raycaster))this.slabSurfaces?.pick(this.raycaster);});
     this.motionPreference.addEventListener('change',event=>this.setReducedMotion(event.matches));this.setReducedMotion(this.reduced);
     this.resizeObserver=new ResizeObserver(()=>this.resize());this.resizeObserver.observe(container);document.addEventListener('visibilitychange',()=>{this.paused=document.hidden;});this.resize();this.renderer.setAnimationLoop((time,frame)=>this.animate(time,frame));
   }
@@ -227,6 +227,31 @@ export class Earth {
     const rotation=new THREE.Quaternion().slerp(move.rotation,eased),radius=THREE.MathUtils.lerp(move.from.length(),move.target.length(),eased);
     this.camera.position.copy(move.from).normalize().applyQuaternion(rotation).multiplyScalar(radius);
     if(t===1){this.camera.position.copy(move.target);this.targetCamera=null;this.cameraMove=null;}
+  }
+  pickVolcano(pointer){
+    const rect=this.renderer.domElement.getBoundingClientRect();
+    const radius=pointer.pointerType==='touch'?22:10;
+    let nearest=null;
+    // Preserve weekly, status, reference priority only for an exact screen-space tie.
+    for(const layer of [this.weeklyVolcanoes,this.volcanoActivity,this.volcanoes]){
+      if(!layer?.group.visible)continue;
+      for(const record of layer.displayed){
+        const point=position(record,1.015);
+        this.relief?.liftVector(point);
+        if(point.dot(this.camera.position)<=1)continue;
+        if(this.geology?.section&&this.geology.planes.every(plane=>plane.distanceToPoint(point)<0))continue;
+        point.project(this.camera);
+        if(point.z< -1||point.z>1)continue;
+        const x=rect.left+(point.x+1)*rect.width/2;
+        const y=rect.top+(1-point.y)*rect.height/2;
+        const distance=Math.hypot(x-pointer.clientX,y-pointer.clientY);
+        if(distance<=radius&&(!nearest||distance<nearest.distance))nearest={layer,record,distance};
+      }
+    }
+    if(!nearest)return false;
+    nearest.layer.select(nearest.record.id);
+    nearest.layer.dialog.showModal();
+    return true;
   }
   pickableEventObjects(){return [...this.eventGroup.children,...(this.geology?.curvedPoints?[this.geology.curvedPoints]:[])].filter(child=>child.visible&&child.userData.events);}
   advanceDeepFocus(now=performance.now()){
