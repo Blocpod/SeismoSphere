@@ -2406,7 +2406,7 @@ export class Earth {
     else this.focus(e,2.25);
   }
   setXray(value){
-    if(!value&&this.depthFrame){
+    if(!value&&this.depthFrame?.event){
       const event=this.depthFrame.event;
       this.focus(event,2.25);
     }else if(!value)this.resetDepthFrame();
@@ -2616,7 +2616,9 @@ export class Earth {
     if(spatial){this.updateFieldPin?.();this.spatialView.render(time,frame);return;}
     // Fade the crust during the approach. Keep the X-ray material at its
     // final opacity for exports, scientific views and interrupted flights.
-    if(this.deepFocus?.revealSurface&&this.deepFocus.arrival===this.targetCamera&&this.cameraMove&&
+    const reveal=this.deepFocus?.revealSurface&&this.deepFocus.arrival===this.targetCamera||
+      this.branchView?.arrival===this.targetCamera;
+    if(reveal&&this.targetCamera&&this.cameraMove&&
       !this.scientific&&!this.reduced&&!this.onRecordingFrame){
       const opacity=this.surfaceMaterial.opacity;
       const {start,duration}=this.cameraMove;

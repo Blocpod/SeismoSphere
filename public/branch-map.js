@@ -103,7 +103,7 @@ export function placeBranches(points,box,source){
  });
 }
 
-export function compareBranches(earth,event,watches,{inspect,back,request,copilot,previous}){
+export function compareBranches(earth,event,watches,{inspect,back,request,copilot,previous,startTour=false,revealSurface}){
  const panel=document.querySelector('#selection'),list=document.createElement('section');
  list.className='branch-list';
  list.innerHTML=`<header><button class="secondary" data-back>‹ Source</button><strong></strong><button class="secondary" data-fit>Fit all</button></header>
@@ -112,7 +112,7 @@ export function compareBranches(earth,event,watches,{inspect,back,request,copilo
      <output hidden></output></div>
    <div class="branch-rows"></div><small>Model match is a rule score. Motion is illustrative. Select a target for its evidence.</small>`;
  panel.append(list);panel.scrollTop=0;
- list.querySelector('strong').textContent=watches.length+' targets';
+ list.querySelector('strong').textContent=watches.length===1?'1 target':watches.length+' targets';
  list.querySelector('p').textContent='⊕  M'+event.mag.toFixed(1)+' · '+event.depth.toFixed(1)+' km · '+event.place;
  const overlay=document.createElement('div');
  overlay.className='branch-map';
@@ -365,7 +365,11 @@ export function compareBranches(earth,event,watches,{inspect,back,request,copilo
    if(previous.focus?.isConnected)previous.focus.focus({preventScroll:true});
    previous=null;
  }else{
-   replay();
+   if(startTour){
+     visit(first,true);
+     if(revealSurface&&stop===0&&playing)view.arrival=earth.targetCamera;
+   }
+   else replay();
    list.querySelector('[data-back]').focus({preventScroll:true});
  }
 }

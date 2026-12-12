@@ -1,6 +1,31 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {LiveEventTracker,liveMarkerArrivals} from '../public/live-events.js';
+test('pending sources survive a preferred ID change and drop withdrawals without repeating arrivals',()=>{
+ const tracker=new LiveEventTracker();
+ const source=(id,mag,aliases=[])=>({id,aliases,time:105,mag,depth:405,provider:'USGS',type:'earthquake'});
+ const update=(now,events)=>tracker.update(events,{live:true,provider:'USGS',now,feed:{status:'live',generated:now,fetchedAt:now},
+  triggerDepth:300,minMagnitude:4.5,strictDepth:true});
+ update(100,[source('a',5,['x'])]);
+ assert.deepEqual(update(110,[source('x',6),source('b',5),source('c',6),{...source('d',7),depth:300}]).map(r=>r.id),['c','b']);
+ assert.deepEqual(update(115,[source('y',6,['c']),source('b',4.7),source('d',8)]),[]);
+ assert.deepEqual(tracker.pending.map(r=>r.id),['y','b']);
+ assert.deepEqual(update(120,[{...source('y',6),status:'deleted'},source('b',4.8),source('e',5)]).map(r=>r.id),['e']);
+ assert.deepEqual(tracker.pending.map(r=>r.id),['b','e']);
+ assert.deepEqual(update(130,[source('b',4),source('e',6)]),[]);
+ assert.equal(tracker.current.id,'e');
+ assert.deepEqual(update(110,[source('again',7)]),[]);
+ assert.equal(tracker.current,null);
+});
+test('source monitoring re-arms on long gaps and feed rollbacks without playing catch-up',()=>{
+ const tracker=new LiveEventTracker();
+ const update=(now,generated,id)=>tracker.update([{id,type:'earthquake',time:now-1,mag:5,depth:401}],
+  {live:true,provider:'USGS',now,feed:{status:'live',generated,fetchedAt:now},triggerDepth:300,minMagnitude:4.5});
+ update(100,100,'one');
+ assert.deepEqual(update(109,90,'two'),[]);
+ assert.deepEqual(update(1000000,1000000,'three'),[]);
+ assert.equal(update(1000010,1000010,'four')[0].id,'four');
+});
 test('live ring animation uses fresh arrivals, excluding replays, revisions and historical imports',()=>{
  const tracker=new LiveEventTracker(),s={live:true,status:{config:{catalogProvider:'USGS'}},events:[]};
  const next=(now,events)=>{

@@ -273,9 +273,10 @@ function updateSourcePaths(){
  const compare=root.querySelector('[data-compare]');
  compare.hidden=linked.length<2||!!state.track;
  compare.textContent='Compare '+linked.length+' targets on Earth';
- function openComparison(previous){
-   const request=comparisonRequest(state.analysis,state.mode,event,linked);
-   const copilot=deviceRole==='viewer'?null:previous?.copilot??branchCopilot(api,request,state.status.config.aiProvider);
+ function openComparison(previous,startTour=false){
+   const revealSurface=startTour&&earth.deepFocus?.revealSurface;
+   const request=linked.length>1?comparisonRequest(state.analysis,state.mode,event,linked):null;
+   const copilot=!request||deviceRole==='viewer'?null:previous?.copilot??branchCopilot(api,request,state.status.config.aiProvider);
    copilot?.sync(request);
    if(earth.geology?.section||earth.geology?.curvedPath)earth.setXray(false);
    if(!earth.pathGroup.visible)$('#paths-toggle').click();
@@ -284,15 +285,16 @@ function updateSourcePaths(){
    if(earth.sourceTarget||event.depth<=300&&earth.pathGroup.children.some(line=>line.userData.sourceHighlight))renderForecasts();
    if(event.depth<=300)earth.highlightSourceForecasts(linked,event,null,true);
    compareBranches(earth,event,linked,{
-     request,copilot,previous,
+     request,copilot,previous,startTour,revealSurface,
      inspect:watch=>selectForecast(watch,{framePath:true}),
      back:()=>{
        if(earth.xray)earth.focusDepth(event);else earth.focus(event,2.25);
-       compare.focus();
+       (compare.hidden?root.querySelector('select'):compare).focus();
      }
    });
  };
  compare.onclick=()=>openComparison();
+ compare.startTour=()=>openComparison(null,true);
  compare.resume=openComparison;
  const trace=$('#event-cascade');
  trace.hidden=linked.length>0;
@@ -403,6 +405,7 @@ function renderForecasts(sourceTarget=null){
  const a=state.analysis;if(!a)return;const watches=visibleWatches();renderTrack(watches);$('#watch-filter-status').textContent=watchFilterText(state.watchFilter);$('#watch-filter-reset').hidden=!state.watchFilter;const selector=$('#watch-magnitude');selector.querySelector('[data-custom]')?.remove();const value=state.watchFilter?.magnitude;selector.value=value!==undefined&&!state.watchFilter.inclusive&&[5,6,7].includes(value)?String(value):'';if(state.watchFilter&&selector.value===''){const option=new Option(watchFilterText(state.watchFilter),'custom');option.dataset.custom='true';option.disabled=true;selector.add(option);selector.value='custom';}$('#forecast-count').textContent=watches.length;$('#forecast-list').innerHTML=watches.length?watches.map((f,i)=>`<button class="forecast-row ${(state.selectedForecast?.id??state.selectedForecast?.key)===(f.id??f.key)?'selected':''}" data-forecast="${esc(f.id??f.key)}"><canvas width="144" height="144" aria-hidden="true"></canvas><div class="row-title"><strong>${esc(f.region)}</strong><span class="match" aria-label="Model match ${f.modelMatch} out of 100">${f.modelMatch}<small>/100</small></span></div><div class="row-detail"><span>M${f.magnitude.min.toFixed(1)}–${f.magnitude.max.toFixed(1)}</span><span>${date(f.validUntil,true)} · ${f.radiusKm} km</span></div><div class="score-bar"><i style="width:${f.modelMatch}%"></i></div><div class="kind">${esc(f.kind.replaceAll('-',' '))} · ${f.tracked?trackLabel(f):f.id?'frozen':'draft'}</div></button>`).join(''):state.future?'<div class="empty">No matching watches cover this time.</div>':'<div class="empty">No watches match this view. Reset the filter to see all generated drafts.</div>';$('#issue-all').disabled=deviceRole==="viewer"||state.issuing||!watches.length||state.future;$('#issue-all').innerHTML=state.watchFilter?'Freeze visible watches + controls <span>↗</span>':'Freeze watches + controls <span>↗</span>';const displayTime=state.future?state.displayTime:state.asOf;
  watchMaps.bind(watches);
  updateBranchSources(watches);
+ liveEvents.repaint();
  drawTimeline();
  const fieldDrafts=state.track?filterWatches(a.candidates,state.watchFilter):state.future?filterWatches(a.candidates.filter(f=>f.validFrom<=displayTime&&displayTime<f.validUntil),state.watchFilter):watches;
  const selected=state.selectedForecast,prior=earth?.watchInspection;
@@ -495,6 +498,9 @@ function drawTimeline(){
 let renderFeedDetails;
 function inspectCatalogEvent(row){
  if(!visibleEvents().some(e=>e.id===row.id)){
+   if(row.time<state.asOf-state.hours*3600000){
+     state.hours=720;$('#event-window').value='720';
+   }
    state.search='';state.filter='all';$('#event-search').value='';filterUI();
    toast('Cleared event filters to show the selected earthquake.');
  }
@@ -552,9 +558,24 @@ function load({previewOnly=false,afterPending=false}={}){
  })().finally(()=>{loadPending=null;});
  return loadPending;
 }
+function inspectSource(event,tour){
+ if(!earth)return inspectCatalogEvent(event);
+ if(earth.geology?.section||earth.geology?.curvedPath||earth.depthFrame?.overlap){
+   earth.surfaceMarkers?.inspector.close();
+   earth.setXray(false);
+ }
+ if(event.depth<=300&&!earth.xray)earth.setXray(true);
+ inspectCatalogEvent(event);
+ if(event.depth<=300)earth.focusDepth(event);
+ if(!tour)return;
+ const count=sourceWatches(visibleWatches(),event).length;
+ if(count&&!state.track)$('#source-paths [data-compare]')?.startTour();
+ else if(count)$('#source-paths [data-trace]')?.click();
+}
 const liveEvents=setupLiveEvents({
  getState:()=>state,
- selectEvent:event=>{earth?.setXray(true);selectEvent(event);},
+ selectEvent:inspectSource,
+ targets:event=>earth?sourceWatches(visibleWatches(),event).length:0,
  onArrivals:events=>earth?.pulseArrivals(events)
 });
 let loading=false,reloadQueued=false;
@@ -1516,6 +1537,15 @@ if(earth)setupFieldExplorer(earth,{
 if(earth)setupDepthShell(earth,selectEvent);
 if(earth)setupCorridors(earth,api);
 if(earth)earth.pauseForGroup=()=>setTimelinePlaying(false);
+if(earth)earth.deepSourceTour=()=>{
+ const watches=visibleWatches();
+ if(inView){earth.surfaceMarkers.update();updateEventList();}
+ const events=inView?eventRows:visibleEvents();
+ const sources=events.filter(e=>e.type==='earthquake'&&e.depth>300&&sourceWatches(watches,e).length)
+   .sort((a,b)=>b.time-a.time);
+ if(!sources.length)return toast('No earthquake deeper than 300 km has a visible model target in this view.');
+ inspectSource(sources[0],true);
+};
 setupWorkbench(earth);
 if(earth)setupQuakeTour(earth,{
  rows:()=>{

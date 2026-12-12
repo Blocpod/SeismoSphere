@@ -22,6 +22,16 @@ Use **Fly to…** to center the Americas, a region or a tectonic plate while kee
 
 You can also type **Fly to the Americas** or **Focus on the Pacific Plate** in the command bar. Use **Show the deepest earthquake**, **Show the strongest earthquake** or **Show the latest earthquake** to inspect a matching observation in the filtered catalog. These controls run locally without an AI request.
 
+### Follow a deep earthquake in 3D
+
+Choose **Fly to… → Deep source tour**. Earth finds the newest earthquake deeper than 300 km in the filtered view with a visible model target. The camera moves through the crust to the earthquake’s origin, then follows the linked paths one at a time. Pause to inspect a target, or use the arrows to step through the tour. Reduced motion starts in manual mode.
+
+![X-ray view of a 389 km deep earthquake north of Timor-Leste with the first of four experimental targets selected](docs/images/deep-source.png)
+
+To catch new observations while Live Earth is open, enable **Settings → Show new source earthquake notices on this device**. SeismoSphere checks the fresh USGS catalog for earthquakes deeper than your trigger depth and at or above your minimum magnitude. If several arrive together, choose one from the notice and select **Inspect depth** or **3D path tour**. The tour appears when a model path is available.
+
+These in-app research notices skip startup history and replay. The paths illustrate experimental rules. Scores measure model agreement and do not give earthquake probabilities.
+
 ### Compare model paths on Earth
 
 In **Model watches**, choose **Compare paths by source** and select an earthquake. The globe fits the source and its linked targets together. A numbered pin, colored path and score identify each target. Hover or focus a row to isolate its path. Select the pin or row to open the full reasoning.

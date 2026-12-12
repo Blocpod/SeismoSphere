@@ -6,6 +6,14 @@ The goal remains active. Do not describe this research build as the complete six
 
 ## Verified implementation
 
+### Deep source tour and live notices
+
+**Fly to… → Deep source tour** opens the newest filtered earthquake deeper than 300 km with a visible non-control target. The camera fades through the surface and descends to the hypocenter before following the paths. A single target supports the tour without a comparison request. Reduced motion uses manual stops.
+
+The optional in-app USGS notice keeps multiple arrivals, follows catalog aliases and removes withdrawn or disqualified observations. Monitoring uses the configured source thresholds independently of the event list filters.
+
+`node scripts/deep-source-check.mjs` ran against the local live service in desktop Edge and touch WebKit emulation at 320 × 690. The real M4.5 Timor-Leste source linked to four targets. Browser-only fixtures checked simultaneous notices, a changed identifier after dismissal and a single-target tour. All 451 Node tests passed.
+
 ### Volcano directory and earthquake depth
 
 The directory projects the filtered earthquake catalog onto the terrain mesh for each report location. The depth inspector retains the selected ID and catalog cutoff. Its floor includes the deepest eligible earthquake in the footprint, even in a narrow block. The terrain scale changes surface relief alone.

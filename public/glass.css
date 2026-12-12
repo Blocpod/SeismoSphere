@@ -1989,6 +1989,28 @@ html[data-event-color=depth] #event-rows .magnitude {--tone:var(--event-depth)}
 .vd-quakes button {color:#99ebff;background:linear-gradient(135deg,#24527580,#11466d6b)}
 .vd-quakes small {grid-column:1/-1;line-height:1.45;font-size:12px;color:#b4ddf0}
 .vd-quakes select:disabled {opacity:.75}
+.live-event-notice,.live-source-count {
+ position:absolute;z-index:12;top:68px;left:50%;transform:translateX(-50%);
+ color:#ebfcff;border-radius:20px;border:1px solid #ae9fff9c;
+ background:linear-gradient(122deg,#243353ee,#0c1f33f5 65%);
+ box-shadow:inset 0 1px #deedff4f,0 12px 36px #010a1cb0;backdrop-filter:blur(24px)
+}
+.live-event-notice:not([hidden]) {display:grid;gap:6px;width:min(388px,calc(100% - 24px));padding:4px 12px 12px}
+.live-event-notice :is(header,footer) {display:flex;align-items:center;justify-content:space-between;gap:8px}
+.live-event-notice strong {color:#d8ccff;font-size:14px}
+.live-event-notice strong::before,.live-source-count::before {
+ content:"";display:inline-block;width:10px;height:10px;margin:0 10px 0 4px;border-radius:50%;
+ background:#eadfff;border:2px solid #bd8dff;box-shadow:0 0 0 3px #b48cff45,0 0 13px #ae85ff
+}
+.live-source-count,.live-event-notice :is(select,button) {min-height:44px;min-width:44px;padding:5px 12px;font-size:13px}
+.live-event-notice [data-hide] {color:#dcdcff;font-size:20px;border-radius:50%;background:#071a2a70}
+.live-event-notice select {width:100%;min-width:0;text-overflow:ellipsis}
+.live-event-notice p {font-size:12px;line-height:1.5;color:#cef1ff;font-variant-numeric:tabular-nums;margin:2px 0 6px}
+.live-event-notice footer button {flex:1}
+@media(max-width:720px){
+ .live-event-notice select {font-size:16px}
+ .live-event-notice footer button {padding:4px}
+}
 #terrain-inspector.volcano-terrain>.terrain-picked {
  flex:none;max-width:none;line-height:1.4;color:#cdeaff;font-size:12px;margin:6px 12px 0
 }
