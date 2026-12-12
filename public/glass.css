@@ -817,3 +817,43 @@ html[data-render-style=scientific] #workspace:has(#section-configure) .section-l
   .field-contributors {max-height:none}
   .field-legend {margin-bottom:9px}
 }
+
+/* Replay controls */
+#timeline-open {flex:1;min-width:0;min-height:50px;position:relative;text-align:left;padding:0 20px 0 4px;border-color:transparent;background:transparent;color:#d6efff;font-variant-numeric:tabular-nums}
+#timeline-open svg {position:absolute;right:3px;top:calc(50% - 8px);width:16px;color:#9edfff}
+#timeline-open:hover,#timeline-open:focus-visible {background:#5bc1ff12;border-color:#91d9ff40}
+#timeline-mode {display:block;line-height:1.2}
+.time-stepper,#time-panel button:not(.icon-btn),#time-tip {border-radius:12px;border:1px solid #9bdeff44;background:linear-gradient(120deg,#78ceff20,#1d629426);box-shadow:inset 0 1px #e6faff17;color:#cdefff}
+.time-stepper {display:flex;flex:none;overflow:hidden}
+.time-stepper button {height:40px;font-size:21px;width:34px;color:#aeebff}
+.time-stepper button:focus-visible {outline-offset:-3px}
+#time-rate {font-size:11px;width:60px;border-inline:1px solid #9bdeff20}
+#time-panel,#time-tip {background:radial-gradient(ellipse at 0 0,#204964e6,transparent 65%),linear-gradient(130deg,#0b2134f2,#03101ef7);box-shadow:inset 0 1px #c9ebff2e,0 12px 38px #0009;backdrop-filter:blur(24px) saturate(145%)}
+#time-panel {position:fixed;inset:auto auto 114px max(12px,calc(50% - 650px));margin:0;width:min(380px,100vw - 24px);max-height:calc(100dvh - 132px);overflow-y:auto;overscroll-behavior:contain;padding:12px 18px 18px;border:1px solid #9bdeff50;color:#edfbff;border-radius:22px;font-size:14px}
+#time-panel strong {font-size:18px;font-weight:550}
+#time-panel .time-row,#time-jumps {display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+#time-panel label {flex:1;min-width:0;color:#c4dfed;font-size:13px}
+#time-panel select,#time-date {display:block;width:100%;min-width:0;min-height:44px;font-size:16px;margin-top:6px;color-scheme:dark}
+#time-jump label:has(#time-strict) {display:flex;align-items:center;gap:9px}
+#time-strict {width:18px;height:18px;min-height:0;flex:none;margin:0;accent-color:#75dafa}
+#time-panel select {background-color:#0a1e30;border:1px solid #9bdeff44;color:#e3f6ff}
+#time-panel button {min-height:44px}
+#time-panel button:not(.icon-btn) {flex:1;font-size:13px}
+#time-panel #time-play,#time-jump button[type=submit] {background:linear-gradient(130deg,#bfefff,#6bcffa);font-weight:650;color:#042337}
+#time-panel button:is(:hover,:focus-visible),.time-stepper button:hover {background-color:#509fcd55;filter:brightness(1.15)}
+#time-pace {line-height:1.45;color:#a0becf;font-size:12px;margin:0 0 12px}
+#time-panel #time-jumps {gap:4px}
+#time-panel #time-jumps button {font-size:11px;padding:0 2px}
+#time-jump {display:grid;gap:14px;border-top:1px solid #90dfff33;padding-top:14px}
+#time-tip {position:absolute;z-index:5;pointer-events:none;bottom:calc(100% + 6px);padding:8px 14px;transform:translateX(-50%);text-align:center;white-space:pre;line-height:1.5;font-variant-numeric:tabular-nums;font-size:12px}
+#time-tip::first-line {font-weight:600;color:white}
+@media(max-width:1230px){.time-stepper {display:none}}
+@media(max-width:1024px){
+ #timeline-open {padding:0}
+ #timeline-open svg {display:none}
+ #timeline-mode::after {content:" ▴";color:#91e1ff}
+ #timeline-open strong {font-size:9px;line-height:1.18}
+ #time-panel {inset:auto auto calc(132px + env(safe-area-inset-bottom)) 50%;transform:translateX(-50%);max-height:calc(100dvh - 148px - env(safe-area-inset-bottom))}
+}
+@media(max-height:580px){#time-panel {bottom:10px;max-height:calc(100dvh - 20px)}}
+@media(max-width:360px){#time-panel {padding-inline:10px}#timeline-open strong {font-size:8px}}

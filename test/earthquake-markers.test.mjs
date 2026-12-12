@@ -281,11 +281,24 @@ test('replay ripples follow the origin or reception cutoff and respect motion se
       return [...earth.points.geometry.attributes.arrival.array].map(t=>t>=0);
     };
     assert.deepEqual(active('strict'),[true,true]);
+    const rings=earth.points.children[0];
+    assert.equal(rings.geometry.instanceCount,2);
+    assert.equal(rings.material.uniforms.elapsed,earth.points.material.uniforms.elapsed);
+    const origins=rings.geometry.attributes.origin;
+    assert.ok(Math.abs(origins.getY(0)-Math.sin(3*Math.PI/180))<1e-6);
+    assert.ok(origins.getW(0)>origins.getW(1));
+    assert.ok(rings.geometry.attributes.delay.getX(0)<rings.geometry.attributes.delay.getX(1));
     assert.deepEqual(active('catalog-replay'),[false,true]);
+    assert.equal(earth.points.children[0].geometry.instanceCount,1);
+    earth.asOf=100;earth.setEvents(events,100+24*3600000,'strict',500);
+    assert.equal(earth.points.userData.pulseMs,500);
+    assert.equal(earth.points.children[0].geometry.instanceCount,2);
     assert.deepEqual(active('catalog-replay',50),[false,false]);
+    assert.equal(earth.points.children.length,0);
     assert.deepEqual(active(null),[false,false]);
     earth.reduced=true;
     assert.deepEqual(active('strict'),[false,false]);
+    assert.equal(earth.points.children.length,0);
     earth.reduced=false;earth.scientific=true;
     assert.deepEqual(active('strict'),[false,false]);
   }finally{delete globalThis.document;}

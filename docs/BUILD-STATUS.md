@@ -6,6 +6,8 @@ The goal remains active. Do not describe this research build as the complete six
 
 ## Verified implementation
 
+The timeline now keeps a fixed UTC reference during replay and future previews. The default frame advances six hours and holds for two seconds, with additional time for catalog loading. Edge and phone-sized WebKit both verified a three-hour manual step, a ten-day preview with zero observed markers, a March 2011 calendar replay, and return to live. Edge also verified 4× playback through 12-hour frames with 48 curved arrival rings in one instanced draw, zero WebGL errors sampled during the animation, automatic stop at live, and restoration of the original 72-hour window. The full test suite passed 313 tests. Physical mobile and XR checks remain open.
+
 | Area | Working implementation | Verification |
 |---|---|---|
 | Earth renderer | WebGL, 8K desktop / 4K mobile day map, night lights, clouds, atmosphere, real plate geometry, labels, GPU batched event points, hypothesis field and volumes | Chromium rendering and screenshots; no browser errors |

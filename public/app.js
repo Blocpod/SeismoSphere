@@ -1,3 +1,4 @@
+import {timelineBase,timeFrame,setupTimeNavigation} from './time-navigation.js';
 import {outcomeMetricsHtml} from './outcome-metrics.js';
 import {renderMatchedWatches,comparisonInspector} from './matched-watches.js';
 import {setupAnalogueReplay,replaySearchStillCurrent} from './analogue-replay.js';
@@ -129,7 +130,8 @@ function renderEvents(reveal=false){
   renderEventPage(page,filters!==lastFilters||page!==eventPage);
   lastFilters=filters;
   if(index>=0)revealEventRow();
-  earth?.setEvents(events,state.asOf,state.playbackCutoff===state.asOf?state.mode:null);
+  earth?.setEvents(events,state.asOf,state.playbackCutoff===state.asOf?state.mode:null,state.playing?state.frameMs:2000);
+  state.playbackCutoff=null;
   if(!reveal&&$('#event-section')&&state.selectedEvent){
     if(!events.some(e=>e.id===state.selectedEvent.id)){
       clearSelection({preserveMidpoint:$('#selection').hidden});
@@ -257,27 +259,30 @@ function renderForecasts(sourceTarget=null){
  routeNote.hidden=state.live||state.future||state.mode!=='strict';
  if(!routeNote.hidden)routeNote.textContent=a.routeVersion?'Route revision at cutoff · '+a.routeVersion.slice(0,12):'No routes had been saved by this cutoff.';
 }
-function updateTime(){resolutionHistory?.sync();const heading=document.querySelector('.event-panel h2');heading.firstChild.textContent=state.live?'Live events ':state.future?'Observations ':'Historical events ';document.body.classList.toggle('replaying',!state.live);const display=state.future?state.displayTime:state.asOf;earth?.setSunlight(display);$('#timeline-slider').value=Math.round((display-(state.timelineAnchor??Date.now()))/3600000);$('#timeline-slider').setAttribute('aria-label',state.timelineAnchor?'Timeline hours relative to replay cutoff':'Timeline hours relative to now');$('#timeline-slider').setAttribute('aria-valuetext',new Date(display).toISOString());$('#timeline-time').textContent=timelineDate(display);$('#timeline-time').title=new Date(display).toISOString();$('#timeline-mode').textContent=state.live?'LIVE CATALOG':state.future?'FUTURE · HYPOTHESES ONLY':state.mode==='strict'?'STRICT OBSERVATION REPLAY':'REVISED-CATALOG REPLAY';$('#scene-subtitle').textContent=state.live?'Global seismic activity, in depth.':state.future?'Future view contains model hypotheses only.':`Earth as of ${date(state.asOf)}`;$('[data-hours="0"]').textContent=state.timelineAnchor?'CUTOFF':'NOW';drawTimeline();}
+function updateTime(){resolutionHistory?.sync();const heading=document.querySelector('.event-panel h2');heading.firstChild.textContent=state.live?'Live events ':state.future?'Observations ':'Historical events ';document.body.classList.toggle('replaying',!state.live);const display=state.future?state.displayTime:state.asOf;earth?.setSunlight(display);$('#timeline-slider').value=Math.round((display-timelineBase(state))/3600000);$('#timeline-slider').setAttribute('aria-label',state.timelineAnchor?'Timeline hours relative to replay cutoff':'Timeline hours relative to now');$('#timeline-slider').setAttribute('aria-valuetext',new Date(display).toISOString());$('#timeline-time').textContent=timelineDate(display);$('#timeline-time').title=new Date(display).toISOString();$('#timeline-mode').textContent=state.live?'LIVE CATALOG':state.future?'FUTURE · HYPOTHESES ONLY':state.mode==='strict'?'STRICT OBSERVATION REPLAY':'REVISED-CATALOG REPLAY';$('#scene-subtitle').textContent=state.live?'Global seismic activity, in depth.':state.future?'Future view contains model hypotheses only.':`Earth as of ${date(state.asOf)}`;$('[data-hours="0"]').textContent=state.timelineAnchor?'CUTOFF':'NOW';drawTimeline();}
 function timelineDate(time){
  return state.timelineAnchor?new Date(time).toISOString().slice(0,16).replace('T',' '):date(time);
 }
 function timelineActivity(events,asOf,anchor,size){
- const start=anchor-30*DAY,span=40*DAY,bins=new Uint32Array(size);
+ const start=anchor-30*DAY,span=40*DAY,bins=new Uint32Array(size),peaks=new Float64Array(size).fill(-Infinity);
  let max=1,count=0;
  for(const event of events){
    if(event.type!=='earthquake'||event.time<start||event.time>asOf||event.time>start+span)continue;
    const i=Math.max(0,Math.ceil((event.time-start)/span*bins.length)-1);
    max=Math.max(max,++bins[i]);count++;
+   if(event.mag>peaks[i])peaks[i]=event.mag;
  }
  const from=Math.max(0,(asOf-30*DAY-start)/span*size);
  const to=Math.max(0,Math.min(size,(asOf-start)/span*size));
- return {bins,max,count,from,to};
+ return {bins,peaks,max,count,from,to};
 }
 function drawTimeline(){
  const chart=$('#timeline-activity'),slider=$('#timeline-slider');
- const anchor=state.timelineAnchor??(state.live?state.asOf:Date.now());
+ const anchor=timelineBase(state);
  const size=chart.clientWidth<300?40:chart.clientWidth<600?120:240;
- const {bins,max,count,from,to}=timelineActivity(state.events,state.asOf,anchor,size);
+ const activity=timelineActivity(state.events,state.asOf,anchor,size);
+ const {bins,max,count,from,to}=activity;
+ timeControls.chart({...activity,anchor});
  const bars=Array.from(bins,(n,i)=>n?`M${i+.5},20v-${(18*Math.sqrt(n/max)).toFixed(1)}`:'').join('');
  chart.setAttribute('viewBox','0 0 '+size+' 20');
  chart.innerHTML=`<path stroke="#4398be" opacity=".24" stroke-width="18" d="M${from},11H${to}"/>
@@ -285,7 +290,7 @@ function drawTimeline(){
    <path stroke="#fff" opacity=".7" stroke-width=".35" d="M${size*.75},0V20"/>`;
  const description=count.toLocaleString()+' earthquakes in the loaded part of the timeline. Each bar covers '+960/size+' hours. Height uses square root scaling.';
  chart.setAttribute('aria-label',description);
- slider.title=description;
+ slider.setAttribute('aria-description',description);
  $('.timeline-caption span:first-child').textContent='EARTHQUAKES · '+960/size+'H BINS · √COUNT';
  $('.timeline-caption span:last-child').textContent=state.timelineAnchor?'AFTER CUTOFF →':'HYPOTHESES ONLY →';
 }
@@ -866,61 +871,73 @@ $('#track-watches').onclick=()=>{
  toast('Following the starting watches. This replay does not write to the ledger.');
 };
 async function timeline(hours,advance=false){
- const anchor=state.timelineAnchor??Date.now();
  if(state.track){
    if(hours<0||hours>state.track.hours)state.track=null;
    else if(hours<state.track.hours)for(const f of state.track.candidates)f.replayResult=null;
  }
- state.live=hours===0&&!state.timelineAnchor;
- state.displayTime=anchor+hours*3600000;
- state.future=state.displayTime>Date.now();
- state.asOf=state.future?Date.now():state.displayTime;
+ Object.assign(state,timeFrame(state,hours));
  state.playbackCutoff=advance&&!state.future?state.asOf:null;
- state.mode=state.live?'strict':state.mode==='strict'&&state.timelineAnchor?'strict':'catalog-replay';
  $('#timeline-slider').value=hours;
  clearSelection();
  await load();
 }
+let scrubTimer,playTimer;
 function setTimelinePlaying(playing){
+ clearTimeout(scrubTimer);scrubTimer=null;
+ clearTimeout(playTimer);
  state.playing=playing;
  $('#play').textContent=playing?'Ⅱ':'▶';
  $('#play').setAttribute('aria-label',playing?'Pause timeline':'Play timeline');
+ $('#time-play').textContent=playing?'Pause':'Play';
+ if(!playing)return;
+ // Wait for the previous frame to paint and load before starting its dwell.
+ const tick=async()=>{
+  const timer=playTimer;
+  if(!loading){
+   if(state.live)await timeline(-72);
+   else await timeControls.advance(1,true);
+  }
+  if(timer===playTimer&&state.playing)playTimer=setTimeout(tick,state.frameMs);
+ };
+ playTimer=setTimeout(tick,state.live&&!loading?0:state.frameMs);
 }
-let scrubTimer;
+const timeControls=setupTimeNavigation({state,timeline,playing:setTimelinePlaying,openReplay});
 $('#timeline-slider').insertAdjacentHTML('beforebegin','<svg id="timeline-activity" role="img" viewBox="0 0 240 20" preserveAspectRatio="none"></svg>');
 new ResizeObserver(drawTimeline).observe($('#timeline-activity'));
 $('#timeline-slider').oninput=e=>{
  setTimelinePlaying(false);
- clearTimeout(scrubTimer);
  const hours=Number(e.target.value);
- $('#timeline-time').textContent=timelineDate((state.timelineAnchor??Date.now())+hours*3600000);
- scrubTimer=setTimeout(()=>timeline(hours),180);
+ const time=timelineBase(state)+hours*3600000;
+ $('#timeline-time').textContent=timelineDate(time);
+ e.target.setAttribute('aria-valuetext',new Date(time).toISOString());
+ timeControls.preview(hours);
+ scrubTimer=setTimeout(()=>{scrubTimer=null;timeline(hours);},180);
 };
 $$('[data-hours]').forEach(b=>b.onclick=()=>{
  clearTimeout(scrubTimer);setTimelinePlaying(false);timeline(Number(b.dataset.hours));
 });
 $('#go-live').onclick=()=>{
+ if(state.beforeReplayHours!=null){
+  state.hours=state.beforeReplayHours;$('#event-window').value=state.hours;
+  state.beforeReplayHours=null;
+ }
  clearTimeout(scrubTimer);setTimelinePlaying(false);state.track=null;state.timelineAnchor=null;timeline(0);
 };
 $('#play').onclick=()=>{
- clearTimeout(scrubTimer);
- if(state.track&&state.asOf>=state.track.end)timeline(0);
+ if(scrubTimer)timeline(Number($('#timeline-slider').value));
+ else if(state.track&&state.asOf>=state.track.end)timeline(0);
+ else if(!state.playing&&$('#timeline-slider').value==='240')timeline(0);
  setTimelinePlaying(!state.playing);
 };
-setInterval(async()=>{
- if(!state.playing||loading)return;
- if(state.live){await timeline(-72);return;}
- const next=Number($('#timeline-slider').value)+6;
- if(!state.timelineAnchor&&next>=0&&!state.future){
-  setTimelinePlaying(false);await timeline(0);return;
- }
- const end=state.track?.hours??Number($('#timeline-slider').max);
- if(next>=end)setTimelinePlaying(false);
- await timeline(Math.min(next,end),true);
-},2000);
 $('#settings-form').onsubmit=async e=>{e.preventDefault();const form=e.target,fd=new FormData(form),c={};for(const [k,v]of fd)c[k]=['triggerDepth','minMagnitude','lookbackDays','windowDays','radiusKm','magnitudeTolerance','deepEscalation'].includes(k)?Number(v):v;c.autoForecast=form.elements.autoForecast.checked;c.rules=Object.fromEntries($$('[data-rule]').map(el=>[el.dataset.rule,el.checked]));try{await api('config',c);$('#settings-result').textContent='Configuration saved. Existing issued forecasts retain their original settings.';await load();}catch(err){$('#settings-result').textContent=err.message;}};
 setupImports({api,onComplete:load});
-$('#load-replay').onclick=async()=>{const t=Date.parse($('#replay-date').value+'Z');if(!Number.isFinite(t)||t>Date.now())return toast('Choose a valid past UTC time.',true);clearTimeout(scrubTimer);setTimelinePlaying(false);state.track=null;state.asOf=t;state.timelineAnchor=t;state.live=false;state.future=false;state.mode=$('#strict-replay').checked?'strict':'catalog-replay';state.hours=720;$('#event-window').value=720;$('#research-dialog').close();clearSelection();await load();};
+function openReplay(value,strict){
+ const t=Date.parse(value+'Z');
+ if(!Number.isFinite(t)||t>Date.now())return toast('Choose a valid past UTC time.',true);
+ if($('#research-dialog').open)$('#research-dialog').close();
+ return loadReplay(t,strict?'strict':'catalog-replay');
+}
+$('#load-replay').onclick=()=>openReplay($('#replay-date').value,$('#strict-replay').checked);
 $('#backtest-form').onsubmit=async e=>{e.preventDefault();const btn=e.target.querySelector('button');btn.disabled=true;$('#backtest-result').textContent='Running forecasts with future observations withheld…';try{const r=await api('backtest',Object.fromEntries(new FormData(e.target)));$('#backtest-result').textContent=r.summary.map(s=>`${s.engine}: ${s.hits}/${s.forecasts} hits${s.precision!==null?' · '+(s.precision*100).toFixed(1)+'%':''}`).join('\n')+'\n\n'+r.method+(r.regionPolicy?'\n'+JSON.stringify(r.targetBounds)+'\n'+r.regionPolicy:'')+'\n\n'+r.limitations.join('\n');await experimentHistory.reload();}catch(err){$('#backtest-result').textContent=err.message;}finally{btn.disabled=false;}};
 const analogueReplay=setupAnalogueReplay({selectEvent,toast,isActive:frame=>!state.live&&state.asOf===frame.cutoff&&!document.querySelector('dialog[open]'),showEarth:async(cutoff,show)=>{setTimelinePlaying(false);state.search='';state.filter='all';$('#event-search').value='';filterUI();await showModelEarth(cutoff,'catalog-replay',show);}});
 function renderSourceAnalogues(r){analogueReplay.set(r);$('#analogue-result').innerHTML=`<p>${r.matches.length} completed source analogues<br>${esc(r.method)}</p>`+r.matches.map((m,i)=>`<details class="evidence"><summary>${esc(new Date(m.source.time).toISOString().slice(0,10))} · M${m.source.mag.toFixed(1)} · ${Math.round(m.source.depth)} km</summary><p>${m.subsequentCount} local follow-ups · source ${esc(m.source.id)}</p><button class="secondary" data-analogue-replay="${i}">Replay this analogue on Earth</button></details>`).join('');}
@@ -954,11 +971,14 @@ if(earth)new Faults(earth,{getEvent:()=>state.selectedEvent,toast,showTerrain:ce
  openTerrain(earth,center,visibleEvents(),state.asOf);
 }});
 if(earth)new SpatialLayer(earth);
+function loadReplay(cutoff,mode){
+  state.beforeReplayHours??=state.hours;
+  setTimelinePlaying(false);state.track=null;state.asOf=cutoff;state.timelineAnchor=cutoff;state.live=false;state.future=false;state.mode=mode;state.hours=720;$('#event-window').value=720;
+  clearSelection();return load();
+}
 async function showModelEarth(cutoff,mode,show){
   if(!earth)throw new Error('WebGL is required for the Earth map');
-  clearTimeout(scrubTimer);
-  setTimelinePlaying(false);state.track=null;state.asOf=cutoff;state.timelineAnchor=cutoff;state.live=false;state.future=false;state.mode=mode;state.hours=720;$('#event-window').value=720;
-  clearSelection();const loaded=await load();
+  const loaded=await loadReplay(cutoff,mode);
   if(state.live||state.future||state.asOf!==cutoff||state.mode!==mode)return;
   if(!loaded||earth.asOf!==cutoff)throw new Error('The requested historical catalog did not load');
   show();

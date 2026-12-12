@@ -653,7 +653,7 @@ export class Earth {
     return mesh;
   }
   clear(group){if(group===this.selectionGroup){this.deepFocus=null;delete group.userData.reviewEvent;this.resolvedWatch=null;}for(const child of [...group.children]){group.remove(child);child.traverse(part=>{part.geometry?.dispose();if(part.material&&!part.userData.sharedMaterial){for(const material of Array.isArray(part.material)?part.material:[part.material])material.dispose();}});}}
-  setEvents(events,asOf,replayMode=null){
+  setEvents(events,asOf,replayMode=null,frameMs=2000){
     if(this.spatialLayer?.active&&Math.abs(asOf-this.spatialLayer.report.fit.options.end)>1)this.spatialLayer.clear();
     const previous=this.asOf;
     this.events=events;this.asOf=asOf;this.clear(this.eventGroup);
@@ -695,7 +695,7 @@ export class Earth {
     // filter changes never trigger a pulse for the whole catalog.
     const duration=asOf-previous;
     const arrivals=points.geometry.attributes.arrival;
-    if(replayMode&&duration>0&&duration<=6*3600000&&!this.scientific&&!this.reduced){
+    if(replayMode&&duration>0&&duration<=24*3600000&&!this.scientific&&!this.reduced){
       ranked.forEach((e,i)=>{
         const time=replayMode==='strict'?Math.max(e.time,e.observedAt):e.time;
         if(time>previous&&time<=asOf&&e.type==='earthquake'){
@@ -705,11 +705,13 @@ export class Earth {
       });
     }
     points.userData.started=performance.now();
+    points.userData.pulseMs=Math.min(1650,frameMs);
+    if(points.userData.hasArrivals)this.arrivalRings();
     points.onBeforeRender=(renderer=this.renderer)=>{
       points.material.uniforms.adaptRings.value=!this.capturing&&!this.spatialView?.active&&!this.scientific&&points.userData.projection?1:0;
       points.material.uniforms.density.value=this.capturing?1:renderer.getPixelRatio();
       points.material.uniforms.showSources.value=this.forecastGroup.visible?1:0;
-      points.material.uniforms.elapsed.value=this.scientific||this.reduced?2:(performance.now()-points.userData.started)/1000;
+      points.material.uniforms.elapsed.value=this.scientific||this.reduced?2:(performance.now()-points.userData.started)*1.65/points.userData.pulseMs;
     };
     this.updateSourceHalos();
     this.depthShell?.sync();
@@ -728,9 +730,81 @@ export class Earth {
       attribute.setX(i,time===undefined?-2:0.65*(time-first)/span);
     });
     this.points.userData.started=performance.now();
+    this.points.userData.pulseMs=1650;
     this.points.userData.hasArrivals=true;
+    this.arrivalRings();
     this.needsFrame=true;
     attribute.needsUpdate=true;
+  }
+  // One instanced strip follows the sphere around each new epicenter. The
+  // sweep is an arrival cue, independent of seismic velocities and distances.
+  arrivalRings(){
+    const points=this.points;
+    if(points.children.length)this.clear(points);
+    if(!points.userData.projection)return;
+    const events=[],centers=[],colors=[],times=[],tint=new THREE.Color();
+    const {arrival,color}=points.geometry.attributes;
+    for(let i=0;i<arrival.count&&events.length<48;i++){
+      const t=arrival.getX(i),e=points.userData.events[i];
+      if(t<0||e.type!=='earthquake')continue;
+      events.push(e);
+      centers.push(...position(e).toArray(),.039+.014*THREE.MathUtils.clamp(e.mag,0,8));
+      tint.fromBufferAttribute(color,i).toArray(colors,colors.length);
+      times.push(t);
+    }
+    if(!events.length)return;
+    const geometry=new THREE.InstancedBufferGeometry(),vertices=[],indices=[];
+    for(let i=0;i<=96;i++){
+      const a=i*Math.PI/48,x=Math.cos(a),y=Math.sin(a),j=2*i;
+      vertices.push(x,y,-1,x,y,1);
+      if(i<96)indices.push(j,j+1,j+2,j+2,j+1,j+3);
+    }
+    geometry.setIndex(indices);
+    geometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
+    geometry.setAttribute('origin',new THREE.InstancedBufferAttribute(new Float32Array(centers),4));
+    geometry.setAttribute('color',new THREE.InstancedBufferAttribute(new Float32Array(colors),3));
+    geometry.setAttribute('delay',new THREE.InstancedBufferAttribute(new Float32Array(times),1));
+    geometry.instanceCount=events.length;
+    const mesh=new THREE.Mesh(geometry,new THREE.ShaderMaterial({
+      uniforms:{elapsed:points.material.uniforms.elapsed},
+      vertexShader:`
+        attribute vec4 origin;
+        attribute vec3 color;
+        attribute float delay;
+        uniform float elapsed;
+        varying vec3 tint;
+        varying float edge,age;
+        void main(){
+          age=elapsed-delay;
+          tint=color;
+          edge=position.z;
+          vec3 n=origin.xyz;
+          vec3 u=normalize(cross(abs(n.y)<.98?vec3(0.,1.,0.):vec3(1.,0.,0.),n));
+          vec3 radial=u*position.x+cross(n,u)*position.y;
+          float t=clamp(age,0.,1.);
+          float a=.012+origin.w*t*(2.-t)+.011*edge;
+          vec3 p=1.010*(n*cos(a)+radial*sin(a));
+          gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+        }`,
+      fragmentShader:`
+        varying vec3 tint;
+        varying float edge,age;
+        void main(){
+          if(age<0.||age>=1.)discard;
+          float w=clamp(fwidth(edge)*.7,.04,.65);
+          float rim=1.-smoothstep(.065,.065+w,abs(edge));
+          float glow=exp(-4.5*abs(edge));
+          float tail=.38*exp(-9.*abs(edge+.61));
+          gl_FragColor=vec4(mix(tint,vec3(1.),.48*rim),(.8*rim+.2*glow+tail)*(1.-age*age));
+          #include <colorspace_fragment>
+        }`,
+      side:THREE.DoubleSide,forceSinglePass:true,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false
+    }));
+    mesh.userData.arrivals=events;
+    mesh.userData.colorMode=points.userData.colorMode;
+    mesh.renderOrder=1;
+    mesh.frustumCulled=false;
+    points.add(mesh);
   }
   eventPoints(events,positions,depthTest=false){
     const colors=[],sizes=[],alphas=[],eventKinds=[];
@@ -862,7 +936,7 @@ export class Earth {
   syncEventColors(child,mode){
     const data=child.userData;
     if(!data.colorMode||data.colorMode===mode)return;
-    const rows=data.ringEvents??data.events,colors=child.geometry.attributes.color;
+    const rows=data.ringEvents??data.arrivals??data.events,colors=child.geometry.attributes.color;
     const stride=data.ringEvents?colors.count/rows.length:1,tint=new THREE.Color();
     rows.forEach((event,index)=>{
       tint.set(eventColor(event,mode));
@@ -1631,7 +1705,7 @@ export class Earth {
        this.routeHighlights?.length||this.geology?.slabFade)return 0;
     if(!this.reduced&&!this.scientific){
       const points=this.points;
-      if(points?.visible&&points.userData.hasArrivals&&now-points.userData.started<1650)return 0;
+      if(points?.visible&&points.userData.hasArrivals&&now-points.userData.started<(points.userData.pulseMs??1650))return 0;
       if(this.field?.visible&&this.fieldMode==='waves'&&this.fieldDrafts?.length||
          this.pathGroup.visible&&this.pathGroup.children.some(p=>p.visible&&p.userData.animatedPath)||
          this.forecastGroup.visible&&this.forecastGroup.children.some(p=>p.visible&&p.userData.forecastPulse)||
@@ -1667,6 +1741,13 @@ export class Earth {
     this.geology?.advanceSlabFade();this.stressLayer?.sync();this.relief?.sync();this.slabSurfaces?.sync();
     this.volcanoActivity?.sync();this.weeklyVolcanoes?.sync();
     this.surfaceMarkers?.update();
+    const rings=this.points?.children[0];
+    if(rings?.userData.arrivals){
+      const {started,pulseMs}=this.points.userData;
+      const elapsed=performance.now()-started;
+      rings.visible=elapsed<pulseMs&&!this.scientific&&!this.reduced&&!this.capturing&&!spatial;
+      rings.material.uniforms.elapsed.value=1.65*elapsed/pulseMs;
+    }
     if(spatial){this.updateFieldPin?.();this.spatialView.render(time,frame);return;}
     this.renderer.render(this.scene,this.camera);
     presentDisplay(this.renderer);

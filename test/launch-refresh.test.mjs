@@ -2,12 +2,45 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {freshCatalog} from '../public/live-events.js';
+import {timeFrame,stepTarget} from '../public/time-navigation.js';
+test('relative replay and future windows keep the last live cutoff until return to live',()=>{
+ const hour=3600000,start=Date.UTC(2026,0,5);
+ const live={live:true,asOf:start,mode:'strict'};
+ const past=timeFrame(live,-72,start+18000);
+ assert.equal(past.mode,'catalog-replay');
+ assert.equal(timeFrame(past,-66,start+2*hour).asOf,past.asOf+6*hour);
+ const future=timeFrame(past,24,start+3*hour);
+ assert.equal(future.asOf,start);
+ assert.equal(future.mode,'strict');
+ assert.equal(future.future,true);
+ const end=timeFrame(future,240,start+4*hour);
+ assert.equal(end.displayTime-end.asOf,240*hour);
+ assert.equal(timeFrame(end,0,start+5*hour).asOf,start+5*hour);
+});
+test('calendar replay retains its mode and can advance beyond the selected historical time',()=>{
+ const hour=3600000,anchor=Date.UTC(2011,2,11);
+ for(const mode of ['strict','catalog-replay']){
+  const frame={timelineAnchor:anchor,asOf:anchor,mode};
+  const next=timeFrame(frame,24,anchor+72*hour);
+  assert.equal(next.mode,mode);assert.equal(next.future,false);
+  assert.equal(next.asOf,anchor+24*hour);
+  const projected=timeFrame({...frame,...next},96,anchor+72*hour);
+  assert.equal(projected.asOf,anchor+72*hour);
+  assert.equal(timeFrame({...frame,...projected},120,anchor+75*hour).asOf,projected.asOf);
+ }
+ assert.equal(stepTarget(-2,12,240,true),0);
+ assert.equal(stepTarget(-2,12,240,false),10);
+ assert.equal(stepTarget(154,24,168,false),168);
+ assert.equal(stepTarget(-714,-12,240,true),-720);
+});
 const source=readFileSync(new URL('../public/app.js',import.meta.url),'utf8');
 test('timeline activity uses the loaded catalog interval, with no events beyond the cutoff',()=>{
  const activity=new Function('DAY',source.slice(source.indexOf('function timelineActivity('),source.indexOf('function drawTimeline('))+'return timelineActivity;')(24);
  const events=[-721,-720,-716,-25,-24,-23,0].map(time=>({time,type:'earthquake'}));
  events.push({time:-80,type:'explosion'});
- const {bins,from,to,count}=activity(events,-24,0,240);
+ events[3].mag=4;events[4].mag=5;events[5].mag=7;
+ const {bins,from,to,count,peaks}=activity(events,-24,0,240);
+ assert.equal(peaks[173],5);assert.equal(peaks[174],-Infinity);
  assert.equal(from,0);assert.equal(to,174);assert.equal(count,4);
  assert.equal(bins[0],2);assert.equal(bins[1],0);
  assert.equal(bins[173],2);assert.equal(bins[174],0);
