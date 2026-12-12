@@ -26,7 +26,7 @@ The event browser opens with the newest observations first. Sort by magnitude, d
 
 Select the expand icon beside Settings to give the globe the full workspace. The timeline and layer controls stay available. Press **Esc** or tap the restore icon to return.
 
-Under **Layers**, turn on **Timeline sunlight** to follow day and night at the displayed UTC time using [NOAA’s approximate solar position equations](https://gml.noaa.gov/grad/solcalc/solareqns.PDF). Fixed lighting is the default. Clouds and city lights use static imagery. Toggle **Clouds** to reveal the surface, or choose **Scientific** for an unlit view.
+Under **Layers**, turn on **Timeline sunlight** to follow day and night at the displayed UTC time using [NOAA’s approximate solar position equations](https://gml.noaa.gov/grad/solcalc/solareqns.PDF). Fixed lighting is the default. The cinematic view shades cloud tops and the ocean reflection with the selected lighting. Clouds and city lights use static imagery. The star field is illustrative. Toggle **Clouds** to reveal the surface, or choose **Scientific** for an unlit view.
 
 ### Inspect a model watch
 
@@ -52,7 +52,7 @@ Choose **Deep** in the events list and select an earthquake. The X-ray view conn
 
 | Capability | What you can do |
 | --- | --- |
-| **Interactive 3D Earth** | Explore continental shelves and trenches shaded from NOAA ETOPO 2022. Blue lines trace plate boundaries. Animated model paths follow configured routes or converge on a midpoint. The animation illustrates a hypothesis and carries no measured speed. Scientific view removes the motion and cinematic lighting. |
+| **Interactive 3D Earth** | Explore continental shelves and trenches shaded from NOAA ETOPO 2022. Pink lines mark boundaries tagged as subduction in PB2002. Blue lines trace the remaining plate boundaries. Animated model paths follow configured routes or converge on a midpoint. The animation illustrates a hypothesis and carries no measured speed. Scientific view removes the motion and cinematic lighting. |
 | **Activity timeline** | Scrub the catalog or press Play. Bars show the number of earthquakes in the loaded interval using square-root scaling. The chart adapts its time bins to screen size and excludes events after the observation cutoff. |
 | **Volcano history** | Select a volcano and open **Activity history** to compare USGS ground alerts and aviation codes, read matching Smithsonian weekly reports, download the original sources, and replay Earth at the time each update was received. |
 | **Live catalog and replay** | Filter earthquakes by region, magnitude and depth. Select an event to replay the revised catalog at its origin time or the locally recorded catalog when its revision arrived. Scrub from either point on desktop or mobile. Moving into the future shows active drafts and frozen prospective DS watches within their saved windows. |

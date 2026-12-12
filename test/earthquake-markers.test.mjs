@@ -11,7 +11,44 @@ const source=readFileSync(new URL('../public/globe.js',import.meta.url),'utf8')
   .replace("'./event-colors.js'",JSON.stringify(new URL('../public/event-colors.js',import.meta.url).href))
   .replace("'./forecast-pulse.js'",JSON.stringify(new URL('../public/forecast-pulse.js',import.meta.url).href))
   .replace("import {OrbitControls} from '/vendor/OrbitControls.js';",'');
-const {Earth,subsolarPoint}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
+const {Earth,subsolarPoint,starClouds}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
+test('the illustrative sky wraps at the meridian and fades out above and below the belt',()=>{
+ let seed=71;
+ const cloud=starClouds(()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;});
+ const {width,height,data}=cloud.image;
+ assert.equal(cloud.wrapS,THREE.RepeatWrapping);
+ assert.equal(cloud.generateMipmaps,true);
+ const alpha=(x,y)=>data[4*(x+width*y)+3];
+ let visible=0;
+ for(let x=0;x<width;x++){
+   assert.equal(alpha(x,0),0);
+   assert.equal(alpha(x,height-1),0);
+   if(alpha(x,height/2+20)>5)visible++;
+ }
+ assert.ok(visible>width/5);
+ cloud.dispose();
+});
+test('only explicitly tagged subduction traces are pink, and both groups obey section clipping',()=>{
+ const planes=[new THREE.Plane()];
+ const earth=Object.assign(Object.create(Earth.prototype),{plates:new THREE.Group(),geology:{section:true,planes}});
+ const segment=[[178,2],[-178,2]];
+ earth.addPlateTraces([
+   {geometry:{type:'LineString',coordinates:segment},properties:{Type:'subduction'}},
+   {geometry:{type:'LineString',coordinates:segment},properties:{Type:'',Name:'subduction'}},
+   {geometry:{type:'MultiLineString',coordinates:[segment,segment]}}
+ ]);
+ const [other,sub]=earth.plates.children;
+ assert.equal(earth.plates.children.length,2);
+ assert.equal(other.geometry.index.count,18);
+ assert.equal(other.material.uniforms.tint.value.getHex(),0x4ec4ff);
+ assert.equal(sub.geometry.index.count,6);
+ assert.equal(sub.material.uniforms.tint.value.getHex(),0xff609f);
+ for(const mesh of earth.plates.children){
+   assert.equal(mesh.material.clippingPlanes,planes);
+   assert.equal(mesh.material.clipIntersection,true);
+   assert.equal(mesh.material.uniforms.clock.value,-1);
+ }
+});
 test('event colors use reported thresholds, and sections retain depth even at the surface',()=>{
  assert.deepEqual([3.99,4,4.99,5,6].map(mag=>eventColor({mag},'magnitude')),
    ['#72eaff','#ffd257','#ffd257','#ff7841','#ff365b']);
