@@ -23,6 +23,7 @@ import {Lithosphere} from './lithosphere.js';
 import {SlabSurfaces} from './slab-surfaces.js';
 import {FocusAnnotation} from './focus-annotation.js';
 import {Earth,homeView} from './globe.js';
+import {eventColor} from './event-colors.js';
 import {setupStatisticalLab} from './research.js';
 import {Geology} from './geology.js';
 import {setupPhoneAccess} from './phone-access.js';
@@ -91,7 +92,7 @@ function renderEventPage(page,resetScroll=true){
   $('#event-prev').disabled=eventPage===0;
   $('#event-next').disabled=eventPage+1>=pageCount;
   const start=eventPage*pageSize;
-  $('#event-rows').innerHTML=total?eventRows.slice(start,start+pageSize).map(e=>`<button class="event-row ${state.selectedEvent?.id===e.id?'selected':''}" aria-current="${state.selectedEvent?.id===e.id}" title="${esc(e.id)} · ${new Date(e.time).toISOString()}" data-event="${esc(e.id)}"><span class="magnitude ${e.depth>300?'deep':e.depth>=70?'intermediate':''}">${e.mag.toFixed(1)}</span><span class="event-info"><strong>${esc(e.place)}</strong><small>${Math.round(e.depth)} km ${e.depth>300?'· DEEP':''}${e.type&&e.type!=='earthquake'?' · '+esc(e.type):''}<span>${esc(age(e.time))}</span></small></span></button>`).join(''):state.future?'<div class="empty">Future view shows model watches. Move the timeline back to see observations.</div>':'<div class="empty">No events match this view.<br>Try a longer time window or another filter.</div>';
+  $('#event-rows').innerHTML=total?eventRows.slice(start,start+pageSize).map(e=>`<button class="event-row ${state.selectedEvent?.id===e.id?'selected':''}" aria-current="${state.selectedEvent?.id===e.id}" title="${esc(e.id)} · ${new Date(e.time).toISOString()}" data-event="${esc(e.id)}"><span style="--event-ink:${eventColor(e,'magnitude')}" class="magnitude ${e.depth>300?'deep':e.depth>=70?'intermediate':''}">${e.mag.toFixed(1)}</span><span class="event-info"><strong>${esc(e.place)}</strong><small>${Math.round(e.depth)} km ${e.depth>300?'· DEEP':''}${e.type&&e.type!=='earthquake'?' · '+esc(e.type):''}<span>${esc(age(e.time))}</span></small></span></button>`).join(''):state.future?'<div class="empty">Future view shows model watches. Move the timeline back to see observations.</div>':'<div class="empty">No events match this view.<br>Try a longer time window or another filter.</div>';
   if(resetScroll)host.scrollTop=0;
 }
 function revealEventRow(){
@@ -235,7 +236,11 @@ function load(){
  })().finally(()=>{loadPending=null;});
  return loadPending;
 }
-const liveEvents=setupLiveEvents({getState:()=>state,selectEvent:event=>{earth?.setXray(true);selectEvent(event);}});
+const liveEvents=setupLiveEvents({
+ getState:()=>state,
+ selectEvent:event=>{earth?.setXray(true);selectEvent(event);},
+ onArrivals:events=>earth?.pulseArrivals(events)
+});
 let loading=false;
 async function loadWorkspace(key){
  loading=true;

@@ -365,6 +365,23 @@ dialog .dialog-heading{background:linear-gradient(135deg,#17344afa,#0b1e30fa);ba
 .event-view #inspect-depth {color:#8eeaff}
 #event-section .open-cutaway {margin:7px 0 0;color:#aff2ff;background:linear-gradient(120deg,#23618e6b,#21567742)}
 #event-projection {color:#8ddafa}
+#event-color-key {display:contents}
+.workbench-panel .workbench-heading {background:linear-gradient(120deg,#183952fa,#0a1c2efc)}
+@media(max-width:1024px) and (min-height:741px) and (orientation:portrait){
+  body:not(.expanded-earth,.mobile-events,.mobile-watches,.mobile-copilot)
+  #workspace:not(:has(#selection:not([hidden]),#section-configure,.scene-inspector>:not([hidden]))) .globe-legend {
+    display:flex;justify-content:center;gap:13px;bottom:228px;font-size:10px;
+    white-space:nowrap;color:#d6eeff;pointer-events:none;text-shadow:0 1px 4px #000;
+  }
+  .globe-legend>span:not(#event-color-key) {display:none}
+}
+.event-key-bands span {display:flex;align-items:center;gap:8px;line-height:1.75}
+.event-key-bands .dot,#event-color-key .dot {height:7px;width:7px}
+html[data-event-color=magnitude] .event-row .magnitude {
+  color:color-mix(in srgb,var(--event-ink) 80%,white);
+  border-color:color-mix(in srgb,var(--event-ink) 34%,transparent);
+  background:linear-gradient(145deg,color-mix(in srgb,var(--event-ink) 17%,transparent),#06182a55);
+}
 #workspace:has(#selection:not([hidden]) .catalog-event) .scene-inspector .slab-caption:not(:has(button)){display:none}
 #workspace:has(.catalog-event) #event-filter-reset {top:8px}
 #workspace:has(#section-configure) .section-legend i:first-child {background:#794044!important}

@@ -1,6 +1,24 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {LiveEventTracker} from '../public/live-events.js';
+import {LiveEventTracker,liveMarkerArrivals} from '../public/live-events.js';
+test('live ring animation uses fresh arrivals, excluding replays, revisions and historical imports',()=>{
+ const tracker=new LiveEventTracker(),s={live:true,status:{config:{catalogProvider:'USGS'}},events:[]};
+ const next=(now,events)=>{
+   s.asOf=now;s.events=events;s.status.feed={status:'live',generated:now,fetchedAt:now};
+   return liveMarkerArrivals(tracker,s).map(e=>e.id);
+ };
+ const event=(id,time)=>({time,id,mag:1,depth:-1,type:'earthquake'});
+ assert.deepEqual(next(100,[event('initial',50)]),[]);
+ assert.deepEqual(next(110,[event('initial',105),event('a',108),{...event('b',109),type:'explosion'}]),['a']);
+ assert.deepEqual(next(120,[event('a',118)]),[]);
+ assert.deepEqual(next(1000000,[event('late',125)]),[]);
+ s.live=false;
+ assert.deepEqual(next(110,[event('past',1)]),[]);
+ s.live=true;
+ assert.deepEqual(next(1000010,[event('return',1000005)]),[]);
+ s.status.config.catalogProvider='EMSC';
+ assert.deepEqual(next(1000020,[event('import',1000015)]),[]);
+});
 test('live source notices exclude initial catalogs, revisions, delayed historical arrivals and replay',()=>{
  const tracker=new LiveEventTracker(),event=(id,time,extra={})=>({id,time,type:'earthquake',mag:5,depth:400,...extra}),options=now=>({live:true,provider:'USGS',now,feed:{status:'live',generated:now,fetchedAt:now},triggerDepth:300,minMagnitude:4.5});
  assert.deepEqual(tracker.update([event('initial',90),event('revision',95,{mag:2})],options(100)),[]);

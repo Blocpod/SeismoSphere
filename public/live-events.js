@@ -17,7 +17,19 @@ export class LiveEventTracker {
   return arrivals;
  }
 }
-export function setupLiveEvents({getState,selectEvent}){
+// Only newly observed earthquakes in a fresh live session get an arrival
+// animation. Keep this independent of the opt-in deep earthquake notices.
+export function liveMarkerArrivals(tracker,s){
+ const {feed,config}=s.status;
+ if(!s.live||!freshCatalog(feed,s.asOf)){
+  tracker.reset();
+  return [];
+ }
+ const arrivals=tracker.update(s.events,{live:true,provider:config.catalogProvider,now:s.asOf,feed,triggerDepth:-Infinity,minMagnitude:-Infinity});
+ return arrivals.filter(e=>s.asOf-e.time<=900000);
+}
+export function setupLiveEvents({getState,selectEvent,onArrivals}){
+ const markerTracker=new LiveEventTracker();
  const tracker=new LiveEventTracker(),setting=document.createElement('label');setting.className='check';
  const toggle=document.createElement('input');toggle.type='checkbox';toggle.id='live-event-notices';
  setting.append(toggle,document.createTextNode('Show new deep-source event notices on this device'));
@@ -39,5 +51,8 @@ export function setupLiveEvents({getState,selectEvent}){
   if(text.textContent!==message)text.textContent=message;
   panel.hidden=false;
  }
- return {update};
+ return {update(){
+  update();
+  onArrivals?.(liveMarkerArrivals(markerTracker,getState()));
+ }};
 }

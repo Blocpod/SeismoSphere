@@ -2,13 +2,53 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import * as THREE from '../public/vendor/three.module.js';
+import {eventColor,markerMode} from '../public/event-colors.js';
+import {eventMarkerLegend} from '../public/figure.js';
 
 // Exercise the real geometry builder without constructing a browser/WebGL renderer.
 const source=readFileSync(new URL('../public/globe.js',import.meta.url),'utf8')
   .replace("'three'",JSON.stringify(new URL('../public/vendor/three.module.js',import.meta.url).href))
+  .replace("'./event-colors.js'",JSON.stringify(new URL('../public/event-colors.js',import.meta.url).href))
   .replace("'./forecast-pulse.js'",JSON.stringify(new URL('../public/forecast-pulse.js',import.meta.url).href))
   .replace("import {OrbitControls} from '/vendor/OrbitControls.js';",'');
 const {Earth,subsolarPoint}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
+test('event colors use reported thresholds, and sections retain depth even at the surface',()=>{
+ assert.deepEqual([3.99,4,4.99,5,6].map(mag=>eventColor({mag},'magnitude')),
+   ['#72eaff','#ffd257','#ffd257','#ff7841','#ff365b']);
+ assert.deepEqual([69.99,70,300,300.01].map(depth=>eventColor({depth},'depth')),
+   ['#7ce4d1','#ffb85f','#ffb85f','#b89aff']);
+ for(const context of [{scientific:true},{colorByDepth:true},{xray:true},{geology:{section:true}},{geology:{curvedPath:{}}}]){
+   assert.equal(markerMode(context),'depth');
+   assert.match(eventMarkerLegend({eventColor:markerMode(context)}),/Depth.*300 km/);
+ }
+ assert.match(eventMarkerLegend({eventColor:markerMode({})}),/Magnitude.*red 6/);
+});
+test('palette changes preserve geometry, marker order and age, and live pulses respect motion settings',()=>{
+ globalThis.document={querySelector:()=>null};
+ try{
+  const earth=Object.assign(Object.create(Earth.prototype),{eventGroup:new THREE.Group(),depthScale:1,container:{clientHeight:900},renderer:{getPixelRatio:()=>1},camera:{fov:35},glow:new THREE.Texture(),syncPresentation(){}});
+  const a={id:'a',lat:0,lon:120,mag:6,depth:350,time:100},b={...a,id:'b',mag:5.3,depth:12,time:200};
+  earth.setEvents([b,a],300);
+  for(const part of earth.eventGroup.children){
+    const {color,position}=part.geometry.attributes;
+    const before=position.array.slice(),alpha=color.itemSize===4?color.getW(0):null;
+    assert.equal(new THREE.Color().fromBufferAttribute(color,0).getHexString(),'ff365b');
+    earth.syncEventColors(part,'depth');
+    assert.equal(new THREE.Color().fromBufferAttribute(color,0).getHexString(),'b89aff');
+    assert.equal(new THREE.Color().fromBufferAttribute(color,color.count-1).getHexString(),'7ce4d1');
+    if(color.itemSize===4)assert.equal(color.getW(0),alpha);
+    assert.deepEqual(position.array,before);
+  }
+  const arrival=earth.points.geometry.attributes.arrival;
+  for(const flag of ['reduced','scientific']){
+    earth[flag]=true;earth.pulseArrivals([a,b]);earth[flag]=false;
+    assert.deepEqual([...arrival.array],[-2,-2]);
+  }
+  earth.pulseArrivals([b,a]);assert.equal(arrival.getX(0),0);assert.ok(Math.abs(arrival.getX(1)-.65)<1e-6);
+  earth.pulseArrivals([b]);assert.deepEqual([...arrival.array],[-2,0]);
+  earth.clear(earth.eventGroup);
+ }finally{delete globalThis.document;}
+});
 test('cinematic deep X-ray keeps linked watches clear and restores all others on exit',()=>{
  const earth=Object.assign(Object.create(Earth.prototype),{selected:{id:'a',depth:550},xray:true});
  assert.equal(earth.watchOpacity({sources:['a']}),1);
@@ -448,6 +488,9 @@ test('globe picking selects the visible watch and respects the Earth, filters an
   const back={...front,center:{lat:0,lon:90}};
   const frozen={...front,id:'ledger-id',validFrom:20,validUntil:30};
   earth.setForecasts([back,front,frozen],25);
+  assert.equal(earth.watchOpacity(back),1);
+  assert.ok(earth.watchOpacity(front)<1);
+  earth.scientific=true;assert.equal(earth.watchOpacity(front),1);earth.scientific=false;
   assert.equal(earth.field.material.uniforms.targetCount.value,2);
   assert.equal(earth.watchDisplayTime,25);
   assert.ok(earth.forecastGroup.children.some(child=>child.userData.forecast===frozen));

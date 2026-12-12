@@ -10,7 +10,13 @@
 
 ![SeismoSphere desktop interface showing a cinematic 3D Earth, live earthquake catalog, model watches and replay timeline](docs/images/live-earth-desktop.png)
 
-Use **Fly to…** to center the Americas, a region or a tectonic plate while keeping the current time and filters. Earthquake rings show relative magnitude and depth. A gold rim identifies an earthquake cited by a visible model watch. Select the earthquake and choose **Trace model paths** to inspect its link to the watch.
+Use **Fly to…** to center the Americas, a region or a tectonic plate while keeping the current time and filters. A gold rim identifies an earthquake cited by a visible model watch. Select the earthquake and choose **Trace model paths** to inspect its link to the watch. Overlapping watch areas fade in the cinematic view so their source earthquakes stay visible.
+
+### Reading the rings
+
+The surface view colors events by magnitude. Cyan marks values below M4, yellow starts at M4, orange at M5 and red at M6. The bands use the catalog value before rounding. Choose **Layers → Color by depth** to save a depth palette on this device. Scientific, X-ray and section views always use depth colors.
+
+Newly observed earthquakes pulse once in live view. Replay pulses follow the selected replay clock. These animations mark catalog arrivals. Ring sizes indicate relative magnitude and do not measure shaking distance. Reduced motion and Scientific mode suppress the pulses.
 
 The event browser opens with the newest observations first. Sort by magnitude, depth or priority and jump to any range of 100 results. Every page shares the same globe. Selecting a marker reveals the matching row.
 
@@ -49,6 +55,7 @@ Choose **Deep** in the events list and select an earthquake. The X-ray view conn
 
 ### Built for the smaller screen
 
+<img src="docs/images/live-earth-mobile.png" alt="SeismoSphere on a phone with magnitude rings and the live timeline" width="320">
 <img src="docs/images/model-watches-mobile.png" alt="SeismoSphere mobile interface with Earth visible above the model-watch sheet and bottom navigation" width="320">
 
 A focused watch sheet keeps the globe in view while providing magnitude filters, evidence selection and explicit forecast-freezing controls. The mobile layout has been checked in desktop browser emulation; physical-device acceptance remains in progress.
