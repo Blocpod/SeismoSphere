@@ -44,6 +44,10 @@ The route illustrates a hypothesis. The match score measures how closely the inp
 
 ### Explore the terrain around an epicenter
 
+Select an earthquake and choose **Explore 3D terrain**. Drag to turn the landscape, then move the slider or press **Sweep** to reveal nearby earthquakes from north to south. The orange ring marks the selected earthquake. Switch to **5×** or **10×** to bring out ridges and trenches while keeping earthquake depths at their reported scale.
+
+![A 320 km view of Southern California with raised terrain and 84 nearby earthquakes colored by depth](docs/images/local-terrain.png)
+
 Choose **Zoom to epicenter terrain** in the earthquake panel to see local ridges, coastal shelves and trenches. The nearest [NOAA ETOPO 2022](https://doi.org/10.25921/fd45-gt74) cell gives the surface elevation at one-arc-minute resolution. The global mesh and AI sample use the original nine-arc-minute grid. [Terrain sources and limits](docs/RELIEF.md)
 
 ![Southern California terrain, Pacific seafloor and earthquake markers on the regional globe](docs/images/regional-terrain.png)
@@ -163,7 +167,7 @@ The hash chain detects local alteration relative to its retained head. It is not
 
 ## Still required by the full brief
 
-Evaluation of Unreal / Cesium for the visual quality target; regional mesh displacement beyond the one-arc-minute surface shading and nine-arc-minute global relief; continuous overturned-branch topology, uncertainty volumes and multi-segment curved sections beyond the working Slab2 regional grids, contours and oblique Earth sections; canonical craton-route integration beyond the implemented Hasterok reference and global volcanic report coverage beyond the implemented static Smithsonian reference and refreshed USGS U.S. status feed, phase analysis and broader network acceptance beyond the working archive/SeedLink waveform inspector, and fault surfaces beyond mapped traces; an authenticated canonical Dutchsinse route map; region/completeness validation beyond the working diagnostics and temporal/spatial ETAS experiments; stress models; event-graph/transformer discovery and analogue models beyond the working weekly cell-graph count model; prospective calibration and skill significance; cross-provider identity reconciliation; physical acceptance of secure phone access; physical XR acceptance and full in-headset research workflows; deployment/installer hardening and sustained device testing. These are not represented by fake active controls or fabricated results. See [the acceptance checklist](docs/BUILD-STATUS.md).
+Evaluation of Unreal / Cesium for the visual quality target; higher-resolution global displacement beyond the local 3D terrain view and nine-arc-minute globe; continuous overturned-branch topology, uncertainty volumes and multi-segment curved sections beyond the working Slab2 regional grids, contours and oblique Earth sections; canonical craton-route integration beyond the implemented Hasterok reference and global volcanic report coverage beyond the implemented static Smithsonian reference and refreshed USGS U.S. status feed, phase analysis and broader network acceptance beyond the working archive/SeedLink waveform inspector, and fault surfaces beyond mapped traces; an authenticated canonical Dutchsinse route map; region/completeness validation beyond the working diagnostics and temporal/spatial ETAS experiments; stress models; event-graph/transformer discovery and analogue models beyond the working weekly cell-graph count model; prospective calibration and skill significance; cross-provider identity reconciliation; physical acceptance of secure phone access; physical XR acceptance and full in-headset research workflows; deployment/installer hardening and sustained device testing. These are not represented by fake active controls or fabricated results. See [the acceptance checklist](docs/BUILD-STATUS.md).
 
 ## Data and privacy
 

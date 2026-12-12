@@ -404,7 +404,53 @@ dialog .dialog-heading{background:linear-gradient(135deg,#17344afa,#0b1e30fa);ba
 .catalog-event .secondary {min-height:40px;padding:6px 9px}
 .event-view>* {flex:1}
 .event-view #inspect-depth {color:#8eeaff}
-#inspect-terrain {margin-bottom:8px;color:#aff2ff;min-height:44px}
+#inspect-terrain,#terrain-block {margin-bottom:8px;color:#aff2ff;min-height:44px}
+#terrain-block {background:linear-gradient(120deg,#226287a3,#12416d99);border-color:#81d6ff66}
+#terrain-inspector {margin:auto;width:min(1020px,96vw);max-width:100%;max-height:96dvh;padding:0;overflow:auto;color:#eaf7ff;background:linear-gradient(145deg,#122d45ed,#051221f5 54%,#12344aee);border:1px solid #91dfff56;border-radius:22px}
+#terrain-inspector[open] {display:flex;flex-direction:column}
+#terrain-inspector header,#terrain-inspector footer,.terrain-controls {padding:12px 20px;flex-shrink:0}
+#terrain-inspector header {display:flex;align-items:center;justify-content:space-between;gap:8px}
+#terrain-inspector header small {font-size:10px;letter-spacing:1.6px;color:#88ddff}
+#terrain-inspector h2 {margin:4px 0 0;font-size:clamp(16px,2vw,22px);letter-spacing:.2px}
+.terrain-controls {display:flex;align-items:center;gap:8px;border-top:1px solid #aaddff20;padding-block:7px;flex-wrap:wrap}
+.terrain-controls :is(button,select) {min-height:44px;color:#dbf0ff;font-size:13px;padding:6px 14px;border-radius:12px;border:1px solid #81ddff45;background:#092036}
+.terrain-controls [aria-pressed=true] {background:linear-gradient(140deg,#286082,#163d55);border-color:#8de3ff94;color:white}
+.terrain-controls label {display:flex;align-items:center;gap:7px;margin:0;color:#aecada;font-size:12px}
+.terrain-controls [data-home] {margin-left:auto}
+.terrain-view {height:min(58dvh,570px);min-height:260px;flex:none;position:relative;background:radial-gradient(ellipse at 50% 40%,#123e54,#051728 59%,#030b15);border-block:1px solid #86daff40;overflow:hidden}
+.terrain-view canvas {width:100%;height:100%;display:block;touch-action:none}
+.terrain-view canvas:focus-visible {outline:2px solid #9beaff;outline-offset:-3px}
+.terrain-view>div,.terrain-north {position:absolute;font-size:12px;line-height:1.5;color:#cdeaff;pointer-events:none;text-shadow:0 1px 4px #000}
+.terrain-summary {left:15px;top:12px}
+.terrain-loading {top:45%;left:10%;width:80%;text-align:center}
+.terrain-source {transform:translate(20px,12px);background:#061829ed;border:1px solid #ffbe795e;border-radius:12px;padding:7px 12px;box-shadow:0 6px 20px #0004}
+.terrain-source b {display:block;color:#ffd699;font-size:13px}
+.terrain-source.outside:before {display:none}
+.terrain-view .terrain-help {bottom:13px;right:16px;color:#adc8dc;font-size:11px}
+.terrain-key:not([hidden]) {display:flex;gap:14px;font-size:12px;flex-wrap:wrap}
+.terrain-source:before {content:"";position:absolute;left:-17px;top:-6px;width:20px;height:1px;background:#ffc482;transform:rotate(40deg)}
+.terrain-north {right:15px;top:15px;border-radius:50%;width:42px;height:42px;border:1px solid #a3e3ff57;text-align:center;line-height:22px;background:#021327b3}
+.terrain-north:after {content:"";position:absolute;left:17px;top:16px;width:6px;height:16px;background:#92e2ff;clip-path:polygon(50% 0,100% 100%,50% 75%,0 100%)}
+.terrain-scale {bottom:13px;left:16px;border-bottom:2px solid #9ee6ff;text-align:center;white-space:nowrap}
+#terrain-inspector footer {font-size:13px;line-height:1.55;color:#bbd3e3}
+.terrain-slice {display:flex;align-items:center;gap:12px;margin-bottom:5px}
+.terrain-slice input {flex:1;accent-color:#7adfff;height:44px;min-width:0;margin:0}
+.terrain-slice button {min-height:44px;width:76px;border-radius:12px}
+.terrain-slice button[hidden] {display:none}
+.terrain-slice output {min-width:98px;text-align:right;font-size:12px;font-variant-numeric:tabular-nums}
+#terrain-inspector .terrain-count {color:#9ae6ff;font-weight:600}
+#terrain-inspector summary {padding:7px 0;cursor:pointer}
+#terrain-inspector details p {margin:0 0 10px}
+@media(max-width:560px){
+ #terrain-inspector header,#terrain-inspector footer,.terrain-controls {padding:10px 12px}
+ .terrain-view {height:clamp(260px,44dvh,460px)}
+ .terrain-view .terrain-help {top:34px;left:15px;bottom:auto}
+ .terrain-controls {gap:5px;display:grid;grid-template-columns:1fr 1.4fr 1fr 1fr}
+ .terrain-controls :is(button,select) {padding:5px 2px;width:100%;font-size:11px}
+ .terrain-controls label {font-size:0;gap:0}
+ .terrain-source {transform:translate(-50%,22px);padding:5px 8px;white-space:nowrap}
+ .terrain-source:before {left:50%;top:-15px;width:1px;height:14px;transform:none}
+}
 #terrain-reading {margin:0 0 10px;color:#b8d9ee;font-size:12px;line-height:1.5}
 .close-terrain :is(.panel,.compact-toolbar,#command-form,.scene-inspector>div,.scene-inspector>section) {
   background-color:rgba(2,15,30,.78);

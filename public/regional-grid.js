@@ -2,6 +2,25 @@ export const tileSize=900,span=15;
 export const sourceHash='9d27d4b8ea8e76977e2988bca667d7c8fa68b927355feffcddd6b4875a7fd08e';
 export const tileListHash='72a3b9ae154c21a97567390496e0f93efb9727b105e9333bb320015c6c2c1c41';
 export const regionalSource='https://www.ngdc.noaa.gov/mgg/global/relief/ETOPO2022/data/60s/60s_surface_elev_gtif/ETOPO_2022_v1_60s_N90W180_surface.tif';
+const base='/assets/regional-60s/';
+export async function regionalManifest(signal){
+ const res=await fetch(base+'manifest.json',{signal});
+ if(!res.ok)throw new Error('Regional data unavailable');
+ return verifyRegionManifest(await res.json());
+}
+export async function loadTiles(ids,manifest,cache,signal){
+ const missing=ids.filter(id=>!cache.has(id));
+ async function worker(){
+   while(missing.length){
+     const id=missing.shift();
+     const tile=await decodeTile(await fetch(base+id+'.gz',{signal}),manifest.hashes[id]);
+     signal.throwIfAborted();
+     cache.set(id,tile);
+   }
+ }
+ await Promise.all([worker(),worker()]);
+ signal.throwIfAborted();
+}
 const wrap=x=>(x%24+24)%24;
 
 // A 3 × 3 window keeps adjacent samples contiguous across the date line.

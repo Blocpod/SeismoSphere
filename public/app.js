@@ -41,6 +41,7 @@ import {Volcanoes} from './volcanoes.js';
 import {Cratons} from './cratons.js';
 import {Geodesy} from './gnss.js';
 import {Relief} from './relief.js';
+import {openTerrain} from './terrain-inspector.js';
 import {setupWorkbench} from './workbench.js';
 import {setupSpatialView} from './spatial-view.js';
 import {setupSonification} from './sonification.js';
@@ -384,12 +385,13 @@ function selectEvent(e,pointIds=[]){
  </section>
  <div class="event-view"><button id="inspect-depth" class="secondary"></button><select id="inspect-scale" aria-label="Globe depth scale">${$('#depth-scale').innerHTML}</select></div>
  <p id="event-projection" role="status"></p>
- ${earth.relief?'<button id="inspect-terrain" class="secondary full">Zoom to epicenter terrain</button><p id="terrain-reading" role="status" class="watch-note" hidden></p>':''}
+ ${earth.relief?'<button id="terrain-block" class="secondary full">Explore 3D terrain ↗</button><button id="inspect-terrain" class="secondary full">Zoom to epicenter terrain</button><p id="terrain-reading" role="status" class="watch-note" hidden></p>':''}
  <button class="secondary full" id="end-inspection">Clear selection</button>`:depthRuler(e.depth)}
  <p class="muted">Catalog ID · ${esc(e.sourceId)} · ${esc(e.status)}<br>Observed here · ${date(e.observedAt)}</p></div>
  <div class="selection-actions">${earth?'<button id="event-replay" class="secondary">Replay at event time</button>':''}${earth&&Number.isFinite(e.observedAt)?'<button id="event-observed-replay" class="secondary">Replay when observed here</button>':''}<button id="event-cascade" class="secondary">Trace model paths</button><button id="event-radial" class="secondary">Inspect radial spacing</button>${e.url&&/^https:\/\/earthquake\.usgs\.gov\//.test(e.url)?`<a class="secondary" href="${esc(e.url)}" target="_blank" rel="noreferrer">USGS event ↗</a>`:''}</div>`);$('#event-radial').onclick=()=>earth?.radialSpacing?.open(e);$('#event-cascade').onclick=()=>{if(!state.analysis)return toast(loading?'Model watches are still loading.':'Refresh to load model watches.');const f=visibleWatches().find(f=>f.sources.includes(e.id))??state.analysis.candidates.find(f=>f.sources.includes(e.id));if(f)selectForecast(f);else toast('This event has no candidate under the current corridor and trigger rules.');};const replay=$('#event-replay'),observedReplay=$('#event-observed-replay');
  updatePointChoices();
  const terrain=$('#inspect-terrain');
+ if(terrain)$('#terrain-block').onclick=()=>openTerrain(earth,e,visibleEvents(),state.asOf);
  if(terrain)terrain.onclick=async()=>{
    terrain.disabled=true;
    const note=$('#terrain-reading');

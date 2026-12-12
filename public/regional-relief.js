@@ -1,7 +1,5 @@
 import * as THREE from 'three';
-import {regionAt,regionSample,decodeTile,packRegion,regionalSource,sourceHash,verifyRegionManifest} from './regional-grid.js';
-
-const base='/assets/regional-60s/';
+import {regionAt,regionSample,loadTiles,packRegion,regionalSource,sourceHash,regionalManifest} from './regional-grid.js';
 const fragment=`
   uniform sampler2D regionalGrid;
   uniform vec2 regionalOrigin;
@@ -66,25 +64,11 @@ export class RegionalRelief{
  }
  report(text){if(this.status.textContent!==text)this.status.textContent=text;}
  async load(region,signal){
-   if(!this.manifest){
-     const res=await fetch(base+'manifest.json',{signal});
-     if(!res.ok)throw new Error('Regional data unavailable');
-     this.manifest=await verifyRegionManifest(await res.json());
-   }
+   this.manifest??=await regionalManifest(signal);
    // Limit simultaneous decompression on phones. Keep only overlapping tiles
    // as the camera crosses a boundary.
    for(const id of this.cache.keys())if(!region.ids.includes(id))this.cache.delete(id);
-   const missing=region.ids.filter(id=>!this.cache.has(id));
-   const worker=async()=>{
-     while(missing.length){
-       const id=missing.shift();
-       const tile=await decodeTile(await fetch(base+id+'.gz',{signal}),this.manifest.hashes[id]);
-       signal.throwIfAborted();
-       this.cache.set(id,tile);
-     }
-   };
-   await Promise.all([worker(),worker()]);
-   signal.throwIfAborted();
+   await loadTiles(region.ids,this.manifest,this.cache,signal);
    if(this.earth.onRecordingFrame)return;
    const texture=new THREE.DataTexture(packRegion(region.ids.map(id=>this.cache.get(id))),2700,2700,THREE.RGFormat);
    texture.minFilter=texture.magFilter=THREE.LinearFilter;

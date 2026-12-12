@@ -1,5 +1,17 @@
 # Terrain and bathymetry
 
+## Local 3D terrain
+
+**Explore 3D terrain** opens a separate, rotatable view centered on the selected event. It uses the verified regional tiles described below. **Cutaway** switches between a slice through the epicenter and the full surface. Drag the slider to move the cut from north to south. **Sweep** animates the same spatial cut, with pause and resume controls. With reduced motion enabled, use the slider. The sweep keeps time fixed.
+
+The block starts at 320 km across and widens for deeper events. Each of its 181 × 181 vertices takes the nearest ETOPO elevation at that location. A local azimuthal equidistant projection preserves surface distances from the epicenter. The source panel reports vertex spacing. The scale bar measures horizontal distance parallel to the screen. The grid on the sides marks depth and conveys no geological layering.
+
+The selected event stays visible even when the cut moves past it. Other points come from the filtered catalog at opening time and appear through the retained terrain down to the bottom of the block. The count compares those visible with all nearby earthquakes in the footprint. Geological context and earthquake depths use a shared visual zero. Catalog depth datums can differ from EGM2008. Exaggeration changes terrain heights and seafloor depths only. Use 1× for comparisons, especially offshore.
+
+Drag or use arrow keys to rotate. Pinch, scroll or use + and − to zoom. Home resets the camera. **Reset** also restores the epicenter cut and 1× terrain. Close with Escape or the × button to return to the globe.
+
+![Mobile view of a 601.7 km deep earthquake south of Fiji with the cut at the epicenter](images/local-terrain-mobile.png)
+
 ## Regional surface detail
 
 Select an earthquake and choose **Zoom to epicenter terrain**. The panel reports the nearest one-arc-minute ETOPO cell, including its coordinates. Elevation is in metres relative to EGM2008. The earthquake retains its catalog depth and position. Use **Layers → Terrain & seafloor** to switch regional detail off, inspect a coordinate or visit a preset.
