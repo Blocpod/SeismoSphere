@@ -1,3 +1,4 @@
+import {sceneBitmap} from './scene-bitmap.js';
 import * as THREE from 'three';
 import {eventDestinations} from './surface-markers.js';
 import {previewTerrain} from './terrain-profile.js';
@@ -43,19 +44,9 @@ function draw(earth,canvas,event,plan,slab){
  camera.left=center.x-half*w/h;camera.right=center.x+half*w/h;
  camera.bottom=center.y-half;camera.top=center.y+half;
  camera.updateProjectionMatrix();
- const target=new THREE.WebGLRenderTarget(w,h,{colorSpace:renderer.outputColorSpace,internalFormat:'RGBA8'});
- target.isXRRenderTarget=true;
- const prev=renderer.getRenderTarget(),bytes=new Uint8Array(w*h*4);
- try{
-   renderer.setRenderTarget(target);renderer.render(scene,camera);
-   renderer.readRenderTargetPixels(target,0,0,w,h,bytes);
- }finally{
-   renderer.setRenderTarget(prev);target.dispose();
-   scene.traverse(obj=>{obj.geometry?.dispose();obj.material?.dispose();});
- }
- const ctx=canvas.getContext('2d'),image=ctx.createImageData(w,h);
- for(let y=0;y<h;y++)image.data.set(bytes.subarray((h-y-1)*4*w,(h-y)*4*w),y*4*w);
- ctx.putImageData(image,0,0);
+ try{sceneBitmap(renderer,canvas,scene,camera);}
+ finally{scene.traverse(obj=>{obj.geometry?.dispose();obj.material?.dispose();});}
+ const ctx=canvas.getContext('2d');
  function project(p){
    const v=p.clone().project(camera);
    return [(1+v.x)*w/2,(1-v.y)*h/2];

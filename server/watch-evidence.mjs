@@ -3,7 +3,7 @@ import {DAY,distance} from './geo.mjs';
 
 // Resolve a single immutable snapshot or in-memory analysis. Never rebuild
 // a missing input from the current (potentially revised) catalog.
-export function watchEvidence(query,{store,drafts,boundaries}){
+export function watchInputs(query,{store,drafts}){
  const {forecastId,analysisId,key}=query;
  if(!key||!!forecastId===!!analysisId)throw Error('Choose one watch and its original analysis.');
  let watch,events,config,mode;
@@ -25,12 +25,19 @@ export function watchEvidence(query,{store,drafts,boundaries}){
    ({events,config,mode}=draft);
  }
  if(watch.engine!=='DS'||!Array.isArray(watch.factors))throw Error('This comparison has no DS rule score.');
- const {asOf,center,radiusKm}=watch,provider=watch.catalogProvider??config.catalogProvider??'USGS';
+ const provider=watch.catalogProvider??config.catalogProvider??'USGS';
+ const strict=['strict','prospective','strict-prospective-protocol'].includes(mode);
+ return {watch,events,config,mode,provider,strict};
+}
+
+export function watchEvidence(query,{store,drafts,boundaries}){
+ const {forecastId,analysisId,key}=query;
+ const {watch,events,config,mode,provider,strict}=watchInputs(query,{store,drafts});
+ const {asOf,center,radiusKm}=watch;
  const start=asOf-config.lookbackDays*DAY;
  if(!Number.isFinite(start)||start>asOf)throw Error('Original lookback unavailable.');
  const ids=new Set(watch.factors.flatMap(f=>f.evidence??[]));
  const matches=new Map();
- const strict=['strict','prospective','strict-prospective-protocol'].includes(mode);
  let strongest=null,localCount=0;
  for(const e of events){
    if(e.type!=='earthquake'||e.status==='deleted'||e.provider&&e.provider!==provider||

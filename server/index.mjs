@@ -27,6 +27,7 @@ import {VolcanoStatus,volcanoStatusEvidence} from './volcano-status.mjs';
 import {volcanoHistory} from './volcano-history.mjs';
 import {volcanoQuestion} from './volcano-question.mjs';
 import {watchEvidence} from './watch-evidence.mjs';
+import {watchAnalogues} from './watch-analogues.mjs';
 import {slabSurfaces,slabSource,slabSample} from './slab-surfaces.mjs';
 import {crustSample,crustProfile} from './crust.mjs';
 import http from 'node:http';
@@ -258,6 +259,8 @@ const handler=async(req,res)=>{
       const draft=drafts.get(q.get('analysisId'));
       return send(res,200,earlierField(draft,numberParam(q,'hours',null),{store,routeHistory,boundaries}));
     }
+    if(p==='/api/watch-analogues'&&req.method==='GET')
+      return send(res,200,watchAnalogues(Object.fromEntries(q),{store,drafts}));
     if(p==='/api/watch-evidence'&&req.method==='GET')
       return send(res,200,watchEvidence(Object.fromEntries(q),{store,drafts,boundaries}));
     if(p==='/api/analysis'){

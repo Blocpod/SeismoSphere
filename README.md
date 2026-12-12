@@ -44,6 +44,16 @@ For a frozen watch, the inspector checks the saved record and catalog snapshot b
 
 ![A 400 km watch over the Ceram Sea with its score and a measured PB2002 reference sample](docs/images/watch-score.png)
 
+### Has this configuration happened before?
+
+Select a two-source geodesic midpoint watch and choose **Compare history**, or ask the question above. The two views use the same map scale. **Tilt 3D** changes both camera angles together. A and B mark the earlier and later earthquakes. The cyan circle shows the watch radius around each pair’s own midpoint.
+
+![Two earthquake pairs on shaded seafloor maps, with a historical midpoint south of Fiji and a daily playback control](docs/images/historical-pairs.png)
+
+**Play** steps through the historical window. Select **All pairs** to continue through the ranked matches. Mint markers identify a quake within the watch’s magnitude range. Lavender marks an example outside it. **Daily observations** gives the full daily counts and one example per active day. The replay leaves Live Earth and the forecast ledger unchanged.
+
+The search compares each source’s magnitude and depth, the distance between sources and the time between them. It ranks up to 50 pairs before counting subsequent earthquakes. These are retrospective examples from the retained catalog. Coverage varies, and the counts cannot establish earthquake probabilities.
+
 ### Compare model paths on Earth
 
 In **Model watches**, choose **Compare paths by source** and select an earthquake. The globe fits the source and its linked targets together. A numbered pin, colored path and score identify each target. Hover or focus a row to isolate its path. Select the pin or row to open the full reasoning.

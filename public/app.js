@@ -10,6 +10,7 @@ import {setupWatchMaps} from './watch-map.js';
 import {forecastSources,forecastRoutes,replaySources,watchLayout,watchDiagram} from './forecast-sources.js';
 import {measureWatch,coveringWatches} from './watch-geometry.js';
 import {watchReasoning,scoreSteps} from './watch-reasoning.js';
+import {openWatchHistory} from './watch-history.js';
 import {branchCopilot,comparisonRequest,sameComparison} from './branch-copilot.js';
 import {compareBranches,branchSources} from './branch-map.js';
 import {showDeepContext,sourceWatches,refreshedTarget} from './deep-context.js';
@@ -915,6 +916,7 @@ function selectForecast(f,{replayed=false,framePath=false,pick=null,compareAt=nu
    ${earth?'<button class="secondary" id="watch-target">View target</button>':''}
    ${earth&&path?'<button class="secondary" id="watch-trace">Trace path</button>':''}
    ${earth&&path?'<button class="secondary" id="watch-flight">Fly path</button>':''}
+   ${hasScore&&f.kind==='midpoint'&&(f.id||f.previewAnalysisId)&&!state.future?'<button class="secondary" id="watch-history">Compare history</button>':''}
   </div>
   <p id="watch-snapshot" class="watch-note" ${f.asOf===state.asOf?'hidden':''}>Background catalog has a different cutoff. The selected watch retains its original inputs.</p>
   ${watchDiagram(f,layout)}
@@ -1041,6 +1043,8 @@ function selectForecast(f,{replayed=false,framePath=false,pick=null,compareAt=nu
  if($('#watch-explain'))$('#watch-explain').onclick=()=>explain('Explain this selected watch using its retained source observations and contributing rules.');
  if($('#watch-challenge'))$('#watch-challenge').onclick=()=>explain('What argues against this selected watch? Explain its retained objections and evidence limitations.');
  const replay=$('#watch-replay');if(replay)replay.onclick=()=>replayWatchSource(f,replaySources(f),0);
+ const history=$('#watch-history');
+ if(history)history.onclick=()=>openWatchHistory(f,earth,api,{region:watchMaps.region});
  const reasoning=$('#watch-reasoning');
  if(reasoning)reasoning.begin=watchReasoning(reasoning,f,{
    api,sources:sources.map(s=>s.event),
@@ -1189,6 +1193,11 @@ $('#watch-magnitude').onchange=e=>applyWorkspaceCommand(e.target.value?{type:'wa
 $('#watch-filter-reset').onclick=()=>{applyWorkspaceCommand({type:'watches',reset:true});$('#watch-magnitude').value='';};
 async function ask(message){
  if(!message.trim())return;
+ if(state.selectedForecast&&$('#watch-history')&&/^(?:please\s+)?(?:has this configuration happened before|(?:show|compare)(?: me)? (?:historical analogues|historical pairs|past configurations))[.!?]?$/i.test(message.trim())){
+   $('#command-input').value='';$('#chat-panel').hidden=true;
+   $('#watch-history').click();
+   return;
+ }
  if(state.selectedForecast&&$('#watch-reasoning')?.begin&&/^(?:please\s+)?(?:explain|show (?:me )?(?:the )?(?:score|reasoning|score breakdown))(?: (?:this|the selected)(?: watch| forecast)?)?[.!?]?$/i.test(message.trim())){
    if(earth?.mobile)$('[data-mobile="earth"]').click();
    $('#command-input').value='';$('#chat-panel').hidden=true;
@@ -1197,6 +1206,10 @@ async function ask(message){
    return;
  }
  const command=workspaceCommand(message,Array.from($$('#camera-destination optgroup option'),o=>o.label));
+ if(command?.type==='analogueReplay'&&state.selectedForecast&&$('#watch-history')){
+   $('#command-input').value='';$('#chat-panel').hidden=true;
+   return openWatchHistory(state.selectedForecast,earth,api,{region:watchMaps.region,playAll:true});
+ }
  if(command)return applyWorkspaceCommand(command,message);
  const submit=$('#command-submit');
  if(submit.disabled){toast('The copilot is still answering your previous question.');return;}

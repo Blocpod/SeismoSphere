@@ -6,6 +6,14 @@ The goal remains active. Do not describe this research build as the complete six
 
 ## Verified implementation
 
+### Midpoint history and globe optics
+
+**Compare history** and **Has this configuration happened before?** use the selected geodesic midpoint watch’s two source revisions. The search reads the original analysis or verified frozen snapshot and matches earlier pairs by ordered magnitude, depth, spacing and timing. Each historical interval ends before the earlier watch source. The ranking excludes outcomes. The inspector compares both regions at a common scale, shades the seafloor with the loaded relief grid and plays daily examples through the actual configured window. The existing neural single-event search remains available separately.
+
+The comparison is descriptive. The historical windows may overlap and share subsequent events. They use the catalog available at the selected watch’s cutoff, so revised data and regional gaps can affect results. The screen exposes the tolerances. It does not reconstruct a historical prospective watch, validate corridors or change model scores.
+
+The main globe adds beveled highlights to resolved earthquake rings and stationary light and shadow to PB2002 traces. The lighting check exercises the Americas and Pacific in Edge and mobile WebKit, including the ring detail switch and selection at the outer edge. The launch check covers refresh, saved data and reconnect. The automated suite passed 468 tests.
+
 ### Earthquake peaks and replay
 
 The timeline keeps the strongest earthquake and the deepest earthquake over 300 km in each loaded bin. It ranks tied measurements by newest origin time. The markers use actual origin times and avoid the time shortcuts. The picker includes all qualifying bins, including those omitted from the rail for space. Its terrain preview uses the local elevation grid. The origin and local receipt actions share the catalog replay path and select the revision returned at the chosen cutoff. The mobile inspection sheet includes a direct **Go live** action.

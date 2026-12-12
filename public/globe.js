@@ -876,11 +876,11 @@ export class Earth {
     geometry.setIndex(indices);
     const uniforms={
       viewport:{value:new THREE.Vector4()},tint:{value:new THREE.Color(color)},alpha:{value:opacity},
-      width:{value:1},cinematic:{value:false},clock:{value:-1},converge:{value:!!flow?.converge},reveal:{value:1},
+      width:{value:1},cinematic:{value:false},plate:{value:false},clock:{value:-1},converge:{value:!!flow?.converge},reveal:{value:1},
       network:{value:false},travel:{value:-1},leg:{value:new THREE.Vector2(flow?.from??0,flow?.to??1)}
     };
     const material=new THREE.ShaderMaterial({
-      defines:spans.length?{CORRIDOR:1}:{},
+      defines:spans.length?{CORRIDOR:1}:!flow?{STATIC_TRACE:1}:{},
       uniforms,transparent:true,opacity,depthWrite:false,side:THREE.DoubleSide,forceSinglePass:true,clipping:true,
       vertexShader:`
         #include <clipping_planes_pars_vertex>
@@ -910,7 +910,7 @@ export class Earth {
         #include <clipping_planes_pars_fragment>
         uniform vec3 tint;
         uniform float alpha,clock,reveal,width,travel;
-        uniform bool cinematic,converge,network;
+        uniform bool cinematic,converge,network,plate;
         #ifdef CORRIDOR
           varying vec2 leg;
         #else
@@ -961,6 +961,19 @@ export class Earth {
           #endif
           float glyph=max(chevron,node);
           vec3 light=mix(tint,vec3(1.0),max(pulse*0.88*core,glyph*0.65));
+          #ifdef STATIC_TRACE
+            // Stationary optical edges keep reference lines distinct from
+            // moving pressure paths. Only plate meshes opt into this pass.
+            if(cinematic&&plate){
+              float hot=1.-smoothstep(.04,.085+edge,r);
+              core=1.-smoothstep(.12,.19+edge,r);
+              float skirt=exp(-5.4*r*r);
+              float trench=1.-smoothstep(.24,.34+edge,r);
+              glow=.38*skirt+.29*trench;
+              light=mix(tint*.72,vec3(.001,.006,.022),trench*(1.-core));
+              light=mix(light,mix(tint*1.4,vec3(1.),.37*hot),core);
+            }
+          #endif
           #ifdef CORRIDOR
             light=mix(vec3(0.0,0.08,0.42),light,clamp(core+glyph+pulse*0.6,0.0,1.0));
             light=mix(light,vec3(0.86,1.0,1.0),head);
@@ -979,10 +992,12 @@ export class Earth {
     mesh.onBeforeRender=renderer=>{
       renderer.getCurrentViewport(uniforms.viewport.value);
       uniforms.cinematic.value=!this.scientific;
+      uniforms.plate.value=!!mesh.userData.plateTrace&&!this.capturing;
       uniforms.network.value=!!flow&&!flow.flight&&!flow.ruler&&this.pathNetwork!==false&&!this.scientific;
       const highlight=mesh.userData.sourceHighlight||mesh.userData.inspection||this.previewing(mesh.userData.watch);
       const compact=flow&&!highlight&&!this.capturing&&!this.xray&&!this.spatialView?.active?this.orbitalScale??1:1;
-      const size=(uniforms.network.value?(highlight?9.5:spans.length?7.8:6.8):highlight?8.5:flow?5.0:4.2)*compact;
+      const traceWidth=uniforms.plate.value?(mesh.userData.plateTrace==='subduction'?6.8:5.1):4.2;
+      const size=(uniforms.network.value?(highlight?9.5:spans.length?7.8:6.8):highlight?8.5:flow?5.0:traceWidth)*compact;
       uniforms.width.value=(this.scientific?3.8:size)*(this.capturing?1:renderer.getPixelRatio());
       uniforms.clock.value=flow&&!flow.ruler&&!this.scientific&&!this.reduced?
         (flow.flight?uniforms.travel.value:((this.flowClock??0)+(flow.offset??0))%1):-1;
@@ -1425,6 +1440,22 @@ export class Earth {
               color+=saturated*aura*(.65+catchlight);
               alpha=max(alpha,aura*.64);
               color=mix(color,highlight,catchlight*line*lens.w*.55);
+              // Resolve a curved glass cross-section only where the torus
+              // spans enough pixels. A reflected strip tracks the same
+              // slow light as the moving specular highlight on the rim.
+              float detail=accent*(1.-smoothstep(.035,.085,width));
+              if(detail>.0){
+                float u=clamp((orbit-.32)/(.016+.85*width),-1.,1.);
+                float arch=sqrt(max(0.,1.-u*u));
+                float reflected=max(0.,arch*.64+u*dot(radial,lens.xy)*.76);
+                float bevel=pow(reflected,12.);
+                vec3 band=mix(saturated*.39,tint*1.8,arch);
+                band=mix(band,highlight,.9*bevel+.1*catchlight);
+                color=mix(color,band,detail*rim);
+                float caustic=exp(-42.*abs(orbit-.267))*detail;
+                color+=saturated*caustic*(.42+.58*lobe);
+                alpha=max(alpha,caustic*.55);
+              }
             }
             float preserve=max(sphere,step(0.0,phase)*(1.0-step(1.0,phase)));
             alpha*=mix(0.09,1.0,max(clarity,preserve));
