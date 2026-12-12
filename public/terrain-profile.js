@@ -22,7 +22,7 @@ export function terrainFrame(center){
    const k=radius*Math.atan2(d,c)/d;
    return {x:x*k,z:z*k};
  }
- return {location,project};
+ return {location,project,radial,east,north};
 }
 
 // Smaller fault blocks oversample the 1′ grid. Accumulate bilinear weights

@@ -3,6 +3,7 @@ import {OrbitControls} from '/vendor/OrbitControls.js';
 import {regionalManifest,loadTiles} from './regional-grid.js';
 import {terrainPlan,fillTerrain,terrainObservations} from './terrain-profile.js';
 import {faultSummary} from './fault-surface.js';
+import {crustControls,cutFaceMaterial} from './terrain-crust.js';
 import {eventColor,eventKeys} from './event-colors.js';
 
 const html=`
@@ -12,6 +13,7 @@ const html=`
    <button class="secondary" data-cut aria-pressed="true">Cutaway</button>
    <label>Terrain <select aria-label="Terrain height"><option value="1">1× true</option><option value="5">5× raised</option><option value="10">10× raised</option></select></label>
    <button class="secondary" data-near aria-pressed="true">Nearby</button>
+   <button class="secondary" data-crust aria-pressed="false" title="Show CRUST1.0 layers on the cut faces">Crust</button>
    <button class="secondary" data-home>Reset</button>
  </div>
  <div class="terrain-view">
@@ -30,6 +32,16 @@ const html=`
    <input type="range" min="1" aria-label="Cut face from north to south" disabled>
    <output></output>
  </div>
+ <div class="crust-state" role="status"></div>
+ <section class="crust-probe" hidden>
+   <label>Probe <input type="range" aria-label="Probe the cut face from west to east"></label>
+   <output></output>
+   <details><summary></summary>
+     <ul></ul>
+     <p>The dashed probe samples the moving cut face. Tap the terrain to move both sliders. The orange line marks the crust–mantle boundary (Moho). Depths are relative to sea level, with negative values above it. The column includes layers outside the block.</p>
+     <a href="https://igppweb.ucsd.edu/~gabi/crust1.html" target="_blank" rel="noreferrer">Laske, Ma, Masters and Pasyanos (2013) · CRUST1.0 ↗</a>
+   </details>
+ </section>
  <div class="terrain-count"></div>
  <div class="terrain-key" hidden></div>
  <div class="terrain-note"></div>
@@ -83,10 +95,10 @@ export function openTerrain(earth,event,events,cutoff){
    signal.throwIfAborted();
    if(plan.interpolate)for(let i=0;i<heights.length;i++)heights[i]=Math.round(heights[i]);
    const received=Date.parse(manifest.receivedAt)>cutoff?' This terrain reference was received after the displayed catalog cutoff.':'';
-   find('details p').textContent=`NOAA ETOPO 2022 · 1′ cells${plan.interpolate?", bilinearly interpolated":""}, rounded to metres relative to EGM2008. Local azimuthal equidistant projection, ${plan.spacing.toFixed(2)} km between mesh vertices. The exposed surface includes seafloor. Zero is a shared visual reference. Catalog depth may use a different datum. The block sides show depth only. Nearby points follow the active filters at ${new Date(cutoff).toISOString()}.${received}`;
-   if(event.volcano)find('details p').textContent+=' The triangle marks the source coordinates on the sampled terrain. The grid may smooth the summit. Nearby earthquakes do not establish a volcanic cause.';
-   if(fault)find('details p').textContent+=' Projection adapted from GEM, Styron & Pagani (2020), 2021-06-24 revision, CC BY-SA 4.0. The white trace is assumed at datum. Each segment dips independently toward the indicated side between the preferred seismicity limits. Bends may leave gaps or overlaps. Distances use the full model, including hidden panels. Proximity cannot identify a causative fault.'+(fault.omitted?' Segments without a clear dip side omitted: '+fault.omitted+'.':'');
-   dispose=drawBlock({view,find,event,nearby,heights,plan,scientific:earth.scientific,reduced:earth.reduced});
+   find('footer > details p').textContent=`NOAA ETOPO 2022 · 1′ cells${plan.interpolate?", bilinearly interpolated":""}, rounded to metres relative to EGM2008. Local azimuthal equidistant projection, ${plan.spacing.toFixed(2)} km between mesh vertices. The exposed surface includes seafloor. Zero is a shared visual reference. Catalog depth may use a different datum. Crust displays static one-degree CRUST1.0 averages. Each column stops at the visible terrain. Gaps above the model retain the depth grid. Terrain exaggeration moves only the top, so compare layers at 1×. Nearby points follow the active filters at ${new Date(cutoff).toISOString()}.${received}`;
+   if(event.volcano)find('footer > details p').textContent+=' The triangle marks the source coordinates on the sampled terrain. The grid may smooth the summit. Nearby earthquakes do not establish a volcanic cause.';
+   if(fault)find('footer > details p').textContent+=' Projection adapted from GEM, Styron & Pagani (2020), 2021-06-24 revision, CC BY-SA 4.0. The white trace is assumed at datum. Each segment dips independently toward the indicated side between the preferred seismicity limits. Bends may leave gaps or overlaps. Distances use the full model, including hidden panels. Proximity cannot identify a causative fault.'+(fault.omitted?' Segments without a clear dip side omitted: '+fault.omitted+'.':'');
+   dispose=drawBlock({view,find,event,nearby,heights,plan,signal,scientific:earth.scientific,reduced:earth.reduced});
    for(const control of dialog.querySelectorAll('.terrain-controls :is(button,select)'))control.disabled=false;
    status.hidden=true;
  }
@@ -139,7 +151,7 @@ function drawProjection(scene,renderer,fault,step){
  return {plane,distance};
 }
 
-function drawBlock({view,find,event,nearby,heights,plan,scientific,reduced}){
+function drawBlock({view,find,event,nearby,heights,plan,signal,scientific,reduced}){
  const {steps,stride,width,spacing}=plan,mid=steps/2,volcano=event.volcano,fault=event.fault;
  const deepest=heights.reduce((min,h)=>Math.min(min,h),0);
  const bottom=Math.max(width*.22,(fault?.lower??event.depth??0)+width*.09,-deepest*.01+width*.025);
@@ -184,19 +196,7 @@ function drawBlock({view,find,event,nearby,heights,plan,scientific,reduced}){
    new THREE.MeshStandardMaterial({vertexColors:true,roughness:.93,side:THREE.DoubleSide}));
  scene.add(top);
  const sides=new THREE.Group();scene.add(sides);
- const wallMaterial=new THREE.ShaderMaterial({
-   side:THREE.DoubleSide,uniforms:{base:{value:bottom},stepKm:{value:bottom<40?5:bottom<80?10:bottom>250?100:bottom>100?50:20}},
-   vertexShader:`varying float depth;void main(){depth=-position.y;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-   fragmentShader:`varying float depth;uniform float base,stepKm;
-   void main(){
-     float f=clamp(depth/base,0.,1.);
-     vec3 color=mix(vec3(.08,.23,.33),vec3(.085,.07,.18),f);
-     float dist=abs(fract(depth/stepKm+.5)-.5)*stepKm;
-     float grid=1.-smoothstep(0.,max(.01,fwidth(depth)*1.2),dist);
-     color+=grid*vec3(.08,.16,.20);
-     gl_FragColor=vec4(color,1.);
-   }`
- });
+ const wallMaterial=cutFaceMaterial(plan.frame,bottom);
  const edgeMaterial=new THREE.LineBasicMaterial({color:0x70cbe9,transparent:true,opacity:.7});
  function wall(){
    const geometry=new THREE.BufferGeometry(),outline=new THREE.BufferGeometry(),indices=[];
@@ -223,6 +223,7 @@ function drawBlock({view,find,event,nearby,heights,plan,scientific,reduced}){
    };
  }
  const back=wall(),front=wall(),west=wall(),east=wall();
+ const crust=crustControls({find,material:wallMaterial,plan,signal,render,scene,positions});
  const dot=document.createElement('canvas');
  dot.width=dot.height=48;
  const ctx=dot.getContext('2d'),gradient=ctx.createRadialGradient(24,24,0,24,24,24);
@@ -299,7 +300,7 @@ function drawBlock({view,find,event,nearby,heights,plan,scientific,reduced}){
  function pick(index){
    const hit=points[index];
    ring.visible=!!hit;
-   readout.hidden=!hit;label.hidden=!!hit||!!fault;find('.terrain-summary').hidden=!!hit;
+   readout.hidden=!hit;label.hidden=!!hit||!!fault||slider.valueAsNumber<mid;find('.terrain-summary').hidden=!!hit;
    picker.value=hit?String(index):'';
    if(hit){
      const {x,z,row}=hit;
@@ -320,15 +321,25 @@ function drawBlock({view,find,event,nearby,heights,plan,scientific,reduced}){
  });
  canvas.addEventListener('pointercancel',()=>press=null);
  canvas.addEventListener('pointerup',e=>{
-   if(!press||press.id!==e.pointerId||!clouds.visible)return;
+   if(!press||press.id!==e.pointerId||(!clouds.visible&&!crust.active))return;
    press=null;
    const rect=canvas.getBoundingClientRect(),p=new THREE.Vector3();
    let closest=e.pointerType==='touch'?22:12,index=-1;
-   for(let i=0;i<clouds.geometry.drawRange.count;i++){
+   for(let i=0;clouds.visible&&i<clouds.geometry.drawRange.count;i++){
      p.fromBufferAttribute(clouds.geometry.attributes.position,i).project(camera);
      if(Math.max(Math.abs(p.x),Math.abs(p.y))>1)continue;
      const distance=Math.hypot(rect.left+(1+p.x)*rect.width/2-e.clientX,rect.top+(1-p.y)*rect.height/2-e.clientY);
      if(distance<closest){index=i;closest=distance;}
+   }
+   if(index<0&&crust.active){
+     const ray=new THREE.Raycaster();
+     ray.setFromCamera(new THREE.Vector2(2*(e.clientX-rect.left)/rect.width-1,1-2*(e.clientY-rect.top)/rect.height),camera);
+     const [hit]=ray.intersectObjects([top,...sides.children.filter(obj=>obj.isMesh)],false);
+     if(hit){
+       stop();
+       slider.value=crust.pointAt(hit.point);
+       pick(-1);slice();return;
+     }
    }
    if(index>=0||ring.visible){stop();pick(index);render();}
  });
@@ -341,6 +352,7 @@ function drawBlock({view,find,event,nearby,heights,plan,scientific,reduced}){
    cut.setAttribute('aria-pressed',String(rows!==steps));
    terrain.setDrawRange(0,rows*steps*6);
    front(rows*stride,1,steps);west(0,stride,rows);east(steps,stride,rows);
+   crust.move(z,rows);
    let count=0;
    while(count<points.length&&points[count].z<=z+1e-7)count++;
    clouds.geometry.setDrawRange(0,count);
@@ -348,6 +360,10 @@ function drawBlock({view,find,event,nearby,heights,plan,scientific,reduced}){
    key.hidden=!clouds.visible;
    picker.hidden=!clouds.visible;
    if(!clouds.visible||!picker.value||Number(picker.value)>=count)pick(-1);
+   if(!fault){
+     marker.visible=halo.visible=rows>=mid;
+     label.hidden=ring.visible||rows<mid;
+   }
    if(picker.length>count+1)picker.length=count+1;
    for(let i=picker.length-1;i<count;i++){
      const {row}=points[i];
@@ -397,7 +413,7 @@ function drawBlock({view,find,event,nearby,heights,plan,scientific,reduced}){
    neighbors.setAttribute('aria-pressed',String(neighbors.getAttribute('aria-pressed')!=='true'));slice();
  };
  scale.onchange=rebuild;
- find('[data-home]').onclick=()=>{stop();pick(-1);slider.value=initialRow;scale.value=initialGain;home();rebuild();};
+ find('[data-home]').onclick=()=>{stop();pick(-1);crust.reset();slider.value=initialRow;scale.value=initialGain;home();rebuild();};
  canvas.onkeydown=e=>{
    if(e.key==='Home'){e.preventDefault();home();render();return;}
    if(!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','+','=','-'].includes(e.key))return;
@@ -415,7 +431,7 @@ function drawBlock({view,find,event,nearby,heights,plan,scientific,reduced}){
  const observer=new ResizeObserver(resize);observer.observe(view);
  rebuild();resize();
  return ()=>{
-   stop();observer.disconnect();controls.dispose();
+   stop();observer.disconnect();controls.dispose();crust.dispose();
    scene.traverse(obj=>{obj.geometry?.dispose();obj.material?.dispose();});
    sprite.dispose();renderer.dispose();renderer.forceContextLoss();
  };

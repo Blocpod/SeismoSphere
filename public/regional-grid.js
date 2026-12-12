@@ -48,7 +48,7 @@ export function regionSample(region,bytes,lat,lon){
    elevationM:bytes[index]+256*bytes[index+1]-12000};
 }
 
-async function checksum(bytes){
+export async function checksum(bytes){
  const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));
  return Array.from(digest,b=>b.toString(16).padStart(2,'0')).join('');
 }

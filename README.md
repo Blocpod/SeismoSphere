@@ -80,6 +80,12 @@ Select an earthquake and choose **Explore 3D terrain**. Drag to turn the landsca
 
 ![A 320 km view of Southern California with raised terrain and 84 nearby earthquakes colored by depth](docs/images/local-terrain.png)
 
+Choose **Crust** to see modeled layers along the cut faces. Tap the terrain or move **Probe** to inspect a column. The orange line marks the Moho, the boundary between crust and mantle. Expand **CRUST1.0** to see each layer's depth range. Run **Sweep** through the landscape to compare columns with nearby earthquakes.
+
+![CRUST1.0 cutaway near The Geysers, California, showing a probe at the crust–mantle boundary and earthquake catalog depths](docs/images/terrain-crust.png)
+
+The [CRUST1.0 model](https://igppweb.ucsd.edu/~gabi/crust1.html) uses one-degree cells. The steps between cells show changes in those averages. Use **1× true** to compare the terrain with model boundaries. Controls for terrain height leave earthquake and crust depths at their original scale.
+
 Choose **Zoom to epicenter terrain** in the earthquake panel to see local ridges, coastal shelves and trenches. The nearest [NOAA ETOPO 2022](https://doi.org/10.25921/fd45-gt74) cell gives the surface elevation at one-arc-minute resolution. With regional detail enabled, the globe builds a local 3D surface around the epicenter. **Layers → Terrain & seafloor** lets you expose the seafloor, adjust the relief scale or visit a preset. The global view and AI sample use the nine-arc-minute grid. [Terrain sources and limits](docs/RELIEF.md)
 
 ![Northern California terrain and a selected earthquake near Cobb on the regional globe](docs/images/regional-terrain.png)

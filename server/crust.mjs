@@ -2,11 +2,8 @@ import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {makeSection,sectionVector} from '../public/section-geometry.js';
 
-export function crustCell(lat,lon){
- if(!Number.isFinite(lat)||Math.abs(lat)>90||!Number.isFinite(lon)||Math.abs(lon)>180)throw new Error('Invalid crust sample coordinates.');
- const row=Math.min(179,Math.floor(90-lat)),column=Math.floor(((lon+180)%360+360)%360);
- return {row,column,index:row*360+column,lat:89.5-row,lon:-179.5+column};
-}
+import {crustCell} from '../public/crust-grid.js';
+export {crustCell};
 export function crustColumn(names,values){
  if(names.length!==9)throw new Error('Invalid crust layer names.');
  for(const field of ['bnds','vp','vs','rho'])if(values[field]?.length!==9||!values[field].every(Number.isFinite))throw new Error('Invalid crust column.');

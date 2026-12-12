@@ -464,6 +464,9 @@ dialog .dialog-heading{background:linear-gradient(135deg,#17344afa,#0b1e30fa);ba
 .terrain-controls [data-home] {margin-left:auto}
 .terrain-view {height:min(58dvh,570px);min-height:260px;flex:none;position:relative;background:radial-gradient(ellipse at 50% 40%,#123e54,#051728 59%,#030b15);border-block:1px solid #86daff40;overflow:hidden}
 .terrain-view canvas {width:100%;height:100%;display:block;touch-action:none}
+@media(min-width:561px){
+  #terrain-inspector:has(.crust-probe:not([hidden])) .terrain-view {height:clamp(260px,96dvh - 400px,520px)}
+}
 .terrain-view canvas:focus-visible {outline:2px solid #9beaff;outline-offset:-3px}
 .terrain-view>div,.terrain-north {position:absolute;font-size:12px;line-height:1.5;color:#cdeaff;pointer-events:none;text-shadow:0 1px 4px #000}
 .terrain-summary {left:15px;top:12px}
@@ -487,6 +490,18 @@ dialog .dialog-heading{background:linear-gradient(135deg,#17344afa,#0b1e30fa);ba
 .terrain-slice button {min-height:44px;width:76px;border-radius:12px}
 .terrain-slice button[hidden] {display:none}
 .terrain-slice output {min-width:98px;text-align:right;font-size:12px;font-variant-numeric:tabular-nums}
+.crust-state {color:#ffd699}
+.crust-probe:not([hidden]) {display:grid;grid-template-columns:1fr auto;gap:0 10px;align-items:center;border-block:1px solid #91dfff38;margin-bottom:6px;font-size:12px}
+.crust-probe label {display:flex;gap:12px;align-items:center;margin:0;color:#c6ecff}
+.crust-probe input {min-width:0;width:100%;height:44px;accent-color:#ffb86e;margin:0}
+.crust-probe output {color:#ffd59a;font-variant-numeric:tabular-nums}
+.crust-probe details {grid-column:1/-1}
+.crust-probe summary {color:#caeafe}
+.crust-probe ul {margin:0 0 10px;padding:0;list-style:none}
+.crust-probe li {display:flex;align-items:center;gap:8px;padding:3px 0}
+.crust-probe li::before {content:"";width:11px;height:11px;flex:none;background:var(--band);border-radius:3px;border:1px solid #d7efff55}
+.crust-probe li span {margin-left:auto;text-align:right;font-variant-numeric:tabular-nums}
+.crust-probe a {display:inline-block;color:#8fe5ff;margin-bottom:10px}
 #terrain-inspector .terrain-count {color:#9ae6ff;font-weight:600}
 #terrain-inspector summary {padding:7px 0;cursor:pointer}
 #terrain-inspector details p {margin:0 0 10px}
@@ -501,7 +516,10 @@ dialog .dialog-heading{background:linear-gradient(135deg,#17344afa,#0b1e30fa);ba
  .terrain-view {height:clamp(260px,44dvh,460px)}
  .terrain-view .terrain-help {top:34px;left:15px;bottom:auto;right:auto}
  .terrain-view .terrain-summary {white-space:nowrap}
- .terrain-controls {gap:5px;display:grid;grid-template-columns:1fr 1.4fr 1fr 1fr}
+ .terrain-controls {gap:4px;display:grid;grid-template-columns:1fr 1.25fr 1fr 1fr .9fr}
+ .terrain-controls label {min-width:0}
+ .terrain-controls label select {min-width:0}
+ .crust-probe output {max-width:148px;font-size:11px;text-align:right}
  .terrain-controls :is(button,select) {padding:5px 2px;width:100%;font-size:11px}
  .terrain-controls label {font-size:0;gap:0}
  .terrain-source {transform:translate(-50%,22px);padding:5px 8px;white-space:nowrap}
