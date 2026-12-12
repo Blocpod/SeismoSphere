@@ -495,6 +495,38 @@ dialog .dialog-heading{background:linear-gradient(135deg,#17344afa,#0b1e30fa);ba
   #terrain-inspector:has(.crust-probe:not([hidden])) .terrain-view {height:clamp(260px,96dvh - 400px,520px)}
 }
 .terrain-view canvas:focus-visible {outline:2px solid #9beaff;outline-offset:-3px}
+#slab-volume {margin:auto;width:min(1050px,96vw);max-width:100%;max-height:94dvh;padding:0;overflow:auto;color:#eaf7ff;background:linear-gradient(145deg,#122d45fa,#051221fc 54%,#12344afa);border:1px solid #91dfff56;border-radius:22px}
+#slab-volume header,.volume-readout,.volume-controls {display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 20px}
+#slab-volume header small,.volume-key {font-size:11px;letter-spacing:1px;color:#88ddff}
+#slab-volume h2 {margin:4px 0 0;font-size:clamp(16px,2vw,22px)}
+#slab-volume .icon-btn {min-width:44px;min-height:44px}
+#slab-volume .terrain-view {height:min(52dvh,540px)}
+.volume-key,.volume-compass {position:absolute;top:14px;left:16px;background:#021427c9;border:1px solid #9bdef735;border-radius:14px;padding:8px 12px;pointer-events:none}
+.volume-key i {display:inline-block;background:linear-gradient(to right,#51f1d1,#199fd2,#5558d2,#b874fa);width:76px;height:8px;margin:0 6px;border-radius:6px}
+.volume-key span {display:block;text-align:center;color:#bad3e2;margin-top:4px}
+#slab-volume [data-export] {float:right;margin-left:10px;min-height:44px;padding:6px 10px;color:#a8eaff;font-size:12px}
+.volume-compass {left:auto;right:16px;border-radius:50%;color:#bae7fe;font-size:12px}
+.volume-compass::before {content:'▴';position:absolute;top:-8px;left:50%;transform:translateX(-50%);color:#6ee8ff}
+.volume-pin {position:absolute;width:29px;height:29px;transform:translate(-50%,-50%);border-radius:50%;border:1px solid white;box-shadow:0 0 10px #ffca68,inset 0 0 12px #ffa93280;pointer-events:none}
+.volume-readout {color:#b2d6e9;font-size:14px;font-variant-numeric:tabular-nums;background:#061424a8}
+.volume-readout strong {color:#ffd490;font-size:18px}
+.volume-controls {padding-block:0;gap:24px}
+.volume-controls label {display:flex;align-items:center;gap:8px;flex:1;min-width:0;color:#b2d6e9;font-size:13px}
+.volume-controls input {flex:1;min-width:0;min-height:44px;padding:0;accent-color:#68d9ff}
+#slab-volume footer {padding:8px 20px 14px;color:#adcad9;font-size:12px;line-height:1.55}
+#slab-volume [data-node] {margin-left:auto;color:#87e2ff}
+@media(max-width:600px){
+ #slab-volume header,.volume-controls,#slab-volume .terrain-controls,#slab-volume footer {padding-inline:12px}
+ #slab-volume .terrain-controls {gap:4px;display:flex;padding-inline:8px}
+ #slab-volume .terrain-controls button {font-size:12px;padding:6px 4px;flex:1 0 auto;width:auto}
+ #slab-volume .terrain-view {height:42dvh;min-height:216px}
+ .volume-key {left:8px;top:9px;font-size:10px;letter-spacing:0}
+ .volume-key i {width:55px}
+ .volume-compass {right:9px;top:9px}
+ .volume-readout {display:grid;grid-template-columns:1fr 1fr;gap:5px 8px;font-size:12px;padding:9px;text-align:center}
+ .volume-readout strong {grid-row:1;grid-column:1/-1;font-size:16px}
+ .volume-controls {gap:10px}
+}
 .terrain-view>div,.terrain-north {position:absolute;font-size:12px;line-height:1.5;color:#cdeaff;pointer-events:none;text-shadow:0 1px 4px #000}
 .terrain-summary {left:15px;top:12px}
 .terrain-picked {top:10px;left:12px;max-width:calc(100% - 80px);background:#061829ed;border:1px solid #bbf3ff42;padding:7px 12px;border-radius:12px;overflow-wrap:anywhere}

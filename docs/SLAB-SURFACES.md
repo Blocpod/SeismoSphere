@@ -38,7 +38,17 @@ Source values are stored as Float32 little-endian. The grid fields are depth, PD
 
 Izu-Bonin, Kermadec, Manila and Solomon Islands have supplied supplementary nodes. The nine original fields are `lon,lat,depth,strike,dip,dz1,dz2,dz3,thickness`. `dz1` supplies the displayed PDF uncertainty; the other source fields remain in the original download. Signed smoothing adjustments are not repaired. Solomon Islands retains 21 missing `dz1` values and 21,758 missing `dz2`/thickness values.
 
-This archive is independently pinned from the existing ArcGIS contour layer. Matching region names do not establish identical source versions or point inventories. These surfaces do not establish measured boundaries, stress, pressure transfer, local crust structure, earthquake causation or forecasting skill. Continuous topology through the overturned branches, uncertainty volumes, fault surfaces and local crust models remain unfinished.
+This archive is independently pinned from the existing ArcGIS contour layer. Matching region names do not establish identical source versions or point inventories. These surfaces do not establish measured boundaries, stress, pressure transfer, local crust structure, earthquake causation or forecasting skill. Continuous topology through the overturned branches remains unfinished. The uncertainty volume covers the regular grid only.
+
+## Inspect a depth uncertainty volume
+
+**Show depth ±1 SD volume** draws both uncertainty bounds on Earth and closes exposed grid edges with gold walls. A cell requires finite depth and valid uncertainty at all its corners, including intervening nodes when using a coarser stride. Missing cells stay empty. The volume spans the radial locations of the two bounds. It does not encode a probability density inside that range.
+
+**Explore 3D uncertainty** opens an independent true-scale cutaway at full grid resolution. The slider advances from south to north through valid latitude rows. The camera follows the probe during a scan. **Fit all** shows the complete region and starts the slice at the southern edge. **Side** frames the current section. Drag to rotate, pinch or scroll to zoom, or focus the canvas and use arrows, plus, minus and Home.
+
+**Inspect** returns to the selected source node. **Save slice** exports JSON with the grid hash, receipt time, row, probe column, signed depths and standard deviations in km, displayed bounds, and adjacent column pairs. Use these pairs to reconstruct the section without joining disconnected segments. Longitude wraps into the range from −180° up to 180°. Independent cutaway controls do not modify the globe's active depth scale.
+
+Run `node scripts/slab-volume-check.mjs` after setup to verify the hashes and check both mesh strides. For the entire volume and each possible cut, the script checks that each directed triangle edge has a matching reverse edge.
 
 ## AI and acceptance
 

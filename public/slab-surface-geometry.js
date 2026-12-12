@@ -14,3 +14,56 @@ export function slabTriangles(width,height,depths,stride=1){
  for(let y=0;y<height-1;y+=stride)for(let x=0;x<width-1;x+=stride){const xx=Math.min(width-1,x+stride),yy=Math.min(height-1,y+stride);let valid=true;for(let row=y;row<=yy&&valid;row++)for(let col=x;col<=xx;col++)if(!Number.isFinite(depths[row*width+col])){valid=false;break;}if(valid){const a=y*width+x,b=y*width+xx,c=yy*width+x,d=yy*width+xx;triangles.push(a,b,c,b,d,c);}}
  return new Uint32Array(triangles);
 }
+
+// Join the two bounds only along exposed cell edges. Interior edges cancel.
+// The index order follows the south-to-north source rows so a moving section
+// can hide the southern part without rebuilding the surface.
+export function slabVolume(region,cells,scale=1,stride=1){
+ const {width,height,longitudeStart,latitudeStart,step}=region;
+ const upper=slabUncertaintyDepths(cells,-1),lower=slabUncertaintyDepths(cells,1);
+ for(let i=0;i<upper.length;i++)if(!Number.isFinite(lower[i]))upper[i]=NaN;
+ const faces=slabTriangles(width,height,upper,stride);
+ const map=new Int32Array(upper.length).fill(-1),nodes=[];
+ for(const i of faces)if(map[i]===-1){map[i]=nodes.length;nodes.push(i);}
+ const count=nodes.length,positions=new Float32Array(count*6),depths=new Float32Array(count*2);
+ for(let i=0;i<count;i++){
+  const k=nodes[i],lon=longitudeStart+k%width*step,lat=latitudeStart+Math.floor(k/width)*step;
+  for(const j of [i,i+count]){
+   const depth=j===i?upper[k]:lower[k];
+   positions.set(slabPosition(lon,lat,depth,scale),3*j);
+   depths[j]=depth;
+  }
+ }
+ const indices=new Uint32Array(faces.length*2),edges=new Map(),rows=[];
+ // A numeric directed-edge key stays within the exact integer range of JS.
+ function edge(a,b,row){
+  if(!edges.delete(b*count+a))edges.set(a*count+b,row);
+ }
+ for(let i=0;i<faces.length;i+=6){
+  const a=map[faces[i]],b=map[faces[i+1]],c=map[faces[i+2]],d=map[faces[i+4]];
+  const y=Math.floor(faces[i]/width);
+  if(rows.at(-1)?.y!==y)rows.push({y,start:2*i,segments:[],walls:[],south:[],cap:[]});
+  const row=rows.at(-1);
+  row.segments.push(a,b);
+  row.cap.push(b,a,a+count,b,a+count,b+count);
+  indices.set([a,b,c,b,d,c,c+count,b+count,a+count,c+count,d+count,b+count],i*2);
+  edge(a,b,row);edge(b,d,row);edge(d,c,row);edge(c,a,row);
+ }
+ const sides=new Uint32Array(edges.size*6);
+ let cursor=0;
+ for(const [key,row] of edges){
+  const a=Math.floor(key/count),b=key%count;
+  // Put existing south-facing walls first so the cut can replace them
+  // with the gold cap without drawing two coplanar faces.
+  const face=nodes[b]>nodes[a]&&nodes[b]-nodes[a]<width?row.south:row.walls;
+  face.push(b,a,a+count,b,a+count,b+count);
+ }
+ for(const row of rows){
+  row.wallStart=cursor;
+  sides.set(row.south,cursor);cursor+=row.south.length;
+  row.cutWallStart=cursor;
+  sides.set(row.walls,cursor);cursor+=row.walls.length;
+  delete row.walls;delete row.south;
+ }
+ return {positions,depths,indices,sides,rows,nodes,count};
+}

@@ -97,6 +97,14 @@ In **Forecast ledger**, choose **Result history → Inspect resolved watch on Ea
 
 ![A partial hit near the Philippines with its 400 km watch perimeter, assigned epicenter and 289.6 km separation visible above the phone controls](docs/images/retained-result-mobile.png)
 
+### Explore slab depth uncertainty
+
+Open **Layers → Slab surfaces**, select a region and choose **Explore 3D uncertainty**. Drag to rotate the model, use **Scan** to move the cut north, or adjust **Slice** and **Probe** manually. The gold face spans the modeled depth plus or minus one standard deviation. Contours follow signed depth every 100 km. **Inspect** opens the selected grid node and **Save slice** downloads the samples with their source hash.
+
+![Kermadec Slab2 cutaway with a probe at 296.4 km and a modeled depth uncertainty of 26.8 km](docs/images/slab-volume.png)
+
+The range describes uncertainty in modeled depth. Slab thickness is a separate field. [Source and interpretation](docs/SLAB-SURFACES.md)
+
 ### Look beneath a mapped fault
 
 Open **Faults**, check **Search only traces with a 3D projection**, and search for **Mount Diablo Thrust**. Select the trace, then **Inspect 3D projection**. Rotate the block to see the dip, drag the cut face through the terrain, or pick a nearby earthquake to measure its distance to the full model.
@@ -270,7 +278,7 @@ The hash chain detects local alteration relative to its retained head. It is not
 
 ## Still required by the full brief
 
-Evaluation of Unreal / Cesium for the visual quality target; continuous overturned-branch topology, uncertainty volumes and multi-segment curved sections beyond the working Slab2 regional grids, contours and oblique Earth sections; canonical craton-route integration beyond the implemented Hasterok reference and global volcanic report coverage beyond the Smithsonian weekly reports, Holocene reference and refreshed USGS U.S. status feed, phase analysis and broader network acceptance beyond the working archive/SeedLink waveform inspector, and measured subsurface geometry beyond the local fault projections; an authenticated canonical Dutchsinse route map; region/completeness validation beyond the working diagnostics and temporal/spatial ETAS experiments; stress models; event-graph/transformer discovery and analogue models beyond the working weekly cell-graph count model; prospective calibration and skill significance; cross-provider identity reconciliation; physical acceptance of secure phone access; physical XR acceptance and full in-headset research workflows; deployment/installer hardening and sustained device testing. These are not represented by fake active controls or fabricated results. See [the acceptance checklist](docs/BUILD-STATUS.md).
+Evaluation of Unreal / Cesium for the visual quality target; continuous overturned-branch topology beyond the working Slab2 regional grids, uncertainty volumes and curved profiles; canonical craton-route integration beyond the implemented Hasterok reference and global volcanic report coverage beyond the Smithsonian weekly reports, Holocene reference and refreshed USGS U.S. status feed, phase analysis and broader network acceptance beyond the working archive/SeedLink waveform inspector, and measured subsurface geometry beyond the local fault projections; an authenticated canonical Dutchsinse route map; region/completeness validation beyond the working diagnostics and temporal/spatial ETAS experiments; stress models; event-graph/transformer discovery and analogue models beyond the working weekly cell-graph count model; prospective calibration and skill significance; cross-provider identity reconciliation; physical acceptance of secure phone access; physical XR acceptance and full in-headset research workflows; deployment/installer hardening and sustained device testing. These are not represented by fake active controls or fabricated results. See [the acceptance checklist](docs/BUILD-STATUS.md).
 
 ## Data and privacy
 
