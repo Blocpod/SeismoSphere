@@ -4,7 +4,7 @@ import {analogueEvents} from './catalog.mjs';
 import {routeWalks,oriented} from './routes.mjs';
 import {insideBounds,validateBounds,longitudeWidth,distance,midpoint,pathMidpoint,equivalentMagnitude,moment,DAY,clamp,seeded,destination} from './geo.mjs';
 import {hash} from './store.mjs';
-export const VERSION='ds-research-0.6.0';
+export const VERSION='ds-research-0.6.1';
 export function validateConfig(c){
   if(c.catalogProvider!==undefined&&!['USGS','EMSC'].includes(c.catalogProvider))throw new Error('Choose one research catalog: USGS or EMSC');
   const limits={triggerDepth:[0,700],minMagnitude:[0,9],lookbackDays:[1,90],windowDays:[7,10],radiusKm:[50,1000],magnitudeTolerance:[0.1,2],deepEscalation:[0,2],maxTargets:[1,40]};
@@ -107,7 +107,12 @@ export function generate(all,asOf,config,routeConfig,boundaryPoints=[],targetBou
       for(const w of routeWalks(routeConfig,changes.anchor,{reflection:false}))add(w.center,sources,'swarm-redistribution',w.path,w.route,w.routeIds,changes);
     }
   }
-  const ranked=candidates.filter(c=>insideBounds(c.center,targetBounds)).sort((a,b)=>b.modelMatch-a.modelMatch||a.key.localeCompare(b.key));const result=[];
+  // The issuance key includes the cutoff. Using it for ties reshuffled
+  // unchanged neighborhoods on every refresh before spatial suppression.
+  const ranked=candidates.filter(c=>insideBounds(c.center,targetBounds));
+  const ties=new Map(ranked.map(c=>[c,hash([c.kind,c.center.lat,c.center.lon,c.sources,c.routeIds])]));
+  ranked.sort((a,b)=>b.modelMatch-a.modelMatch||ties.get(a).localeCompare(ties.get(b)));
+  const result=[];
   for(const c of ranked){if(result.every(r=>distance(r.center,c.center)>config.radiusKm*0.65))result.push(c);if(result.length>=config.maxTargets)break;}
   result.forEach(c=>c.catalogProvider=config.catalogProvider??'USGS');
   return {asOf,...(targetBounds?{targetBounds}:{}),engineVersion:VERSION,config,routeVersion:routeConfig.version,routeStatus:routeConfig.status,candidates:result,deepEvents:deep,stats:{catalogEvents:visible.length,recentEvents:recent.length,significantEvents:significant.length,deepTriggers:deep.length,evaluatedCandidates:candidates.length},swarms:clusters,limitations:['Pair search uses the strongest 180 events per window.','Geodesic geometry does not establish physical pressure transfer.','Only the selected provider supplies model input; unassociated reports from other catalogs are excluded.','Route anchoring uses explicit waypoints, not automatic geological routing; at most 24 deep sources and 64 walks per source are tested.', 'Swarm redistribution uses descriptive two-degree bins, at most eight qualifying clusters among the 20 retained bins and 30 representative sources each; eligibility and moment-mode estimates use full-bin moment. It is not a fitted swarm detector.', 'DS scores remain separate from temporal/spatial ETAS, the learned cell-graph count model and GEM/Slab2 reference views. Entered craton-edge routes remain hypotheses; event-graph discovery and calibrated model combination remain separate.']};

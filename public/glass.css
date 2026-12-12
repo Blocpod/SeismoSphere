@@ -342,6 +342,12 @@ dialog .dialog-heading{background:linear-gradient(135deg,#17344afa,#0b1e30fa);ba
   padding:5px 12px;background:#10283bf7;
 }
 .catalog-event h2 {font-size:16px;padding:0;margin:6px 0 10px;text-wrap:balance}
+#source-paths {margin:10px 0;padding:10px;border-radius:14px;border:1px solid #ffd68d47;background:linear-gradient(120deg,#70512b2b,#11263899)}
+#source-paths label {display:block;margin:0 0 6px;color:#ffdc9e;font-size:12px;font-weight:600}
+#source-paths :is(button,select) {height:44px;min-width:0;font-size:12px;padding:5px}
+#source-paths p {font-size:12px;line-height:1.45;color:#c9dfec;margin:7px 0}
+#source-paths div {display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#source-paths [data-trace] {color:#ffdb9b;border-color:#ffca7470;background:#754c232b}
 .watch-inspection {font-size:12px;line-height:1.45}
 .watch-inspection h2 {font-size:17px;margin:5px 0 10px;line-height:1.25;padding:0;text-wrap:balance}
 .watch-inspection h3 {font-size:13px;margin:15px 0 7px}

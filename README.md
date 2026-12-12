@@ -10,7 +10,7 @@
 
 ![SeismoSphere desktop interface showing a cinematic 3D Earth, live earthquake catalog, model watches and replay timeline](docs/images/live-earth-desktop.png)
 
-Use **Fly to…** to center the Americas, a region or a tectonic plate while keeping the current time and filters. A gold rim identifies an earthquake cited by a visible model watch. Select the earthquake and choose **Trace model paths** to inspect its link to the watch. Overlapping watch areas fade in the cinematic view so their source earthquakes stay visible.
+Use **Fly to…** to center the Americas, a region or a tectonic plate while keeping the current time and filters. A gold rim identifies an earthquake cited by a visible model watch. Select the earthquake to see its linked targets. Overlapping watch areas fade in the cinematic view so their source earthquakes stay visible.
 
 ### Reading the rings
 
@@ -35,6 +35,14 @@ When several markers overlap, tap or click the cluster. The nearest marker opens
 Select the expand icon beside Settings to give the globe the full workspace. The timeline and layer controls stay available. Press **Esc** or tap the restore icon to return.
 
 Under **Layers**, turn on **Timeline sunlight** to follow day and night at the displayed UTC time using [NOAA’s approximate solar position equations](https://gml.noaa.gov/grad/solcalc/solareqns.PDF). Fixed lighting is the default. The cinematic view shades cloud tops and the ocean reflection with the selected lighting. Clouds and city lights use static imagery. The star field is illustrative. Toggle **Clouds** to reveal the surface, or choose **Scientific** for an unlit view.
+
+### Follow an earthquake to its model targets
+
+Choose an earthquake with a gold rim and open **Linked model targets**. **Trace top path** frames the earthquake, modeled route and target together. Choose another target to compare branches while keeping the earthquake selected. **Inspect target** opens the watch with its retained evidence, rule scores and objections.
+
+![A deep Philippine earthquake and a selected midpoint target on the X-ray globe](docs/images/linked-target.png)
+
+In cinematic mode, midpoint paths light up from both ends toward the halfway point. Directional paths follow the stored waypoints in order. This animation illustrates the model logic. Its duration has no geophysical meaning. Scientific and reduced-motion modes show the complete path immediately.
 
 ### Inspect a model watch
 

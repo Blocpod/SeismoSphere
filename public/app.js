@@ -2,7 +2,7 @@ import {outcomeMetricsHtml} from './outcome-metrics.js';
 import {setupAnalogueReplay,replaySearchStillCurrent} from './analogue-replay.js';
 import {setupModelComparison} from './model-comparison.js';
 import {forecastSources,forecastRoutes,replaySources,watchLayout,watchDiagram} from './forecast-sources.js';
-import {showDeepContext} from './deep-context.js';
+import {showDeepContext,sourceWatches,refreshedTarget} from './deep-context.js';
 import {showCrustContext} from './crust-context.js';
 import {depthRuler} from './depth-ruler.js';
 import {setupEventSection} from './event-section.js';
@@ -144,6 +144,55 @@ function visibleWatches(){
  const active=state.future?futureWatches(candidates,state.issuedWatches,state.displayTime,state.asOf,state.status.config.catalogProvider):candidates;
  return filterWatches(active,state.watchFilter);
 }
+function updateSourcePaths(){
+ const root=$('#source-paths'),event=state.selectedEvent;
+ if(!root||!event||!earth)return;
+ const linked=sourceWatches(earth.forecasts??[],event);
+ const all=sourceWatches(state.track?.candidates??state.analysis?.candidates??[],event);
+ root.hidden=!linked.length;
+ const trace=$('#event-cascade');
+ trace.hidden=linked.length>0;
+ if(!linked.length){
+   trace.textContent=all.length?'Inspect filtered watch':'Trace model paths';
+   trace.onclick=()=>{
+     if(!state.analysis)return toast(loading?'Model watches are still loading.':'Refresh to load model watches.');
+     if(all.length)selectForecast(all[0]);
+     else toast('This event has no candidate under the current corridor and trigger rules.');
+   };
+   return;
+ }
+ const picker=root.querySelector('select'),status=root.querySelector('p');
+ root.querySelector('label').textContent='Linked model targets · '+linked.length+(linked.length<all.length?' of '+all.length:'');
+ picker.replaceChildren(new Option('Compare all visible paths',''));
+ for(const [i,f] of linked.entries())picker.add(new Option((i+1)+'. '+f.region+' · '+f.modelMatch+'/100',String(i)));
+ const selected=linked.indexOf(earth.sourceTarget);
+ picker.value=selected===-1?'':String(selected);
+ const target=selected===-1?linked[0]:linked[selected];
+ const range='M'+target.magnitude.min.toFixed(1)+'–'+target.magnitude.max.toFixed(1);
+ const midpoint=['midpoint','path-midpoint'].includes(target.kind);
+ const motion=midpoint?'Midpoint':target.kind.replaceAll('-',' ');
+ const provenance=target.routeId?' · '+(target.routeProvenance?.[0]?.status??'unverified route'):'';
+ status.textContent=(selected===-1?'Top match · ':'')+range+' · '+motion+provenance+' · '+date(target.validFrom,true)+'–'+date(target.validUntil,true)+' UTC';
+ if(!earth.pathGroup.visible||!earth.forecastGroup.visible)status.textContent+=' · Some layers hidden';
+ function preview(watch){
+   if(watch){
+     if(!earth.pathGroup.visible)$('#paths-toggle').click();
+     if(!earth.forecastGroup.visible)$('#watches-toggle').click();
+   }
+   if(watch&&(earth.geology?.section||earth.geology?.curvedPath))earth.setXray(false);
+   const replay=watch&&earth.sourceTarget===watch;
+   earth.routeHighlightStart=performance.now();
+   renderForecasts(watch);
+   if(watch&&!replay)earth.focusSourcePath(event,watch);
+   else if(!watch&&earth.xray&&!earth.geology.section&&!earth.geology.curvedPath)earth.focusDepth(event);
+ }
+ picker.onchange=()=>preview(picker.value===''?null:linked[Number(picker.value)]);
+ const play=root.querySelector('[data-trace]');
+ play.textContent=selected===-1?'Trace top path':earth.reduced||earth.scientific?'Show path':'Replay path';
+ play.onclick=()=>preview(target);
+ root.querySelector('[data-target]').onclick=()=>selectForecast(target);
+ root.querySelector('[data-target]').textContent=selected===-1?'Inspect top target':'Inspect target';
+}
 function trackLabel(f){
  const status=f.replayResult?.status;
  return status?'<b class="outcome" data-status="'+esc(status)+'">'+esc(status)+'</b>':'tracking';
@@ -171,7 +220,7 @@ function renderTrack(watches){
    (scored?hits+' hits / '+scored+' scored':'Incomplete coverage'):
    elapsed+' / '+track.hours+' h')+' · Exit test';
 }
-function renderForecasts(){const a=state.analysis;if(!a)return;const watches=visibleWatches();renderTrack(watches);$('#watch-filter-status').textContent=watchFilterText(state.watchFilter);$('#watch-filter-reset').hidden=!state.watchFilter;const selector=$('#watch-magnitude');selector.querySelector('[data-custom]')?.remove();const value=state.watchFilter?.magnitude;selector.value=value!==undefined&&!state.watchFilter.inclusive&&[5,6,7].includes(value)?String(value):'';if(state.watchFilter&&selector.value===''){const option=new Option(watchFilterText(state.watchFilter),'custom');option.dataset.custom='true';option.disabled=true;selector.add(option);selector.value='custom';}$('#forecast-count').textContent=watches.length;$('#forecast-list').innerHTML=watches.length?watches.map((f,i)=>`<button class="forecast-row ${(state.selectedForecast?.id??state.selectedForecast?.key)===(f.id??f.key)?'selected':''}" data-forecast="${esc(f.id??f.key)}"><div class="row-title"><strong>${esc(f.region)}</strong><span class="match">${f.modelMatch}<small>/100</small></span></div><div class="row-detail"><span>M${f.magnitude.min.toFixed(1)}–${f.magnitude.max.toFixed(1)}</span><span>${date(f.validUntil,true)} · ${f.radiusKm} km</span></div><div class="score-bar"><i style="width:${f.modelMatch}%"></i></div><div class="kind">${esc(f.kind.replaceAll('-',' '))} · ${f.tracked?trackLabel(f):f.id?'frozen':'draft'}</div></button>`).join(''):state.future?'<div class="empty">No matching watches cover this time.</div>':'<div class="empty">No watches match this view. Reset the filter to see all generated drafts.</div>';$('#issue-all').disabled=deviceRole==="viewer"||state.issuing||!watches.length||state.future;$('#issue-all').innerHTML=state.watchFilter?'Freeze visible watches + controls <span>↗</span>':'Freeze watches + controls <span>↗</span>';const displayTime=state.future?state.displayTime:state.asOf;
+function renderForecasts(sourceTarget=null){const a=state.analysis;if(!a)return;const watches=visibleWatches();renderTrack(watches);$('#watch-filter-status').textContent=watchFilterText(state.watchFilter);$('#watch-filter-reset').hidden=!state.watchFilter;const selector=$('#watch-magnitude');selector.querySelector('[data-custom]')?.remove();const value=state.watchFilter?.magnitude;selector.value=value!==undefined&&!state.watchFilter.inclusive&&[5,6,7].includes(value)?String(value):'';if(state.watchFilter&&selector.value===''){const option=new Option(watchFilterText(state.watchFilter),'custom');option.dataset.custom='true';option.disabled=true;selector.add(option);selector.value='custom';}$('#forecast-count').textContent=watches.length;$('#forecast-list').innerHTML=watches.length?watches.map((f,i)=>`<button class="forecast-row ${(state.selectedForecast?.id??state.selectedForecast?.key)===(f.id??f.key)?'selected':''}" data-forecast="${esc(f.id??f.key)}"><div class="row-title"><strong>${esc(f.region)}</strong><span class="match">${f.modelMatch}<small>/100</small></span></div><div class="row-detail"><span>M${f.magnitude.min.toFixed(1)}–${f.magnitude.max.toFixed(1)}</span><span>${date(f.validUntil,true)} · ${f.radiusKm} km</span></div><div class="score-bar"><i style="width:${f.modelMatch}%"></i></div><div class="kind">${esc(f.kind.replaceAll('-',' '))} · ${f.tracked?trackLabel(f):f.id?'frozen':'draft'}</div></button>`).join(''):state.future?'<div class="empty">No matching watches cover this time.</div>':'<div class="empty">No watches match this view. Reset the filter to see all generated drafts.</div>';$('#issue-all').disabled=deviceRole==="viewer"||state.issuing||!watches.length||state.future;$('#issue-all').innerHTML=state.watchFilter?'Freeze visible watches + controls <span>↗</span>':'Freeze watches + controls <span>↗</span>';const displayTime=state.future?state.displayTime:state.asOf;
  const fieldDrafts=state.track?filterWatches(a.candidates,state.watchFilter):state.future?filterWatches(a.candidates.filter(f=>f.validFrom<=displayTime&&displayTime<f.validUntil),state.watchFilter):watches;
  const selected=state.selectedForecast,prior=earth?.watchInspection;
  earth?.setForecasts(watches,displayTime,fieldDrafts);
@@ -187,7 +236,10 @@ function renderForecasts(){const a=state.analysis;if(!a)return;const watches=vis
    };
    const notice=$('#watch-snapshot');
    if(notice)notice.hidden=selected.asOf===state.asOf;
- }else earth?.highlightSourceForecasts(watches,state.selectedEvent);
+ }else{
+   earth?.highlightSourceForecasts(watches,state.selectedEvent,sourceTarget);
+   updateSourcePaths();
+ }
  const routeNote=$('#watch-route-cutoff');
  if(state.track){
    routeNote.hidden=false;
@@ -304,7 +356,7 @@ async function loadWorkspace(key){
    renderEvents();renderActivity();updateTime();
   }
   if(state.selectedEvent&&state.live&&$('#event-section')&&!$('#selection').hidden)refreshEventInspection();
-  renderForecasts();
+  renderForecasts(earth?.sourceTarget?refreshedTarget(visibleWatches(),state.selectedEvent,earth.sourceTarget):null);
   earth?.instruments?.update();earth?.mechanisms?.update();earth?.volcanoes?.update();
   earth?.cratons?.update();earth?.geodesy?.update();liveEvents.update();
   return true;
@@ -376,6 +428,7 @@ function selectEvent(e,pointIds=[]){
  <h2>${esc(e.place)}</h2>
  <div class="event-measures"><b>M${e.mag.toFixed(1)} <small>${esc(e.magType.toUpperCase())}</small></b><b>${e.depth.toFixed(1)} km</b><span>${e.depth>300?'Deep':e.depth>=70?'Intermediate':'Shallow'}</span></div>
  <p class="event-origin">${date(e.time)} · ${e.lat.toFixed(3)}°, ${e.lon.toFixed(3)}°</p>
+ ${earth?'<section id="source-paths" hidden><label for="source-target"></label><select id="source-target"></select><p role="status"></p><div><button class="secondary" data-trace>Trace top path</button><button class="secondary" data-target>Inspect target</button></div></section>':''}
  ${pointIds.length>1?'<label id="point-choices"><span></span><select></select></label>':''}
  ${earth?.geology?`<section id="event-section">
   <div class="section-heading"><h3>Cross-section</h3><button data-bearing="90" aria-label="West to east">W–E</button><button data-bearing="0" aria-label="South to north">S–N</button></div>
@@ -388,7 +441,7 @@ function selectEvent(e,pointIds=[]){
  ${earth.relief?'<button id="terrain-block" class="secondary full">Explore 3D terrain ↗</button><button id="inspect-terrain" class="secondary full">Zoom to epicenter terrain</button><p id="terrain-reading" role="status" class="watch-note" hidden></p>':''}
  <button class="secondary full" id="end-inspection">Clear selection</button>`:depthRuler(e.depth)}
  <p class="muted">Catalog ID · ${esc(e.sourceId)} · ${esc(e.status)}<br>Observed here · ${date(e.observedAt)}</p></div>
- <div class="selection-actions">${earth?'<button id="event-replay" class="secondary">Replay at event time</button>':''}${earth&&Number.isFinite(e.observedAt)?'<button id="event-observed-replay" class="secondary">Replay when observed here</button>':''}<button id="event-cascade" class="secondary">Trace model paths</button><button id="event-radial" class="secondary">Inspect radial spacing</button>${e.url&&/^https:\/\/earthquake\.usgs\.gov\//.test(e.url)?`<a class="secondary" href="${esc(e.url)}" target="_blank" rel="noreferrer">USGS event ↗</a>`:''}</div>`);$('#event-radial').onclick=()=>earth?.radialSpacing?.open(e);$('#event-cascade').onclick=()=>{if(!state.analysis)return toast(loading?'Model watches are still loading.':'Refresh to load model watches.');const f=visibleWatches().find(f=>f.sources.includes(e.id))??state.analysis.candidates.find(f=>f.sources.includes(e.id));if(f)selectForecast(f);else toast('This event has no candidate under the current corridor and trigger rules.');};const replay=$('#event-replay'),observedReplay=$('#event-observed-replay');
+ <div class="selection-actions">${earth?'<button id="event-replay" class="secondary">Replay at event time</button>':''}${earth&&Number.isFinite(e.observedAt)?'<button id="event-observed-replay" class="secondary">Replay when observed here</button>':''}<button id="event-cascade" class="secondary">Trace model paths</button><button id="event-radial" class="secondary">Inspect radial spacing</button>${e.url&&/^https:\/\/earthquake\.usgs\.gov\//.test(e.url)?`<a class="secondary" href="${esc(e.url)}" target="_blank" rel="noreferrer">USGS event ↗</a>`:''}</div>`);$('#event-radial').onclick=()=>earth?.radialSpacing?.open(e);if(earth)updateSourcePaths();else $('#event-cascade').onclick=()=>{const watch=sourceWatches(visibleWatches(),e)[0];if(watch)selectForecast(watch);else toast('No linked watch in this view.');};const replay=$('#event-replay'),observedReplay=$('#event-observed-replay');
  updatePointChoices();
  const terrain=$('#inspect-terrain');
  if(terrain)$('#terrain-block').onclick=()=>openTerrain(earth,e,visibleEvents(),state.asOf);

@@ -1,3 +1,18 @@
+export function sourceWatches(candidates,event){
+ if(!event)return [];
+ return candidates.filter(f=>!['Null','Recent-rate'].includes(f.engine)&&f.sources?.includes(event.id))
+   .sort((a,b)=>b.modelMatch-a.modelMatch);
+}
+
+// A refreshed draft has a new issuance key. Only follow the same branch
+// when its input IDs, retained geometry and engine still agree.
+export function refreshedTarget(candidates,event,previous){
+ if(!previous||!event)return null;
+ const signature=f=>JSON.stringify([f.engineVersion,f.kind,f.sources,f.routeIds,f.path,f.center,f.radiusKm]);
+ const key=signature(previous);
+ return sourceWatches(candidates,event).find(f=>signature(f)===key)??null;
+}
+
 function branchComparison(branches,inspect){
  const details=document.createElement('details');
  details.className='evidence';
@@ -30,8 +45,8 @@ export async function showDeepContext(event,{earth,getState,selectForecast,autoS
  const status=document.createElement('p');status.className='muted';status.setAttribute('role','status');status.textContent='Loading published Slab2 reference contours…';
  const note=document.createElement('p');note.className='muted';note.textContent='The white guide connects the surface to the hypocenter. Slab2 shows modeled geometry. Cinematic X-ray dims unrelated watches and the model field. Movement along the guide and model routes is illustrative.';
  root.append(heading,status,note);document.querySelector('#selection').append(root);
- const related=state.analysis?.candidates.filter(f=>f.sources.includes(event.id))??[];
- const label=document.createElement('p');label.textContent=`${related.length} source-linked model watches at ${new Date(cutoff).toISOString()} (before watch-display filters). Matching paths and targets are highlighted on Earth when their watch filters and layers permit.`;root.append(label);
+ const related=sourceWatches(state.track?.candidates??state.analysis?.candidates??[],event);
+ const label=document.createElement('p');label.textContent=`${related.length} source-linked model watches at ${new Date(state.track?.asOf??cutoff).toISOString()} (before watch-display filters). Matching paths and targets are highlighted on Earth when their watch filters and layers permit.`;root.append(label);
  const current=()=>root.isConnected&&!document.querySelector('#selection').hidden&&getState().selectedEvent?.id===event.id&&getState().asOf===cutoff;
  const inspect=watch=>{
   if(current())selectForecast(watch);

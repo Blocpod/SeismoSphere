@@ -76,6 +76,15 @@ export class FocusAnnotation{
   this.updateGuide(p,width,height);
   const obstacles=[...document.querySelectorAll('.event-panel,.forecast-panel,#selection,#chat-panel,.scene-inspector,.globe-toolbar,.command-wrap,.timeline,.scene-layer-summary,.scene-heading,.scene-meta,#event-filter-reset,#expand-earth')].filter(n=>!n.hidden&&n.getClientRects().length&&getComputedStyle(n).visibility!=='hidden').map(n=>{const r=n.getBoundingClientRect();return {left:r.left-bounds.left,right:r.right-bounds.left,top:r.top-bounds.top,bottom:r.bottom-bounds.top};});
   const candidates=[[p.x+22,p.y-h-16],[p.x-w-22,p.y-h-16],[p.x+22,p.y+16],[p.x-w-22,p.y+16],[p.x-w/2,p.y-h-28],[p.x-w/2,p.y+28]];
+  if(e.sourceTarget&&e.forecastGroup.visible){
+   const {center,radiusKm}=e.sourceTarget;
+   const v=new Vector3().setFromSphericalCoords(1.035,(90-center.lat)*rad,(90+center.lon)*rad);
+   const distance=v.distanceTo(e.camera.position);
+   v.project(e.camera);
+   const x=(1+v.x)*width/2,y=(1-v.y)*height/2;
+   const r=Math.max(15,radiusKm/R*height/(2*Math.tan(e.camera.fov*rad/2)*distance));
+   obstacles.push({left:x-r,right:x+r,top:y-r,bottom:y+r});
+  }
   if(p.watch&&!p.watch.source&&p.watch.inputs?.length){
    const gap=Math.min(88,width*.14);
    candidates.unshift([p.x-w/2,p.y-h-gap],[p.x-w/2,p.y+gap]);

@@ -82,6 +82,12 @@ The recent turns made verified progress; there is no repeated external blocker a
 The last broad suite passed 211 tests before subsequent targeted changes. Later focused checks are recorded per commit in BUILD-STATUS; this audit does not turn that older suite result into a claim about every later revision.
 
 
+## Watch ranking and linked targets — 2026-12-11
+
+Engine `ds-research-0.6.1` orders equal scores by a stable hash of the rule kind, center, source IDs and route IDs before applying the spacing and target-count limits. The hash breaks ties reproducibly and carries no scientific weight. Issuance keys still include the cutoff and engine version. Updated observations, eligibility windows, changed rule points and route revisions can still change the ranking. The original 0.6.0 engine remains available to the randomization reproduction script.
+
+The earthquake inspector lists visible linked watches in score order, excluding controls. Selecting a branch frames its stored path and target. The animated highlight converges by cumulative arc length for both midpoint rules. For directional routes each retained leg receives equal display time. The animation has no physical time scale. A refreshed draft stays selected only when the source, engine, rule, route, path, target and radius still match. Frozen watches retain their original evidence.
+
 ## Mode D update — 2026-09-28
 
 Engine `ds-research-0.6.0` now uses `server/configuration-analogues.mjs` for Mode D: an explicit relative configuration graph with magnitude-ranked neighboring nodes, depth, relative age and all pair distances. Historical analysis cutoffs preserve the query source age, and only complete subsequent windows enter outcome evidence. Selection does not inspect outcomes. Frozen magnitude evidence retains query/match graphs, differences, bounded search counts, every qualifying outcome and empty windows. The watch inspector exposes that evidence.

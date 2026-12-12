@@ -50,7 +50,7 @@ export function setupWorkbench(earth){
       <dt class="event-key-label"></dt><dd class="event-key-bands"></dd>
       <dt>◇ Other event</dt><dd>Non-earthquake or unknown catalog type</dd>
       <dt><i class="ring"></i> Model watch</dt><dd>Overlapping watches appear fainter in cinematic view. Select an amber area to inspect its magnitude range, time window and evidence.</dd>
-      <dt>◎ Watch source</dt><dd>A gold rim around an earthquake links it to a displayed model watch. Select the earthquake and choose Trace model paths to inspect the link.</dd>
+      <dt>◎ Watch source</dt><dd>A gold rim around an earthquake links it to a displayed model watch. Select the earthquake and choose a linked target to trace its path.</dd>
       <dt>Plate boundaries</dt><dd>Pink traces mark PB2002 boundaries tagged as subduction. Blue traces show the remaining boundaries. Both are static reference geometry. Ocean shading uses the NOAA ETOPO 2022 seafloor grid when available.</dd>
       <dt>Model paths</dt><dd>Light travels along a modeled route or converges on a midpoint from both ends. Motion illustrates the hypothesis. Timing does not represent a measured speed.</dd>
       <dt>Model intensity contours</dt><dd>In Scientific view, lines mark 0.25, 0.50 and 0.75 on the unitless watch field. Nearby watches can overlap.</dd>

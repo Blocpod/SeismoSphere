@@ -465,6 +465,37 @@ test('a volcano tap selects the closest visible record across report, status and
  assert.equal(earth.pickVolcano(tap),false);assert.deepEqual(selected,[]);
 });
 
+test('midpoint highlights converge from both ends of one continuous path and isolate only the chosen target',()=>{
+ const a={key:'a',kind:'path-midpoint',sources:['src'],center:{lat:0,lon:179},radiusKm:400,
+   path:[{lat:0,lon:175},{lat:0,lon:-177}]};
+ const b={...a,key:'b',kind:'midpoint',path:[a.path[0],a.center,a.path[1]]};
+ const src={id:'src',depth:501};
+ const earth=Object.assign(Object.create(Earth.prototype),{pathGroup:new THREE.Group(),forecastGroup:new THREE.Group(),
+   routeHighlightStart:performance.now(),selected:src,xray:true});
+ earth.highlightSourceForecasts([a,b],src,a);
+ assert.equal(earth.sourceTarget,a);
+ assert.equal(earth.forecastGroup.children.length,1);
+ assert.equal(earth.watchOpacity(a),1);
+ assert.ok(earth.watchOpacity(b)<.2);
+ const [line]=earth.pathGroup.children;
+ assert.equal(line.material.uniforms.converge.value,true);
+ earth.advanceRouteHighlights(earth.routeHighlightStart+1100);
+ assert.ok(Math.abs(line.material.uniforms.reveal.value-.5)<1e-6);
+ assert.equal(line.geometry.drawRange.count,Infinity);
+ earth.reduced=true;earth.advanceRouteHighlights();
+ assert.equal(line.material.uniforms.reveal.value,1);
+ assert.deepEqual(earth.routeHighlights,[]);
+ earth.clear(earth.pathGroup);earth.clear(earth.forecastGroup);
+ earth.reduced=false;earth.highlightSourceForecasts([b],src);
+ const [left,right]=earth.pathGroup.children;
+ assert.ok(Math.abs(left.userData.flow.to-.5)<1e-8);
+ assert.equal(left.userData.flow.to,right.userData.flow.from);
+ earth.scientific=true;earth.advanceRouteHighlights();
+ assert.equal(left.material.uniforms.reveal.value,1);
+ assert.equal(right.material.uniforms.reveal.value,1);
+ assert.equal(earth.watchOpacity(b),1);
+});
+
 test('deep-source highlights follow saved route order and complete immediately in static modes',()=>{
  const watch={kind:'reflection',sources:['source'],center:{lat:1,lon:160},radiusKm:400,
   path:[{lat:0,lon:179},{lat:2,lon:-179},{lat:1,lon:160}]};

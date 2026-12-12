@@ -107,7 +107,7 @@ function analysisAt(asOf=Date.now(),mode='catalog-replay'){
     ? routeHistory.at(asOf)??{version:null,status:'No route network recorded by this cutoff',routes:[]}
     : routes;
   const frozenWatches=store.ledger();
-  const key=hash({asOf,mode,config,routeVersion:network.version,last:feed.fetchedAt,count:events.length,ledgerCount:frozenWatches.length});
+  const key=hash({engineVersion:DS_ENGINE_VERSION,asOf,mode,config,routeVersion:network.version,last:feed.fetchedAt,count:events.length,ledgerCount:frozenWatches.length});
   if(cache?.key===key)return cache.value;
   const value=generate(events,asOf,config,network,boundaries);
   for(const swarm of value.swarms)swarm.assessment=assessSwarm(swarm,events,frozenWatches,network,asOf);
