@@ -52,17 +52,18 @@ export function clusterMeans(scene,frame,{from,to}){
 }
 
 export function clusterPlot(sequence,snapshot,points,seek,signal){
- const {rate,migration,diameterKm}=snapshot.swarm;
+ const {rate,migration,diameterKm}=snapshot.swarm??{rate:{start:snapshot.start,end:snapshot.asOf}};
  const panel=document.createElement('div');
  panel.className='cluster-chart';
  panel.innerHTML=`<div><strong></strong><span></span><button class="secondary">Save JSON</button></div>
   <canvas aria-hidden="true" title="Magnitude by origin time · drag to scrub"></canvas>
   <small></small>`;
  sequence.after(panel);
- panel.querySelector('strong').textContent=rate.earlyCount+' → '+rate.lateCount+' events';
- panel.querySelector('span').textContent=diameterKm.toFixed(1)+' km across · full group';
+ panel.querySelector('strong').textContent=!snapshot.swarm?snapshot.events.length+' visible events':rate.earlyCount+' → '+rate.lateCount+' events';
+ panel.querySelector('span').textContent=!snapshot.swarm?'Selected from globe · full group':diameterKm.toFixed(1)+' km across · full group';
  const detail=panel.querySelector('small');
- if(migration.from&&migration.to){
+ if(!snapshot.swarm)detail.textContent='Screen overlap depends on zoom and filters. Times are UTC.';
+ else if(migration.from&&migration.to){
    detail.innerHTML='<b>◇ Early</b> → <b>◇ Late</b> means · ';
    const {distanceKm,bearingDegrees,depthChangeKm}=migration;
    detail.append(distanceKm.toFixed(2)+' km horizontal'+(bearingDegrees==null?'':' at '+Math.round(bearingDegrees)%360+'°')+
@@ -71,13 +72,14 @@ export function clusterPlot(sequence,snapshot,points,seek,signal){
  panel.querySelector('button').onclick=()=>{
    const link=document.createElement('a');
    link.href=URL.createObjectURL(new Blob([JSON.stringify(snapshot,null,2)],{type:'application/json'}));
-   link.download='SeismoSphere-cluster-'+snapshot.asOf+'-'+snapshot.swarm.center.lat.toFixed(3)+'-'+snapshot.swarm.center.lon.toFixed(3)+'.json';
+   const point=snapshot.swarm?.center??snapshot.center;
+   link.download=(snapshot.swarm?'SeismoSphere-cluster-':'SeismoSphere-overlap-')+snapshot.asOf+'-'+point.lat.toFixed(3)+'-'+point.lon.toFixed(3)+'.json';
    link.click();setTimeout(()=>URL.revokeObjectURL(link.href),5000);
  };
  const canvas=panel.querySelector('canvas'),ctx=canvas.getContext('2d');
  let timeline,current;
  const pad=34;
- const stamp=t=>new Date(t).toISOString().slice(5,10);
+ const stamp=t=>rate.end-rate.start<86400000?new Date(t).toISOString().slice(11,16):new Date(t).toISOString().slice(5,10);
  function draw(){
    canvas.hidden=!timeline;
    if(!timeline)return;

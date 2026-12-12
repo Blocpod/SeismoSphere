@@ -80,6 +80,13 @@ export function setupWorkbench(earth){
   descriptions[magnitudes.id]='Select the strongest visible M4+ earthquakes by label. Labels yield to inspections and scientific views.';
   groups.layers[0][1].splice(1,0,magnitudes.id);
   toolbar.append(magnitudes);
+  const counts=document.createElement('button');
+  counts.id='overlap-labels-toggle';
+  counts.innerHTML='⊙ <span>Overlap counts</span>';
+  counts.onclick=()=>{markers.toggleGroups();sync();};
+  descriptions[counts.id]='Zoom to groups of six or more overlapping earthquake markers. Counts follow the current view and filters.';
+  groups.layers[0][1].splice(2,0,counts.id);
+  toolbar.append(counts);
   const network=document.createElement('button');
   network.id='path-network-toggle';
   network.innerHTML='⇢ <span>Path arrows</span>';
@@ -193,7 +200,7 @@ export function setupWorkbench(earth){
     }
     const hideClouds=earth.scientific||earth.xray||!!earth.geology?.section;
     if(clouds.disabled!==hideClouds)clouds.disabled=hideClouds;
-    for(const [control,enabled] of [[twilight,earth.twilight],[sunlight,earth.followTime],[clouds,earth.cloudsEnabled!==false]]){
+    for(const [control,enabled] of [[counts,markers.groups],[twilight,earth.twilight],[sunlight,earth.followTime],[clouds,earth.cloudsEnabled!==false]]){
       const active=enabled&&!control.disabled;
       if(control.getAttribute('aria-pressed')!==String(active))control.setAttribute('aria-pressed',String(active));
       control.classList.toggle('active',active);

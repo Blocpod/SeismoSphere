@@ -76,11 +76,11 @@ export function openTerrain(earth,event,events,cutoff,context){
  dialog.innerHTML=html;document.body.append(dialog);
  const find=s=>dialog.querySelector(s),view=find('.terrain-view'),status=find('.terrain-loading');
  find('h2').textContent=event.place||event.id;
- if(context?.swarm){
-   const {provider,swarm}=context.swarm;
+ if(context?.swarm||context?.overlap){
+   const {provider,events,swarm,maxMagnitude}=context.swarm??context.overlap;
    dialog.classList.add('swarm-terrain');
-   find('small').textContent='3D CLUSTER · '+provider+' · '+new Date(cutoff).toISOString().slice(0,16).replace('T',' ')+' UTC';
-   find('.terrain-summary').textContent=swarm.count+' events · max M'+swarm.maxMagnitude.toFixed(1);
+   find('small').textContent=(swarm?'3D CLUSTER · ':'3D REPLAY · ')+provider+' · '+new Date(cutoff).toISOString().slice(0,16).replace('T',' ')+' UTC';
+   find('.terrain-summary').textContent=events.length+' events · max M'+(swarm?.maxMagnitude??maxMagnitude).toFixed(1);
    find('[data-near]').textContent='Events';
    find('[data-near]').insertAdjacentHTML('afterend','<button class="secondary" data-focus>Focus</button>');
  }
@@ -138,7 +138,7 @@ export function openTerrain(earth,event,events,cutoff,context){
    signal.throwIfAborted();
    if(plan.interpolate)for(let i=0;i<heights.length;i++)heights[i]=Math.round(heights[i]);
    const received=Date.parse(manifest.receivedAt)>cutoff?' This terrain reference was received after the displayed catalog cutoff.':'';
-   find('footer > details p').textContent=`NOAA ETOPO 2022 · 1′ cells${plan.interpolate?", bilinearly interpolated":""}, rounded to metres relative to EGM2008. Local azimuthal equidistant projection, ${plan.spacing.toFixed(2)} km between mesh vertices. The exposed surface includes seafloor. Zero is a shared visual reference. Catalog depth may use a different datum. Crust displays static one-degree CRUST1.0 averages. Each column stops at the visible terrain. Gaps above the model retain the depth grid. Terrain exaggeration moves only the top, so compare layers at 1×. ${event.cluster?'All cluster members from the retained 2° bin are included before list filters. Dots are sized by magnitude. A dashed line joins a selected origin to zero depth. Cinematic contours use 100 m and 500 m elevation intervals, fading where crowded. The chart uses actual UTC spacing and follows the cut. Counts and means describe the whole window. Diamonds compare equal-duration halves, not a tracked rupture. Analysis cutoff':'Nearby points follow the active filters at'} ${new Date(cutoff).toISOString()}.${received}`;
+   find('footer > details p').textContent=`NOAA ETOPO 2022 · 1′ cells${plan.interpolate?", bilinearly interpolated":""}, rounded to metres relative to EGM2008. Local azimuthal equidistant projection, ${plan.spacing.toFixed(2)} km between mesh vertices. The exposed surface includes seafloor. Zero is a shared visual reference. Catalog depth may use a different datum. Crust displays static one-degree CRUST1.0 averages. Each column stops at the visible terrain. Gaps above the model retain the depth grid. Terrain exaggeration moves only the top, so compare layers at 1×. ${context?.overlap?context.overlap.method+' Dots are sized by magnitude. The chart follows the cut. The dashed line connects the selection to zero depth. Catalog cutoff':event.cluster?'All cluster members from the retained 2° bin are included before list filters. Dots are sized by magnitude. A dashed line joins a selected origin to zero depth. Cinematic contours use 100 m and 500 m elevation intervals, fading where crowded. The chart uses actual UTC spacing and follows the cut. Counts and means describe the whole window. Diamonds compare equal-duration halves, not a tracked rupture. Analysis cutoff':'Nearby points follow the active filters at'} ${new Date(cutoff).toISOString()}.${received}`;
    if(event.volcano)find('footer > details p').textContent+=' The triangle marks the source coordinates on the sampled terrain. The grid may smooth the summit. Replay adds earthquakes by catalog time within the cut. Equal time steps on screen can span different real intervals. The volcano report stays fixed. Nearby earthquakes do not establish a volcanic cause.';
    if(context?.pair)find('footer > details p').textContent+=' Amber and cyan mark the original EMSC and USGS locations in this local projection. The line compares reported positions. It does not represent a route or establish event identity.';
    if(fault)find('footer > details p').textContent+=' Projection adapted from GEM, Styron & Pagani (2020), 2021-06-24 revision, CC BY-SA 4.0. The white trace is assumed at datum. Each segment dips independently toward the indicated side between the preferred seismicity limits. Bends may leave gaps or overlaps. Distances use the full model, including hidden panels. Proximity cannot identify a causative fault.'+(fault.omitted?' Segments without a clear dip side omitted: '+fault.omitted+'.':'');
@@ -246,7 +246,7 @@ function errorVolume(shape,source,scientific){
 function drawBlock({view,find,event,nearby,heights,plan,signal,context,cutoff,slabSource,scientific,reduced}){
  const {steps,stride,width,spacing}=plan,mid=steps/2,volcano=event.volcano,fault=event.fault;
  const deepest=heights.reduce((min,h)=>Math.min(min,h),0);
- const pair=context?.pair,cluster=context?.swarm?.swarm;
+ const pair=context?.pair,cluster=event.cluster;
  const bottom=Math.max(width*.22,Math.max(fault?.lower??event.depth??0,pair?.usgs.depth??0)+width*.09,-deepest*.01+width*.025);
  const renderer=new THREE.WebGLRenderer({alpha:true,antialias:true});
  renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));
@@ -377,7 +377,7 @@ function drawBlock({view,find,event,nearby,heights,plan,signal,context,cutoff,sl
  const initialRow=partner?Math.min(steps,mid+Math.ceil(Math.max(0,partner.position.z)/spacing)+1):volcano||fault||cluster?steps:mid,initialGain=volcano&&!scientific?5:1;
  slider.max=steps;slider.value=initialRow;slider.disabled=false;scale.value=initialGain;
  sweep.hidden=reduced;sweep.disabled=false;
- const means=cluster&&clusterMeans(scene,plan.frame,cluster.migration);
+ const means=cluster&&clusterMeans(scene,plan.frame,context.swarm?.swarm.migration??{});
  const focus=find('[data-focus]');
  if(cluster){
    stem.visible=false;
@@ -468,7 +468,7 @@ function drawBlock({view,find,event,nearby,heights,plan,signal,context,cutoff,sl
  const sequence=find('.terrain-sequence'),play=sequence.querySelector('[data-play]');
  const timeBar=sequence.querySelector('input'),timeLabel=sequence.querySelector('output');
  let timeline=null,selectedTime=null,timeFrame=0,timeRing=null,timeSprite=null;
- const plot=cluster&&clusterPlot(sequence,context.swarm,points,i=>{stop();showTime(i);},signal);
+ const plot=cluster&&clusterPlot(sequence,context.swarm??context.overlap,points,i=>{stop();showTime(i);},signal);
  if(cluster){
    const {material,sizes}=clusterMaterial(points,renderer.getPixelRatio());
    clouds.material.dispose();clouds.material=material;
@@ -507,7 +507,7 @@ function drawBlock({view,find,event,nearby,heights,plan,signal,context,cutoff,sl
    if(current)timeRing.geometry.setDrawRange(current.start,current.end-current.start);
    clouds.geometry.setDrawRange(0,count);
    pick(-1);
-   const label=current?utc(current)+' · '+count+' / '+order.length:(cluster?'Cluster · ':'Nearby quakes · ')+order.length+' · Catalog order';
+   const label=current?utc(current)+' · '+count+' / '+order.length:(context?.overlap?'Overlap · ':cluster?'Cluster · ':'Nearby quakes · ')+order.length+' · Catalog order';
    timeLabel.textContent=label;timeBar.setAttribute('aria-valuetext',label);
    find('.terrain-note').textContent=current?'Ring marks this catalog time. Playback uses equal steps.'+(volcano?' The volcano report stays fixed.':''):timeline.note;
    if(!timeline.sorted){picker.length=1;timeline.sorted=true;}
@@ -532,7 +532,7 @@ function drawBlock({view,find,event,nearby,heights,plan,signal,context,cutoff,sl
    index.array.set(result.order);
    if(plot)plot(timeline);
    sequence.hidden=false;timeBar.max=result.frames.length-1;
-   timeBar.value=timeBar.max;timeLabel.textContent=(cluster?'Cluster · ':'Nearby quakes · ')+count+' · Catalog order';
+   timeBar.value=timeBar.max;timeLabel.textContent=(context?.overlap?'Overlap · ':cluster?'Cluster · ':'Nearby quakes · ')+count+' · Catalog order';
    timeBar.setAttribute('aria-valuetext',timeLabel.textContent);play.textContent='Replay';
  }
  timeBar.oninput=()=>{stop();showTime(timeBar.valueAsNumber);};
@@ -784,6 +784,9 @@ function drawBlock({view,find,event,nearby,heights,plan,signal,context,cutoff,sl
  controls.addEventListener('change',render);
  const observer=new ResizeObserver(resize);observer.observe(view);
  rebuild();resize();
+ if(context?.selectedId){
+   pick(points.findIndex(p=>p.row.id===context.selectedId));render();
+ }
  return ()=>{
    stop();observer.disconnect();controls.dispose();crust.dispose();
    scene.traverse(obj=>{obj.geometry?.dispose();obj.material?.dispose();});

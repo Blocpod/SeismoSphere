@@ -40,9 +40,11 @@ On desktop or mobile, open **Fly to…** and choose **Strongest**, **Deepest** o
 
 On the cinematic globe, select a magnitude label to open its earthquake. The app gives priority to the strongest visible M4+ events, fitting up to five labels on desktop and three on compact screens. **Layers → Magnitude labels** saves your preference on this device. Labels are interactive controls and stay out of exported figures and videos.
 
-When several epicenters project onto the same area, the outer rings of smaller events soften. Zoom in to separate them. Every event keeps its catalog position and remains available for selection. Scientific mode keeps the standard marker opacity.
+When several epicenters project onto the same area, the outer rings of smaller events soften. Tap a cyan count to zoom to overlapping earthquakes. Choose an event from the newest-first list to move the white reticle. **Inspect** opens its catalog record. **3D replay** opens the group on terrain with its own time slider, cutaway and JSON export. **Back** restores the previous camera view.
 
-![Cinematic Earth over the Americas with magnitude labels, earthquake rings and volcano markers](docs/images/magnitude-labels.png)
+**Layers → Overlap counts** controls these badges. They describe six or more earthquake markers close together on screen. Counts depend on the camera, screen size and live filters. Each earthquake keeps its catalog position. The research groups under **3D clusters** use geographic bins and a separate time window.
+
+![Earth over the Americas with overlap counts, magnitude labels and volcano markers](docs/images/overlap-americas.png)
 
 The surface view colors events by magnitude. Cyan marks values below M4, yellow starts at M4, orange at M5 and red at M6. The bands use the catalog value before rounding. Choose **Layers → Color by depth** to save a depth palette on this device. Scientific, X-ray and section views always use depth colors.
 

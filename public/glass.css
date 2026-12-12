@@ -1435,3 +1435,32 @@ html[data-render-style=scientific] #workspace:has(#section-configure) .section-l
  .local-slab output{font-size:13px}
  .local-slab small{font-size:11px}
 }
+
+.magnitude-labels button[data-group] span{display:inline-flex;align-items:center;gap:4px;background:linear-gradient(150deg,#114961f7,#021221f5 80%);color:#cfFAff;border-radius:20px;font-size:12px}
+.magnitude-labels button[data-group] span::before{content:"";width:8px;height:8px;border-radius:50%;border:1px solid #79f6ff;box-shadow:-3px 0 0 -1px #092c43,-4px 0 #7eddff;margin-left:3px}
+.orbit-group:not([hidden]){position:absolute;z-index:5;display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:3px 8px;padding:6px 10px;border-radius:20px;background:linear-gradient(120deg,#123f56e8,#04192bec);border:1px solid #8ae1ff66;box-shadow:inset 0 1px #c8f4ff36,0 9px 32px #0007;backdrop-filter:blur(24px);font-size:13px;color:#f2fbff}
+.orbit-group>div{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.orbit-group strong{color:#89f5ff;font-size:15px;font-variant-numeric:tabular-nums}
+.orbit-group span{font-size:12px;color:#bcdbe9}
+.orbit-group :is(button,select){font-size:13px;min-height:44px;padding:4px 9px;border-radius:12px;min-width:0;border:1px solid #8edbff54;background:#052136;color:#e6faff}
+.orbit-group select{grid-column:1/3;width:100%;text-overflow:ellipsis}
+.orbit-group [data-inspect]{background:linear-gradient(120deg,#85edff,#6cc6fa);color:#00253b;font-weight:600}
+.orbit-group [data-back]{border:none;background:transparent}
+.orbit-group button:hover{box-shadow:inset 0 0 0 1px #bafbff}
+.orbit-target{position:absolute;z-index:3;pointer-events:none;left:0;top:0;width:36px;height:36px;border:1.5px solid white;border-radius:50%;box-shadow:0 0 0 2px #012234bb,0 0 14px #34dfff88,inset 0 0 8px #00162c}
+.orbit-target::before,.orbit-target::after{content:"";position:absolute;top:50%;left:50%;width:2px;height:6px;background:white;box-shadow:0 0 3px #000,0 40px 0 white,0 40px 3px #000;transform-origin:1px 23px;transform:translate(-1px,-23px)}
+.orbit-target::after{transform:translate(-1px,-23px) rotate(90deg)}
+@media(max-width:420px){
+ .orbit-group:not([hidden]){padding:4px 7px;gap:1px 4px}
+ .orbit-group select{font-size:16px}
+ .orbit-group span{font-size:11px}
+ .orbit-group>div{gap:2px 6px}
+}
+
+.orbit-group [data-volume]{color:#89eaff;background:#123950}
+#workspace:has(.orbit-group:not([hidden])) .scene-meta{visibility:hidden}
+@media(max-width:395px){
+ .orbit-group>div{display:grid;gap:1px}
+ .orbit-group span{font-size:10px}
+ .orbit-group button{padding-inline:6px}
+}

@@ -1,3 +1,4 @@
+import {overlappingEvents,setupGroupInspector} from './orbit-groups.js';
 import {eventColor,markerMode} from './event-colors.js';
 
 // Use the exact rendered catalog, so a jump cannot silently escape the
@@ -78,18 +79,32 @@ for(const radius of [1.35,1.72,2.08]){
    directions.push([radius*Math.cos(angle),radius*Math.sin(angle)]);
  }
 }
-export function placeMagnitudes(visible,events,bounds,obstacles,mobile){
+export function placeMagnitudes(visible,events,bounds,obstacles,mobile,groups=[],magnitudes=true){
  const placed=[],boxes=obstacles.slice(),limit=mobile?3:5;
- for(const p of visible){
+ const groupLimit=mobile?1:2;
+ if(!magnitudes&&!groups.length)return [];
+ let counts=0,labels=0;
+ const candidates=groups.length?[
+   ...(mobile?groups:[]),
+   ...(magnitudes?visible.filter(q=>events[q.index].mag>=4):[]),
+   ...(mobile?[]:groups)
+ ]:visible;
+ for(const p of candidates){
    const event=events[p.index];
-   if(event.mag<4||placed.length===limit)break;
-   if(p.other||p.space<.67||p.x<bounds.left||p.x>bounds.right||p.y<bounds.top||p.y>bounds.bottom)continue;
-   if(placed.some(q=>Math.hypot(p.x-q.x,p.y-q.y)<(mobile?82:108)))continue;
+   if(p.members){
+     if(counts===groupLimit)continue;
+   }else if(event.mag<4||labels===limit){
+     if(!groups.length)break;
+     continue;
+   }
+   if(p.other||(!p.members&&p.space<.67)||p.x<bounds.left||p.x>bounds.right||p.y<bounds.top||p.y>bounds.bottom)continue;
+   if(placed.some(q=>Math.hypot(p.x-q.x,p.y-q.y)<(p.members||q.members?42:mobile?82:108)))continue;
    const offset=Math.round(p.r+10);
+   const halfWidth=p.members&&event.mag>=4?48:28;
    for(const [dx,dy] of directions){
      const cx=Math.round(p.x+dx*(offset+30)),cy=Math.round(p.y+dy*(offset+17));
      if(Math.hypot(cx-p.x,cy-p.y)>(mobile?95:132))continue;
-     const left=cx-28,right=cx+28,top=cy-22,bottom=cy+22;
+     const left=cx-halfWidth,right=cx+halfWidth,top=cy-22,bottom=cy+22;
      if(left<bounds.left||right>bounds.right||top<bounds.top||bottom>bounds.bottom)continue;
      if(boxes.some(b=>b.left<right&&b.right>left&&b.top<bottom&&b.bottom>top))continue;
      if(visible.some(q=>q.x+q.r>left&&q.x-q.r<right&&q.y+q.r>top&&q.y-q.r<bottom))continue;
@@ -101,7 +116,8 @@ export function placeMagnitudes(visible,events,bounds,obstacles,mobile){
        return u>0&&u<1&&(a-p.x-u*x)**2+(b-p.y-u*y)**2<r*r;
      };
      if(placed.some(q=>crosses(q.cx,q.cy,29))||
-        visible.some(q=>q!==p&&q.space>.5&&crosses(q.x,q.y,Math.min(8,q.r*.46))))continue;
+        visible.some(q=>q!==p&&q.space>.5&&(!p.members||!p.members.includes(q.index))&&crosses(q.x,q.y,Math.min(8,q.r*.46))))continue;
+     if(p.members)counts++;else labels++;
      placed.push({...p,event,cx,cy});
      boxes.push({left,right,top,bottom});
      break;
@@ -113,6 +129,9 @@ export function placeMagnitudes(visible,events,bounds,obstacles,mobile){
 export class SurfaceMarkers{
  constructor(earth){
    this.earth=earth;
+   this.inspector=setupGroupInspector(earth);
+   this.groups=true;
+   try{this.groups=localStorage.getItem('seismosphere-overlap-labels')!=='off';}catch{}
    this.root=document.createElement('div');
    this.root.className='magnitude-labels';
    this.root.hidden=true;
@@ -120,6 +139,11 @@ export class SurfaceMarkers{
    this.filters=document.querySelector('#event-filter-reset');
    this.enabled=true;
    try{this.enabled=localStorage.getItem('seismosphere-magnitude-labels')!=='off';}catch{}
+ }
+ toggleGroups(){
+   this.groups=!this.groups;
+   try{localStorage.setItem('seismosphere-overlap-labels',this.groups?'on':'off');}catch{}
+   this.earth.needsFrame=true;
  }
  toggle(){
    this.enabled=!this.enabled;
@@ -129,6 +153,7 @@ export class SurfaceMarkers{
  update(){
    const e=this.earth,{points,camera}=e;
    if(!points?.visible||!points.userData.projection||e.xray||!e.eventGroup.visible||e.scientific||e.spatialView?.active){
+     this.inspector.update(false);
      if(!this.root.hidden)this.root.hidden=true;
      this.layout=null;
      return;
@@ -137,17 +162,18 @@ export class SurfaceMarkers{
    const attr=points.geometry.attributes.position;
    const width=e.renderWidth,height=e.renderHeight;
    if(!width||!height)return;
-   const show=this.enabled&&!e.onSurfacePick&&!e.watchInspection&&!e.selected&&!e.resolvedWatch&&!e.spatialLayer?.active&&!e.travelPoints?.length&&!e.selectionGroup.children.length;
+   const show=(this.enabled||this.groups)&&!e.onSurfacePick&&!e.watchInspection&&!e.selected&&!e.resolvedWatch&&!e.spatialLayer?.active&&!e.travelPoints?.length&&!e.selectionGroup.children.length;
    const volcanoes=[e.volcanoActivity,e.weeklyVolcanoes,e.nasaVolcanoes,e.volcanoes].map(layer=>layer?.group.visible&&layer.group.children[0]?.geometry.attributes.position).filter(Boolean);
    const filtered=this.filters&&!this.filters.hidden;
-   const key=[attr.version,width,height,show,markerMode(e),e.expanded,e.labelsEnabled,e.plates.visible,filtered,...volcanoes.map(a=>a.id+'-'+a.version)].join('|');
+   const inspecting=this.inspector.update(show&&this.groups,points);
+   const key=[attr.version,width,height,show,inspecting,this.enabled,this.groups,!!e.targetCamera,markerMode(e),e.expanded,e.labelsEnabled,e.plates.visible,filtered,...volcanoes.map(a=>a.id+'-'+a.version)].join('|');
    if(this.layout===points&&this.key===key&&this.view.equals(camera.matrixWorld)&&this.projection.equals(camera.projectionMatrix))return;
    this.layout=points;this.key=key;
    (this.view??=camera.matrixWorld.clone()).copy(camera.matrixWorld);
    (this.projection??=camera.projectionMatrix.clone()).copy(camera.projectionMatrix);
    const visible=surfaceLayout(points,camera,width,height);
    e.orbitalScale=surfaceScale(camera,height);
-   if(!show){this.root.hidden=true;return;}
+   if(!show||inspecting){this.root.hidden=true;return;}
    const bounds={...e.labelBounds};
    bounds.top+=e.mobile?7:12;bounds.bottom-=e.mobile?4:6;
    const obstacles=[],point=camera.position.clone();
@@ -171,7 +197,9 @@ export class SurfaceMarkers{
      const halfWidth=e.mobile?46:59,halfHeight=e.mobile?9:14;
      obstacles.push({left:x-halfWidth,right:x+halfWidth,top:y-halfHeight,bottom:y+halfHeight});
    }
-   const placements=placeMagnitudes(visible,points.userData.events,bounds,obstacles,e.mobile);
+   const events=points.userData.events;
+   const groups=this.groups&&!e.targetCamera?overlappingEvents(visible,events,bounds,e.mobile):[];
+   const placements=placeMagnitudes(visible,events,bounds,obstacles,e.mobile,groups,this.enabled);
    this.root.hidden=!placements.length;
    for(let i=0;i<Math.max(this.root.children.length,placements.length);i++){
      let button=this.root.children[i];
@@ -180,20 +208,35 @@ export class SurfaceMarkers{
      if(!button){
        button=document.createElement('button');
        button.innerHTML='<i></i><span></span>';
-       button.onclick=()=>{if(!e.onSurfacePick&&this.layout===e.points)e.onSelect(button.event);};
+       button.onclick=()=>{
+         if(e.onSurfacePick||this.layout!==e.points)return;
+         if(button.members)this.inspector.open(this.layout,button.members);
+         else e.onSelect(button.event);
+       };
        this.root.append(button);
      }
      const {event,x,y,cx,cy}=hit;
      button.hidden=false;
-     if(button.event!==event){
+     button.members=hit.members;
+     button.toggleAttribute('data-group',!!hit.members);
+     if(hit.members){
+       const n=hit.members.length;
+       button.event=null;
+       button.lastChild.textContent=event.mag>=4?'M'+event.mag.toFixed(1)+' · '+n:String(n);
+       const title='Zoom to '+n+' overlapping earthquakes · largest M'+event.mag.toFixed(1)+' · '+event.place;
+       button.title=title;button.setAttribute('aria-label',title);
+       button.removeAttribute('data-deep');
+     }else if(button.event!==event){
        button.event=event;
        button.lastChild.textContent='M'+event.mag.toFixed(1);
        button.toggleAttribute('data-deep',event.depth>300);
        const title=button.lastChild.textContent+' · '+event.place+' · '+event.depth.toFixed(1)+' km deep';
        button.title=title;button.setAttribute('aria-label','Inspect '+title);
      }
-     button.style.setProperty('--tone',eventColor(event,markerMode(e)));
-     button.style.transform='translate3d('+(cx-27)+'px,'+(cy-22)+'px,0)';
+     button.style.setProperty('--tone',hit.members?'#92f3ff':eventColor(event,markerMode(e)));
+     const wide=!!hit.members&&event.mag>=4;
+     button.style.width=wide?'94px':'54px';
+     button.style.transform='translate3d('+(cx-(wide?47:27))+'px,'+(cy-22)+'px,0)';
      button.firstChild.style.width=Math.max(0,Math.hypot(x-cx,y-cy)-hit.r)+'px';
      button.firstChild.style.transform='rotate('+Math.atan2(y-cy,x-cx)+'rad)';
    }

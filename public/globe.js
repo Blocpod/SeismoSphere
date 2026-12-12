@@ -547,7 +547,7 @@ export class Earth {
   navigateKeyboard(event){
     if(event.altKey||event.ctrlKey||event.metaKey||this.spatialView?.active||!this.controls.enabled)return;
     if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','+','=','-','_','Home'].includes(event.key))return;
-    event.preventDefault();this.onExternalFocus?.();this.targetCamera=null;this.cameraMove=null;this.controls.autoRotate=false;
+    event.preventDefault();this.surfaceMarkers?.inspector?.close();this.onExternalFocus?.();this.targetCamera=null;this.cameraMove=null;this.controls.autoRotate=false;
     const orbit=document.querySelector('#orbit-toggle');orbit?.classList.remove('active');orbit?.setAttribute('aria-pressed','false');
     const r=this.camera.position.length(),p=this.camera.position.clone().normalize(),step=event.shiftKey?15:5;
     let lat=Math.asin(p.y)/RAD,lon=Math.atan2(-p.z,p.x)/RAD,distance=r;
@@ -1840,6 +1840,7 @@ export class Earth {
   }
   focus(p,zoom=2.6,fromFlight=false,{regional=false,depthFrame=null}={}){
     this.volcanoFocus=null;
+    this.surfaceMarkers?.inspector?.close();
     if(!fromFlight){this.onExternalFocus?.();this.spatialLayer?.clear();}
     this.controls.autoRotate=false;
     const orbit=document.querySelector('#orbit-toggle');

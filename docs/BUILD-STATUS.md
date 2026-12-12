@@ -6,6 +6,12 @@ The goal remains active. Do not describe this research build as the complete six
 
 ## Verified implementation
 
+### Interactive earthquake overlap counts
+
+The cinematic globe groups visible earthquakes within 18 CSS pixels of a stronger marker on desktop or 14 on compact screens, capped at 460 km from that marker. Membership is disjoint. Badges appear for groups of at least six where space allows, up to two on desktop or one on compact screens. The selected list follows revisions by catalog ID. New arrivals do not silently join the original pick. A changed filter or a removed selection dismisses the list. A 3D replay holds a snapshot with the cutoff, filter settings and full event records.
+
+Run `node scripts/orbit-groups-check.mjs` against a live catalog with overlapping earthquakes in the Americas. It exercises both the camera and terrain workflow in desktop Edge and touch WebKit. `node --test test/surface-markers.test.mjs` covers date-line geometry, disjoint membership, revisions and placement constraints.
+
 ### Local Slab2 cutaways and earthquake clusters
 
 The terrain inspector can overlay the USGS regular grid and its two modeled depth bounds for an earthquake, volcano or cluster. It keeps the globe's selected region unchanged. The moving cut clips all three surfaces together. Comparisons use the grid's original triangle order, with uncertainty required at all four source nodes. A 2° cluster still represents a geographic bin, and a changing mean location does not establish propagation.

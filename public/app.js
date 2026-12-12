@@ -143,6 +143,7 @@ function renderEvents(reveal=false){
   renderEventPage(page,filters!==lastFilters||page!==eventPage);
   lastFilters=filters;
   if(index>=0)revealEventRow();
+  if(earth)earth.viewFilters={hours:state.hours,search:state.search,filter:state.filter,mode:state.live?'live':state.mode};
   earth?.setEvents(events,state.asOf,state.playbackCutoff===state.asOf?state.mode:null,state.playing?state.frameMs:2000);
   state.playbackCutoff=null;
   if(!reveal&&$('#event-section')&&state.selectedEvent){
@@ -1259,6 +1260,7 @@ if(earth)setupFieldExplorer(earth,{
 });
 if(earth)setupDepthShell(earth,selectEvent);
 if(earth)setupCorridors(earth,api);
+if(earth)earth.pauseForGroup=()=>setTimelinePlaying(false);
 setupWorkbench(earth);
 $('#watches-toggle')?.addEventListener('click',updateCoverage);
 setupRandomizationLab({api,toast});

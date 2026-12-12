@@ -70,3 +70,78 @@ test('strongest labels fit the viewport and skip non-earthquakes, collisions and
  assert.deepEqual(placeMagnitudes(visible.slice(-2),events,bounds,[],false).map(p=>p.index),[8]);
  assert.deepEqual(placeMagnitudes(visible,events,bounds,[bounds],false),[]);
 });
+
+import {overlappingEvents,groupView} from '../public/orbit-groups.js';
+
+const area={left:0,right:340,top:0,bottom:300};
+function pixelGroup(count){
+ const rows=Array.from({length:count},(_,i)=>({id:String(i),type:'earthquake',mag:3-i*.01,lat:0,lon:i%2?179.95:-179.95}));
+ const points=rows.map((_,i)=>({x:135+i%5,y:145,index:i,r:7,space:i?0:1}));
+ return {rows,points};
+}
+test('overlap counts use the front-facing filtered marks and keep the dateline connected',()=>{
+ const {rows,points}=pixelGroup(10);
+ rows[6].type='explosion';
+ rows[7].lat=12;
+ points[8].x=400;
+ const before=structuredClone(points);
+ const groups=overlappingEvents(points.slice(0,9),rows,area,true);
+ assert.deepEqual(groups.map(g=>g.members),[[0,1,2,3,4,5]]);
+ assert.deepEqual(points,before);
+ assert.deepEqual(overlappingEvents(points.slice(0,5),rows,area,true),[]);
+});
+test('groups stay disjoint and do not chain along an entire coast',()=>{
+ const {rows,points}=pixelGroup(18);
+ points.forEach((p,i)=>p.x=75+Math.floor(i/6)*12);
+ const groups=overlappingEvents(points,rows,area,true);
+ assert.deepEqual(groups.map(g=>g.members.length),[12,6]);
+ assert.equal(new Set(groups.flatMap(g=>g.members)).size,18);
+ assert.equal(groups[0].index,0);
+});
+test('count targets avoid the magnitude badges and work with magnitude labels off',()=>{
+ const {rows,points}=pixelGroup(12);
+ rows[0].mag=5.1;
+ const groups=overlappingEvents(points,rows,area,true);
+ const [hit]=placeMagnitudes(points,rows,area,[],true,groups,false);
+ assert.equal(hit.members.length,12);
+ assert.ok(hit.cx>=48&&hit.cx<=area.right-48);
+ assert.deepEqual(placeMagnitudes(points,rows,area,[area],true,groups),[]);
+ assert.deepEqual(placeMagnitudes(points,rows,area,[],true,[],false),[]);
+});
+test('camera fits groups on the sphere across 180° and respects zoom limits',()=>{
+ const {rows}=pixelGroup(10);
+ const close=groupView(rows,1000,110,1.2,4);
+ assert.ok(Math.abs(Math.abs(close.lon)-180)<1e-6);
+ assert.equal(close.distance,1.2);
+ rows[0].lat=2;
+ const fit=groupView(rows,1000,100,1.2,4);
+ assert.ok(fit.distance>1.2&&fit.distance<4);
+ const a=(2-fit.lat)*Math.PI/180;
+ assert.ok(1.009*Math.sin(a)*1000/(fit.distance-1.009*Math.cos(a))<=100.01);
+ assert.equal(groupView(rows,1000,100,1.2,1.22).distance,1.22);
+});
+
+import {retainedGroup,screenSnapshot} from '../public/orbit-groups.js';
+import {swarmTerrainCenter,terrainObservations,terrainPlan} from '../public/terrain-profile.js';
+test('a live refresh preserves selection by ID while excluding new arrivals, withdrawals and reclassified events',()=>{
+ const {rows}=pixelGroup(6);
+ const next=[{...rows[2],mag:4,time:2},{...rows[5],time:3},{...rows[3],type:'explosion'}, {...rows[0],id:'new'}];
+ const group=retainedGroup(rows,next,'2');
+ assert.deepEqual(group.indices,[1,0]);
+ assert.equal(group.index,1);
+ assert.equal(group.rows[group.index].mag,4);
+ assert.equal(retainedGroup(rows,next,'4'),null);
+ assert.equal(retainedGroup(rows,next.slice(1),'5'),null);
+});
+test('overlap replay keeps the displayed cutoff, filter window and exact points independent of model bins',()=>{
+ const {rows}=pixelGroup(8);
+ rows.forEach((r,i)=>Object.assign(r,{provider:'USGS',time:i*1000,depth:i}));
+ const filters={hours:1,search:'',filter:'all',mode:'live'};
+ const snapshot=screenSnapshot(rows,groupView(rows,100,50,1.2,3),3600000,filters);
+ assert.equal(snapshot.start,0);
+ assert.equal(snapshot.swarm,undefined);
+ assert.equal(snapshot.provider,'USGS');
+ const center=swarmTerrainCenter(snapshot,'Overlapping earthquakes');
+ const events=terrainObservations(terrainPlan(center),center,snapshot.events,snapshot.asOf);
+ assert.deepEqual(events.map(p=>p.row),rows);
+});

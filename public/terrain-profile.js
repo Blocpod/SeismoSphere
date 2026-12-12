@@ -25,15 +25,15 @@ export function terrainFrame(center){
  return {location,project,radial,east,north};
 }
 
-export function swarmTerrainCenter({swarm,events},place){
- const frame=terrainFrame(swarm.center);
+export function swarmTerrainCenter({swarm,center=swarm.center,events},place){
+ const frame=terrainFrame(center);
  let depth=0,extent=0;
  for(const row of events){
    const {x,z}=frame.project(row);
    depth=Math.max(depth,row.depth);
    extent=Math.max(extent,Math.abs(x),Math.abs(z),Math.abs(row.depth)*.62);
  }
- return {...swarm.center,place,cluster:true,depth,blockWidth:Math.max(12,Math.ceil(extent*2.45))};
+ return {...center,place,cluster:true,depth,blockWidth:Math.max(12,Math.ceil(extent*2.45))};
 }
 
 // Smaller fault blocks oversample the 1′ grid. Accumulate bilinear weights
