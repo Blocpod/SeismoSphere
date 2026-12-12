@@ -3,6 +3,32 @@ import assert from 'node:assert/strict';
 import {Store,associateEvents} from '../server/store.mjs';
 import {liveCatalog,normalize,normalizeDeletions} from '../server/catalog.mjs';
 
+test('workspace reuses the current catalog without leaking changed origins, aliases or deletions into replay',t=>{
+  const store=new Store(':memory:');
+  t.after(()=>store.close());
+  const a={id:'USGS:a',provider:'USGS',time:100,updated:100};
+  const b={id:'USGS:b',provider:'USGS',time:200,updated:200,aliases:['USGS:a']};
+  store.ingest([a,{id:'EMSC:c',provider:'EMSC',time:50}],250);
+  const read=(asOf,start=0,provider='USGS',strict=true)=>{
+    const options={asOf,start,provider,strict};
+    assert.deepEqual(store.workspaceEvents(options),store.events(options));
+  };
+  read(300);
+  read(300,120);
+  store.ingest([b],350);
+  read(400);
+  read(300);
+  read(300,0,'USGS',false);
+  store.ingest([{...b,time:25,updated:400}],450);
+  read(500,80);
+  read(400,80);
+  store.ingest([{...b,status:'deleted',updated:500}],550);
+  read(600);
+  read(549);
+  read(600,0,'EMSC');
+  read(600);
+});
+
 test('a successful download needs a fresh USGS generation timestamp before replacing the saved feed',async t=>{
  const now=Date.now();
  t.mock.method(Date,'now',()=>now);

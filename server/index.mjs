@@ -101,7 +101,7 @@ const importJobs=new ImportJobs(store,{onChange:job=>{broadcast({type:'import',j
 const randomizations=new RandomizationJobs(store,{onChange:job=>broadcast({type:'randomization',id:job.id,status:job.status,completed:job.completed})});
 function analysisAt(asOf=Date.now(),mode='catalog-replay'){
   const strict=mode==='strict';
-  const events=researchEvents({asOf,strict});
+  const events=store.workspaceEvents({provider:config.catalogProvider,asOf,strict});
   const network=strict&&asOf<routes.createdAt
     ? routeHistory.at(asOf)??{version:null,status:'No route network recorded by this cutoff',routes:[]}
     : routes;
@@ -184,13 +184,13 @@ const handler=async(req,res)=>{
     if(p==='/api/volcano-status-export'){const record=volcanoStatus.get(q.get('id'));res.setHeader('Content-Disposition','attachment; filename=usgs-volcano-status.'+(q.has('raw')?'geojson':'json'));if(q.has('raw')){res.writeHead(200,{'Content-Type':'application/geo+json; charset=utf-8'});return res.end(record.raw);}return send(res,200,record);}
     if(p==='/api/speech'&&req.method==='GET')return send(res,200,await speech.status());
     if(p==='/api/routes')return send(res,200,{network:q.get('version')?routeHistory.get(q.get('version')):routes,versions:routeHistory.list()});
-    if(p==='/api/status')return send(res,200,{feed,refreshing,statisticalBusy:fittingETAS,ruptureBusy:ruptureInputs.busy,speechBusy:speech.busy,volcanoStatusBusy:!!volcanoStatus.pending,weeklyVolcanoBusy:!!weeklyVolcanoes.pending,gnssBusy:gnss.busy,importing:!!importJobs.active,aiBusy,config,routes,integrity:store.verify(),coverage:store.get('coverage',[]),catalogCount:researchEvents().length,deletionSync:store.get('deletionSync',{}),catalogPolicy:'One provider per research run; authoritative aliases associated within that provider'});
+    if(p==='/api/status')return send(res,200,{feed,refreshing,statisticalBusy:fittingETAS,ruptureBusy:ruptureInputs.busy,speechBusy:speech.busy,volcanoStatusBusy:!!volcanoStatus.pending,weeklyVolcanoBusy:!!weeklyVolcanoes.pending,gnssBusy:gnss.busy,importing:!!importJobs.active,aiBusy,config,routes,integrity:store.verify(),coverage:store.get('coverage',[]),catalogCount:store.workspaceEvents({provider:config.catalogProvider}).length,deletionSync:store.get('deletionSync',{}),catalogPolicy:'One provider per research run; authoritative aliases associated within that provider'});
     if(p==='/api/randomizations')return send(res,200,{activeId:randomizations.active?.id??null,jobs:randomizations.list()});
     if(p==='/api/randomization-job')return send(res,200,randomizations.get(q.get('id')));
     if(p==='/api/randomization-export'){res.setHeader('Content-Disposition','attachment; filename="seismosphere-randomization.json"');return send(res,200,randomizations.export(q.get('id')));}
     if(p==='/api/import-jobs')return send(res,200,{activeId:importJobs.active?.id??null,jobs:importJobs.summaries()});
     if(p==='/api/import-export'){const id=q.get('id');res.setHeader('Content-Disposition','attachment; filename="seismosphere-import.json"');return send(res,200,{job:importJobs.summary(importJobs.get(id)),receipts:importJobs.receipts(id),policy:'Query coverage records successful catalog retrieval, not earthquake detection completeness. Historical data contains later revisions; receipt times are from this installation.'});}
-    if(p==='/api/events'){const asOf=numberParam(q,'asOf',Date.now());const mode=q.get('mode')??'catalog-replay';const events=researchEvents({asOf,start:numberParam(q,'start',asOf-30*DAY),strict:mode==='strict'});return send(res,200,{events,asOf,mode,feed,catalogProvider:config.catalogProvider});}
+    if(p==='/api/events'){const asOf=numberParam(q,'asOf',Date.now());const mode=q.get('mode')??'catalog-replay';const events=store.workspaceEvents({provider:config.catalogProvider,asOf,start:numberParam(q,'start',asOf-30*DAY),strict:mode==='strict'});return send(res,200,{events,asOf,mode,feed,catalogProvider:config.catalogProvider});}
     if(p==='/api/analysis')return send(res,200,analysisAt(numberParam(q,'asOf',Date.now()),q.get('mode')??'catalog-replay'));
     if(p==='/api/providers')return send(res,200,await providers());
     if(p==='/api/learned-uncertainty'){res.setHeader('Content-Disposition','attachment; filename="seismosphere-learned-uncertainty.json"');return send(res,200,learnedUncertainty(learned.get(q.get('id'))));}

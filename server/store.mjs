@@ -76,6 +76,21 @@ export class Store {
     const active=this.revisions({asOf,strict}).filter(e=>e.status!=='deleted'&&(!provider||!e.provider||e.provider===provider));
     return (associate?associateEvents(active):active).filter(e=>e.time<=asOf&&e.time>=start).sort((a,b)=>b.time-a.time||a.id.localeCompare(b.id));
   }
+  // The workspace reads status, markers and model inputs from the same append-only catalog.
+  // Keep one provider's associated rows. Each response gets its own filtered array.
+  workspaceEvents({provider,asOf=Date.now(),start=0,strict=false}){
+    const {revision}=this.db.prepare('SELECT max(rowid) AS revision FROM observations').get();
+    const {data_version}=this.db.prepare('PRAGMA data_version').get();
+    let view=this.workspace;
+    if(!view||view.revision!==revision||view.version!==data_version||view.provider!==provider){
+      const {latest}=this.db.prepare('SELECT max(observed_at) AS latest FROM observations').get();
+      view=this.workspace={revision,version:data_version,provider,latest};
+    }
+    // Even deletions or merged aliases outside the displayed window can affect earlier cutoffs.
+    if(strict&&view.latest>asOf)return this.events({provider,asOf,start,strict});
+    view.rows??=this.events({provider,asOf:Infinity,start:-Infinity});
+    return view.rows.filter(event=>event.time<=asOf&&event.time>=start);
+  }
   snapshot(events,at,mode){const value={asOf:at,mode,events};const id=hash(value);this.db.prepare('INSERT OR IGNORE INTO snapshots VALUES(?,?,?)').run(id,Date.now(),canonical(value));return id;}
   issue(candidates,context,{transaction=true}={}) {
     if(transaction)this.db.exec('BEGIN IMMEDIATE');

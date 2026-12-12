@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const source=readFileSync(new URL('../public/app.js',import.meta.url),'utf8');
 test('scrubbing during a live load renders only the latest requested historical cutoff',async()=>{
- const state={live:true,mode:'strict',asOf:1};
+ const state={live:true,mode:'strict',asOf:1,analysis:{candidates:[]}};
  const applied=[],queries=[];
  let release;
  const gate=new Promise(resolve=>{release=resolve;});
@@ -27,6 +27,33 @@ test('scrubbing during a live load renders only the latest requested historical 
  state.asOf=10;const last=load();release();
  assert.equal(await first,true);assert.equal(await last,true);
  assert.deepEqual(applied,[[10]]);assert.equal(queries.length,2);assert.equal(state.asOf,10);
+});
+test('first live catalog renders while analysis is pending and survives a model failure',async()=>{
+ const state={live:true,mode:'strict',asOf:1,analysis:null};
+ const applied=[],list={};
+ let rejectAnalysis,started;
+ const pending=new Promise((_,reject)=>{rejectAnalysis=reject;});
+ const calculating=new Promise(resolve=>{started=resolve;});
+ const api=async url=>{
+  if(url==='status')return {};
+  if(url.startsWith('events?'))return {events:['observed']};
+  started();
+  return pending;
+ };
+ const loadSource=source.slice(source.indexOf('let loadPending='),source.indexOf('function showSelection'));
+ const load=new Function('state','api','renderEvents','$',`
+  const earth=null,setupLiveEvents=()=>({update(){}}),
+   updateStatus=()=>{},renderActivity=()=>{},updateTime=()=>{},toast=()=>{};
+  ${loadSource}
+  return load;
+ `)(state,api,()=>applied.push([...state.events]),()=>list);
+ const result=load();
+ await calculating;
+ assert.deepEqual(applied,[['observed']]);
+ rejectAnalysis(new Error('offline'));
+ assert.equal(await result,false);
+ assert.deepEqual(state.events,['observed']);
+ assert.match(list.textContent,/Refresh/);
 });
 const body=source.slice(source.indexOf('async function refreshCatalogOnOpen(){'),source.indexOf("$('#refresh').onclick="));
 function harness({role='owner',pending=null,loaded=true,saved=true,feed={status:'live'}}={}){
