@@ -478,7 +478,9 @@ function updateDepthReadout(){
  if(replay){
    replay.hidden=!!section||!earth.xray;
    replay.textContent=earth.reduced||earth.scientific?'Refocus':'Replay depth';
-   earth.onDepthProgress(earth.deepFocus?.progress??1);
+   const scrub=$('#probe-depth');
+   scrub.parentElement.hidden=replay.hidden||earth.selected?.depth*earth.depthScale>6371.0088*.96;
+   earth.onDepthProgress(earth.deepFocus?.progress??earth.probeFraction??1);
  }
  const clamped=earth.selected?.depth*earth.depthScale>6371.0088*.96;
  note.textContent=section?'Section projection · true depth':earth.xray?
@@ -495,7 +497,15 @@ function updateDepthReadout(){
 }
 if(earth){
  earth.onDepthChange=updateDepthReadout;
- earth.onDepthProgress=value=>$('#depth-track')?.style.setProperty('--progress',value);
+ earth.onDepthProgress=value=>{
+   const scrub=$('#probe-depth');
+   if(!scrub)return;
+   $('#depth-track').style.setProperty('--progress',value);
+   scrub.value=value*Number(scrub.max);
+   const text=scrub.valueAsNumber.toFixed(1)+' km';
+   scrub.setAttribute('aria-valuetext',text);
+   scrub.parentElement.querySelector('strong').textContent=text+(earth.depthScale>1?' · '+earth.depthScale+'× view':' · 1×');
+ };
 }
 function refreshEventInspection(){
  const event=state.events.find(row=>row.id===state.selectedEvent.id);
@@ -581,6 +591,22 @@ function selectEvent(e,pointIds=[]){
  };
  if($('#inspect-depth')){
    const replayDepth=$('#replay-depth');
+   const probe=$('#probe-depth');
+   if(probe){
+     const layers=$('#probe-layers'),root=$('#probe-reference');
+     layers.hidden=!earth.lithosphere;
+     layers.onclick=async()=>{
+       layers.disabled=true;layers.textContent='Loading LITHO1.0…';
+       try{await earth.lithosphere.probeBoundaries(e,root);layers.hidden=true;}
+       catch(error){layers.disabled=false;layers.textContent='Retry mantle boundaries';toast(error.message,true);}
+     };
+     probe.oninput=()=>earth.seekDepth(probe.valueAsNumber);
+     probe.onkeydown=ev=>{
+       const dir={ArrowLeft:-1,ArrowDown:-1,ArrowRight:1,ArrowUp:1}[ev.key];
+       if(!dir)return;
+       ev.preventDefault();earth.seekDepth(probe.valueAsNumber+dir*(ev.shiftKey?10:1));
+     };
+   }
    if(replayDepth)replayDepth.onclick=()=>{
      earth.selectEvent(e);
      renderForecasts();
@@ -1016,7 +1042,7 @@ $$('.dialog-close').forEach(b=>b.onclick=()=>b.closest('dialog').close());
 $('#global-view').onclick=()=>earth?.focus(homeView,earth.baseDistance);$('#pacific-view').onclick=()=>earth?.focus({lat:8,lon:178},earth.baseDistance);
 $('#xray-toggle').onclick=()=>{earth?.setXray(!earth.xray);$('#xray-toggle').classList.toggle('active',earth.xray);$('#xray-toggle').setAttribute('aria-pressed',String(earth.xray));$('#view-label').textContent=earth.xray?'SUBSURFACE · X-RAY':'ORBITAL VIEW';};
 for(const [id,group] of [['plates-toggle','plates'],['paths-toggle','pathGroup']])$('#'+id).onclick=()=>{earth[group].visible=!earth[group].visible;$('#'+id).classList.toggle('active',earth[group].visible);$('#'+id).setAttribute('aria-pressed',String(earth[group].visible));};
-$('#orbit-toggle').onclick=()=>{earth.controls.autoRotate=!earth.controls.autoRotate;$('#orbit-toggle').classList.toggle('active',earth.controls.autoRotate);$('#orbit-toggle').setAttribute('aria-pressed',String(earth.controls.autoRotate));};
+$('#orbit-toggle').onclick=()=>{earth.resetDepthFrame();earth.controls.autoRotate=!earth.controls.autoRotate;$('#orbit-toggle').classList.toggle('active',earth.controls.autoRotate);$('#orbit-toggle').setAttribute('aria-pressed',String(earth.controls.autoRotate));};
 $('#field-toggle').onclick=()=>{earth.field.visible=!earth.field.visible;$('#field-toggle').classList.toggle('active',earth.field.visible);$('#field-toggle').setAttribute('aria-pressed',String(earth.field.visible));$('.field-caption').hidden=!earth.field.visible;};
 $('#depth-scale').onchange=e=>{earth?.setDepth(Number(e.target.value));};
 $('#command-form').onsubmit=e=>{e.preventDefault();ask($('#command-input').value);};$$('[data-prompt]').forEach(b=>b.onclick=()=>ask(b.dataset.prompt));$('#chat-close').onclick=()=>$('#chat-panel').hidden=true;

@@ -223,6 +223,11 @@ Choose **Deep** in the events list and select an earthquake. The X-ray view conn
 
 The camera settles before a cursor travels from the surface to the recorded hypocenter. **Replay depth** repeats the inspection. The white tick stays at the catalog depth even when you exaggerate the vertical scale. The cursor illustrates the distance below the surface. Its speed has no physical meaning. Scientific mode and reduced motion show the endpoint immediately.
 
+Drag **Depth probe** to explore the line between the surface and a deep earthquake. Arrow keys move 1 km at a time. Hold Shift for 10 km steps. The globe projects each tick in 3D, so the spacing changes with perspective. The event stays at its reported depth. If exaggeration would push it beyond the display limit, return to **1×** to resume probing.
+
+Choose **Locate mantle boundaries** to move the probe to the depth of a mantle lid or asthenosphere boundary at the nearest LITHO1.0 node. The node link opens the model values and export controls. Check its distance from the epicenter before interpreting the comparison. These depths describe the model node and can differ from conditions at the earthquake.
+
+[View the desktop depth probe and its model references](docs/images/depth-probe.png) ·
 [View the depth ruler on a phone-sized display](docs/images/deep-descent-mobile.png)
 
 **Open 3D cutaway** projects the same 1,600 km corridor at true depth, including filtered events within 100 km of either side. The illuminated layers are schematic. Their colors carry no temperature measurements. **Scientific** uses flat colors. **Exit cutaway** returns to the selected earthquake and restores your depth scale.

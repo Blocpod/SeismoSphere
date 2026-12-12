@@ -6,6 +6,12 @@ export function inspectionRuler(depth){
    <i></i><span>0</span><span>${max/2}</span><span>${max} km</span>
   </div>
   <button type="button" class="secondary" id="replay-depth">Replay depth</button>
+ </div>
+ <div class="depth-scrubber" hidden>
+  <span>Depth probe</span><strong></strong>
+  <input type="range" id="probe-depth" min="0" max="${depth}" step="any" value="${depth}" aria-label="Probe depth in kilometers">
+  <button class="secondary" id="probe-layers" type="button">Locate mantle boundaries</button>
+  <div id="probe-reference" hidden></div>
  </div>`;
 }
 

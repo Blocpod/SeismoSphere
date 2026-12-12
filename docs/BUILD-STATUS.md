@@ -6,6 +6,12 @@ The goal remains active. Do not describe this research build as the complete six
 
 ## Verified implementation
 
+### 2026-12-12 Deep-earthquake inspection
+
+Deep events now use an off-axis camera to keep the true-depth segment readable. A movable 3D probe, projected kilometer ticks and optional LITHO1.0 node controls share the catalog depth datum. The nearest node can be several tens of kilometers away. Its static reference depths are distinct from the recorded earthquake and the display facets used inside the mantle view. Probe input is disabled when the depth display reaches the core clamp.
+
+The geometry tests cover portrait, landscape and desktop framing at five latitudes, depth exaggeration, clamping and projection restoration. In Edge and mobile WebKit, the south-of-Fiji event stayed at 601.711 km as the probe moved to 250 km. The endpoints were 312 and 138 CSS pixels apart respectively. The nearest LITHO1.0 source node was 26779, about 33.5 km away, with a 13 km lid top. The browser test in `scripts/depth-probe-check.mjs` uses the deepest earthquake currently available in the workspace. Results vary with the catalog.
+
 ### 2026-12-12 Globe lighting and catalog refresh
 
 The atmospheric shader now shades the outer horizon by altitude and solar angle. Larger earthquake markers have a contrasting outer edge and a moving highlight in orbital view. The existing point batch handles the effect. Scientific mode, reduced motion and figure capture suppress the motion. Edge and mobile WebKit rendered Pacific and Americas views, passed horizon occlusion checks for surface markers and exported a figure without WebGL errors.

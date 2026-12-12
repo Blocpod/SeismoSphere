@@ -372,6 +372,45 @@ test('deep inspection separates the datum and the hypocenter in the actual scree
   }
  }finally{globalThis.document=previous;}
 });
+test('an off-axis depth probe preserves real positions, framing and the original projection',()=>{
+ const previous=globalThis.document;
+ globalThis.document={querySelector:()=>null};
+ try{
+  for(const [w,h,left,right,top,bottom] of [[1440,880,315,1041,10,710],[320,627,0,320,52,347],[844,280,315,844,20,240]]){
+   const camera=new THREE.PerspectiveCamera(35,w/h,.01,100);
+   camera.setViewOffset(w,h,(w-left-right)/2,(h-top-bottom)/2,w,h);
+   const original=camera.projectionMatrix.clone();
+   const earth=Object.assign(Object.create(Earth.prototype),{
+    camera,container:{clientHeight:h},labelBounds:{left,right,top,bottom},reduced:true,controls:{minDistance:1.2},
+    xray:true,selectionGroup:new THREE.Group(),depthScale:1,syncPresentation(){},setEvents(){},surfaceMaterial:{},interior:{}
+   });
+   for(const lat of [-89,-23.8,0,71,89]){
+    const event={lat,lon:179.38,depth:601.711};
+    earth.selectEvent(event);
+    const cursor=earth.selectionGroup.children.find(c=>c.userData.inspectionCursor);
+    const attr=earth.selectionGroup.children.find(c=>c.userData.inspectionDepthLine).geometry.attributes.position;
+    earth.seekDepth(250);
+    for(const scale of [1,5,10]){
+     earth.setDepth(scale);camera.lookAt(0,0,0);camera.updateMatrixWorld();
+     assert.ok(Math.abs((1-cursor.position.length())*6371.0088/scale-250)<.001);
+     const p=new THREE.Vector3().fromBufferAttribute(attr,0),q=new THREE.Vector3().fromBufferAttribute(attr,1);
+     assert.ok(Math.abs((1-q.length())*6371.0088/scale-601.711)<.001);
+     const screen=v=>{v.project(camera);return new THREE.Vector2((v.x+1)*w/2,(1-v.y)*h/2);};
+     const a=screen(p),b=screen(q);
+     assert.ok(a.distanceTo(b)>75);
+     assert.ok(Math.abs(a.x+b.x-left-right)<.005&&Math.abs(a.y+b.y-top-bottom)<.005);
+     for(const v of [a,b])assert.ok(v.x>left&&v.x<right&&v.y>top&&v.y<bottom);
+    }
+    earth.seekDepth(900);assert.equal(earth.probeFraction,1);
+    earth.seekDepth(-1);assert.equal(earth.probeFraction,0);
+    earth.setDepth(25);assert.equal(earth.probeFraction,1);
+    earth.setDepth(1);
+    earth.focus({lat:0,lon:90},3.4);
+    assert.ok(camera.projectionMatrix.equals(original));
+   }
+  }
+ }finally{globalThis.document=previous;}
+});
 test('depth readout and descent start at camera arrival even after a slow flight',()=>{
  const progress=[],arrival=new THREE.Vector3(1.36,0,0);
  const earth=Object.assign(Object.create(Earth.prototype),{

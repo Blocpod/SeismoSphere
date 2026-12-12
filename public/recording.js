@@ -10,7 +10,7 @@ function fingerprint(earth,state){
  if(earth.sourcePulse?.draft)objects.push(earth.sourcePulse.draft.key);
  return JSON.stringify([state.asOf,state.mode,state.live,state.future,state.displayTime,state.hours,state.filter,state.search,state.watchFilter,earth.labelsEnabled,state.analysis?.analysisId,state.selectedEvent?.id,state.selectedForecast?.key,earth.watchInspection?.source?.id,earth.watchInspection?.probe,earth.watchInspection?.tracing,earth.sourceTarget?.key,earth.pathNetwork,earth.depthScale,earth.depthShell?.evidence,earth.activeFieldMode?.(),earth.twilight,earth.followTime,earth.scientific,earth.colorByDepth,earth.xray,earth.geology?.frame,earth.geology?.curvedPath,earth.geology?.cutawayMode,earth.geology?.hemisphereSide,earth.relief?.displayKey,!!earth.oceanDepth?.value,earth.slabSurfaces?.displayKey,earth.slabSurfaces?.opacity,earth.lithosphere?.enabled,earth.lithosphere?.opacity,earth.nasaVolcanoes?.pulses?.enabled,earth.nasaVolcanoes?.data?.id,earth.nasaVolcanoes?.group.visible,earth.weeklyVolcanoes?.pulses?.enabled,earth.volcanoActivity?.pulses?.enabled,earth.weeklyVolcanoes?.data?.id,earth.weeklyVolcanoes?.data?.checkedAt,earth.volcanoActivity?.data?.id,earth.volcanoActivity?.data?.checkedAt,objects]);
 }
-function camera(earth){return {position:earth.camera.position.toArray(),quaternion:earth.camera.quaternion.toArray(),fov:earth.camera.fov,aspect:earth.camera.aspect};}
+function camera(earth){return {position:earth.camera.position.toArray(),quaternion:earth.camera.quaternion.toArray(),fov:earth.camera.fov,aspect:earth.camera.aspect,view:earth.camera.view?.enabled?{...earth.camera.view}:null};}
 const sha256=async blob=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',await blob.arrayBuffer()))].map(v=>v.toString(16).padStart(2,'0')).join('');
 export function wrapLegend(lines,measure,maxWidth){
  if(!Number.isFinite(maxWidth)||maxWidth<=0)throw new Error('Invalid legend width');
@@ -56,6 +56,9 @@ export function setupRecording({earth,getState,toast}){
      ctx.fillText('Illustrative shell · '+radius.toFixed(1)+' km · no travel time',w*.47,60,w*.53-24);
    }
    clip.frames.push({atMs:Math.round(clip.elapsed),camera:camera(earth),destination:r,focusAnnotation:focus??null,
+     ...(earth.xray&&earth.selected?.depth>300&&earth.selectionGroup.children.some(c=>c.visible&&c.userData.inspectionCursor)?
+      {probe:{eventId:earth.selected.id,depthKm:earth.selected.depth*(earth.deepFocus?.progress??earth.probeFraction??1),
+       depthScale:earth.depthScale,clamped:earth.selected.depth*earth.depthScale>6371.0088*.96}}:{}),
      ...(radius!=null?{sourcePulseRadiusKm:radius}:{})});clip.lastFrame=now;describe();
   }catch(error){clip.error=error.message;stop('Capture stopped after an error');}
  }

@@ -69,6 +69,39 @@ export class Lithosphere {
   this.opacity=.2;this.dialog.querySelector('#lithosphere-opacity').oninput=e=>{this.opacity=Number(e.target.value);this.sync();};
   this.caption=document.createElement('div');this.caption.className='geology-caption';this.caption.hidden=true;document.querySelector('#workspace').append(this.caption);
  }
+ async probeBoundaries(event,root){
+  await this.load();
+  if(!root.isConnected)return;
+  const sample=nearestLithosphereNode(this.nodes,event.lat,event.lon);
+  const source=document.createElement('button');
+  source.type='button';source.className='probe-source';
+  source.textContent='LITHO1.0 · Node '+sample.nodeId+' · '+sample.distanceKm.toFixed(1)+' km away ↗';
+  source.onclick=()=>{
+   const form=this.dialog.querySelector('form');
+   form.elements.lat.value=event.lat;form.elements.lon.value=event.lon;
+   this.dialog.showModal();form.requestSubmit();
+  };
+  const note=document.createElement('small');
+  note.textContent='Nearest model node. Select a boundary to move the probe to its reference depth.';
+  root.replaceChildren(source,note);
+  const markers=new Map();
+  sample.boundaries.forEach(([meters],i)=>{
+   const depth=meters/1000;
+   if(!Number.isFinite(depth)||depth<0||depth>event.depth)return;
+   const labels=markers.get(depth)??[];
+   labels.push(['Lid top','Lid base','Asthenosphere top','Asthenosphere base'][i]);
+   markers.set(depth,labels);
+  });
+  for(const [depth,labels] of markers){
+   const button=document.createElement('button');
+   button.className='secondary';button.type='button';
+   button.textContent=labels.join(' / ')+' · '+depth.toFixed(1)+' km';
+   button.onclick=()=>{if(this.earth.selected?.id===event.id)this.earth.seekDepth(depth);};
+   root.append(button);
+  }
+  if(!markers.size)note.textContent='No model boundaries between the surface and this earthquake at the nearest node.';
+  root.hidden=false;
+ }
  async enterMantle(anchor,eventId){
   if(this.diving||this.opening)return;
   this.opening=true;

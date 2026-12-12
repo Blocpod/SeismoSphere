@@ -538,7 +538,7 @@ export class Earth {
     this.needsFrame=true;
     this.reduced=!!value;this.controls.enableDamping=!this.reduced&&!this.scientific;
     this.syncField();
-    if(this.reduced){this.onExternalFocus?.();this.targetCamera=null;this.cameraMove=null;this.controls.autoRotate=false;}
+    if(this.reduced){this.onExternalFocus?.();if(this.targetCamera)this.advanceCamera();this.controls.autoRotate=false;}
     const orbit=document.querySelector('#orbit-toggle');if(orbit){orbit.disabled=this.reduced||this.scientific;orbit.classList.toggle('active',this.controls.autoRotate);orbit.setAttribute('aria-pressed',String(this.controls.autoRotate));}
   }
   navigateKeyboard(event){
@@ -551,7 +551,7 @@ export class Earth {
     if(event.key==='ArrowLeft')lon-=step;if(event.key==='ArrowRight')lon+=step;
     if(event.key==='ArrowUp')lat+=step;if(event.key==='ArrowDown')lat-=step;
     if(event.key==='+'||event.key==='=')distance=r/1.12;if(event.key==='-'||event.key==='_')distance=r*1.12;
-    if(event.key==='Home'){({lat,lon}=homeView);distance=this.baseDistance;}
+    if(event.key==='Home'){({lat,lon}=homeView);distance=this.baseDistance;this.resetDepthFrame();}
     this.camera.position.copy(position({lat:Math.max(-89,Math.min(89,lat)),lon},Math.max(this.controls.minDistance,Math.min(this.controls.maxDistance,distance))));this.controls.update();
   }
   resize(){
@@ -607,6 +607,12 @@ export class Earth {
     const distance=Number.isFinite(zoom)&&zoom>0?this.baseDistance/zoom:this.baseDistance;
     this.camera.position.normalize().multiplyScalar(THREE.MathUtils.clamp(distance,this.controls.minDistance??1.2,this.controls.maxDistance));
     this.camera.setViewOffset(w,h,(w-left-right)/2,(h-top-bottom)/2,w,h);
+    this.depthOffset=null;
+    if(this.depthFrame){
+      const event=this.depthFrame.event;
+      this.depthFrame=null;
+      if(this.xray&&event===this.selected)this.focusDepth(event);
+    }
     this.scene?.traverse(child=>{
       const scale=child.material?.uniforms?.pixelScale;
       if(scale)scale.value=focalLength*this.renderer.getPixelRatio();
@@ -747,7 +753,22 @@ export class Earth {
     };
     return mesh;
   }
-  clear(group){if(group===this.selectionGroup){this.deepFocus=null;delete group.userData.reviewEvent;this.resolvedWatch=null;}for(const child of [...group.children]){group.remove(child);child.traverse(part=>{part.geometry?.dispose();if(part.material&&!part.userData.sharedMaterial){for(const material of Array.isArray(part.material)?part.material:[part.material])material.dispose();}});}}
+  clear(group,{retainLens=false}={}){
+    if(group===this.selectionGroup){
+      if(!retainLens)this.resetDepthFrame();
+      this.deepFocus=null;this.probeFraction=1;
+      delete group.userData.reviewEvent;this.resolvedWatch=null;
+    }
+    for(const child of [...group.children]){
+      group.remove(child);
+      child.traverse(part=>{
+        part.geometry?.dispose();
+        if(part.material&&!part.userData.sharedMaterial){
+          for(const material of Array.isArray(part.material)?part.material:[part.material])material.dispose();
+        }
+      });
+    }
+  }
   setEvents(events,asOf,replayMode=null,frameMs=2000){
     if(this.spatialLayer?.active&&Math.abs(asOf-this.spatialLayer.report.fit.options.end)>1)this.spatialLayer.clear();
     const previous=this.asOf;
@@ -1720,7 +1741,7 @@ export class Earth {
     camera.position.normalize().multiplyScalar(3.8);camera.lookAt(0,0,0);camera.updateProjectionMatrix();camera.updateMatrixWorld();
     const regional=this.relief?.regional,mix=regional?.uniforms.regionalMix,previousMix=mix?.value;
     const local=regional?.patch?.mesh.visible;
-    const cursor=this.deepFocus?.cursor,showCursor=cursor?.visible;
+    const cursor=this.selectionGroup.children.find(c=>c.userData.inspectionCursor),showCursor=cursor?.visible;
     const scales=[],sizes=new Map();
     this.scene.traverse(child=>{
       const m=child.material,uniform=m?.uniforms?.pixelScale;
@@ -1759,7 +1780,16 @@ export class Earth {
       this.needsFrame=true;
     }
   }
-  focus(p,zoom=2.6,fromFlight=false,{regional=false}={}){this.volcanoFocus=null;if(!fromFlight){this.onExternalFocus?.();this.spatialLayer?.clear();}this.controls.autoRotate=false;const orbit=document.querySelector('#orbit-toggle');orbit?.classList.remove('active');orbit?.setAttribute('aria-pressed','false');this.targetCamera=position(p,this.mobile&&!regional?Math.max(this.baseDistance*.85,zoom):zoom);if(this.reduced||this.scientific){this.camera.position.copy(this.targetCamera);this.targetCamera=null;}}
+  focus(p,zoom=2.6,fromFlight=false,{regional=false,depthFrame=null}={}){
+    this.volcanoFocus=null;
+    if(!fromFlight){this.onExternalFocus?.();this.spatialLayer?.clear();}
+    this.controls.autoRotate=false;
+    const orbit=document.querySelector('#orbit-toggle');
+    orbit?.classList.remove('active');orbit?.setAttribute('aria-pressed','false');
+    this.targetCamera=position(p,this.mobile&&!regional?Math.max(this.baseDistance*.85,zoom):zoom);
+    this.depthFrame=depthFrame;
+    if(this.reduced||this.scientific)this.advanceCamera();
+  }
   showTravelPath(points){
     if(!this.travelGroup){this.travelGroup=new THREE.Group();this.scene.add(this.travelGroup);}
     this.clear(this.travelGroup);this.travelPoints=points;
@@ -1772,7 +1802,11 @@ export class Earth {
   }
   advanceCamera(now=performance.now()){
     if(!this.targetCamera){this.cameraMove=null;return;}
-    if(this.reduced||this.scientific){this.camera.position.copy(this.targetCamera);this.targetCamera=null;this.cameraMove=null;return;}
+    if(this.reduced||this.scientific){
+      this.camera.position.copy(this.targetCamera);this.targetCamera=null;this.cameraMove=null;
+      this.applyDepthFrame(1);
+      return;
+    }
     if(this.cameraMove?.target!==this.targetCamera){
       const from=this.camera.position.clone(),target=this.targetCamera;
       const angle=from.angleTo(target),near=Math.min(from.length(),target.length());
@@ -1781,13 +1815,14 @@ export class Earth {
       const overview=Math.min(this.baseDistance??3.35,this.controls.maxDistance);
       const lift=THREE.MathUtils.smoothstep(angle,.14,1.65)*Math.max(0,overview-(from.length()+target.length())/2);
       const duration=650+750*THREE.MathUtils.smoothstep(angle+Math.abs(from.length()-target.length())/near,0,1.6);
-      this.cameraMove={target,from,rotation:new THREE.Quaternion().setFromUnitVectors(from.clone().normalize(),target.clone().normalize()),start:now,lift,duration};
+      this.cameraMove={target,from,rotation:new THREE.Quaternion().setFromUnitVectors(from.clone().normalize(),target.clone().normalize()),start:now,lift,duration,offset:this.depthOffset};
     }
     const move=this.cameraMove,t=THREE.MathUtils.clamp((now-move.start)/move.duration,0,1);
     const eased=THREE.MathUtils.smootherstep(t,0,1);
     const rotation=new THREE.Quaternion().slerp(move.rotation,eased);
     const radius=Math.min(this.controls.maxDistance,THREE.MathUtils.lerp(move.from.length(),move.target.length(),eased)+move.lift*Math.sin(Math.PI*t)**2);
     this.camera.position.copy(move.from).normalize().applyQuaternion(rotation).multiplyScalar(radius);
+    this.applyDepthFrame(eased,move.offset);
     if(t===1){this.camera.position.copy(move.target);this.targetCamera=null;this.cameraMove=null;}
   }
   nearestEarthquake(pointer,rect){
@@ -1851,22 +1886,80 @@ export class Earth {
     const t=instant?1:Math.max(0,Math.min(1,(now-move.start)/1400));
     move.progress=t*t*(3-2*t);
     move.cursor.position.lerpVectors(move.surface,move.hypocenter,move.progress);
+    this.probeFraction=move.progress;
     this.onDepthProgress?.(move.progress);
     move.cursor.visible=this.xray;
     if(t===1)this.deepFocus=null;
+  }
+  seekDepth(km){
+    const event=this.selected;
+    if(!this.xray||!event||event.depth<=300||!Number.isFinite(km))return;
+    const cursor=this.selectionGroup.children.find(c=>c.userData.inspectionCursor);
+    if(!cursor)return;
+    this.deepFocus=null;
+    const depth=THREE.MathUtils.clamp(km,0,event.depth);
+    cursor.position.copy(position(event,Math.max(.04,1-depth/R*this.depthScale)));
+    this.probeFraction=depth/event.depth;
+    this.onDepthProgress?.(this.probeFraction);
+    this.needsFrame=true;
+  }
+  applyDepthFrame(t,from){
+    if(!this.depthFrame&&!this.depthOffset&&!from)return;
+    const {left,right,top,bottom}=this.labelBounds;
+    const view=this.camera.view;
+    if(!view?.enabled)return;
+    const frame=this.depthFrame;
+    const distance=this.camera.position.length();
+    // Track perspective during the approach and manual zoom. A fixed lens
+    // shift at orbital distance would move the entire planet off screen.
+    const ratio=frame?1/(distance-frame.z)+frame.radius/(distance-frame.radius*frame.z):0;
+    const departure=from?Math.min(1,(from.distance-1)/(distance-1)):0;
+    const x=THREE.MathUtils.lerp((from?.x??0)*departure,frame?frame.x*ratio:0,t);
+    const y=THREE.MathUtils.lerp((from?.y??0)*departure,frame?frame.y*ratio:0,t);
+    const {fullWidth:w,fullHeight:h}=view;
+    this.camera.setViewOffset(w,h,(w-left-right)/2+x,(h-top-bottom)/2+y,w,h);
+    this.depthOffset=x||y?{x,y,distance}:null;
+    this.needsFrame=true;
+  }
+  resetDepthFrame(){
+    this.depthFrame=null;
+    this.applyDepthFrame(1);
+    if(this.cameraMove)this.cameraMove.offset=null;
   }
   focusDepth(event){
     // An epicentral view projects the whole radial depth line onto one pixel.
     // Keep both endpoints inside the unobstructed part of the viewport.
     const {left,right}=this.labelBounds;
     const focal=this.container.clientHeight/(2*Math.tan(this.camera.fov*RAD/2));
-    const distance=event.depth>300?Math.max(1.36,this.controls.minDistance??0):Math.max(1.42,1+focal/(Math.max(320,right-left)*1.5));
-    const angle=Math.min(28*RAD,Math.atan(.29*(right-left)*(distance-1)/focal));
+    const oblique=event.depth>300&&this.camera.view?.enabled&&!this.spatialView?.active;
+    const distance=event.depth>300?Math.max(oblique?1.22:1.36,this.controls.minDistance??0):
+      Math.max(1.42,1+focal/(Math.max(320,right-left)*1.5));
+    let angle=Math.min(28*RAD,Math.atan(.29*(right-left)*(distance-1)/focal));
     const east=new THREE.Vector3(-Math.sin(event.lon*RAD),0,-Math.cos(event.lon*RAD));
+    let depthFrame=null;
+    if(oblique){
+      // At a grazing angle the surface and hypocenter project to different
+      // lengths. Fit their perspective separation, then shift the lens so
+      // the actual 3D endpoints straddle the center of the free viewport.
+      const radius=Math.max(.04,1-event.depth/R*this.depthScale);
+      const height=this.labelBounds.bottom-this.labelBounds.top;
+      const span=Math.min(320,(right-left)*.43,height*.54);
+      let lo=0,hi=Math.min(28*RAD,Math.acos(1/distance));
+      for(let i=0;i<15;i++){
+        angle=(lo+hi)/2;
+        const z=Math.cos(angle);
+        const pixels=focal*Math.sin(angle)*distance*(1-radius)/((distance-z)*(distance-radius*z));
+        if(pixels<span)lo=angle;else hi=angle;
+      }
+      const n=position(event),axis=n.clone().multiplyScalar(Math.cos(angle)).addScaledVector(east,Math.sin(angle));
+      const side=new THREE.Vector3(axis.z,0,-axis.x).normalize(),up=new THREE.Vector3().crossVectors(axis,side);
+      depthFrame={event,z:Math.cos(angle),radius,x:n.dot(side)*focal*.5,y:-n.dot(up)*focal*.5};
+    }
     const view=position(event,Math.cos(angle)).addScaledVector(east,Math.sin(angle));
-    this.focus({lat:Math.asin(view.y)/RAD,lon:Math.atan2(-view.z,view.x)/RAD},distance,false,{regional:true});
+    this.focus({lat:Math.asin(view.y)/RAD,lon:Math.atan2(-view.z,view.x)/RAD},distance,false,{regional:true,depthFrame});
     if(this.targetCamera&&this.camera.position.distanceToSquared(this.targetCamera)<1e-9){
       this.targetCamera=null;this.cameraMove=null;
+      this.applyDepthFrame(1);
     }
     if(this.deepFocus&&this.targetCamera){
       this.deepFocus.arrival=this.targetCamera;
@@ -1884,8 +1977,30 @@ export class Earth {
     marker.userData.depthProbe=true;marker.position.copy(surface);marker.scale.setScalar(event.depth>300?.006:.035);marker.renderOrder=7;
     this.selectionGroup.add(line,marker);
     if(event.depth>300){
-      const cursor=new THREE.Sprite(new THREE.SpriteMaterial({map:this.glow,color:0xffffff,transparent:true,depthTest:false,depthWrite:false}));
-      cursor.scale.setScalar(.024);cursor.position.copy(surface);cursor.userData.inspectionCursor=true;cursor.renderOrder=8;
+      const cursor=new THREE.Mesh(new THREE.SphereGeometry(1,32,20),new THREE.ShaderMaterial({
+        uniforms:{plain:{value:this.scientific}},
+        vertexShader:`
+          varying vec3 n;
+          void main(){
+            n=normalize(normalMatrix*normal);
+            gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+          }`,
+        fragmentShader:`
+          varying vec3 n;
+          uniform bool plain;
+          void main(){
+            vec3 normalV=normalize(n);
+            float edge=1.-clamp(normalV.z,0.,1.);
+            float shine=pow(max(0.,dot(normalV,vec3(-.39,.48,.785))),18.);
+            vec3 glass=mix(vec3(.005,.055,.22),vec3(.22,.92,1.),pow(edge,.75));
+            glass+=vec3(.85,1.,1.)*(shine+.76*pow(1.-edge,11.));
+            gl_FragColor=vec4(plain?vec3(.41,.92,1.):glass,1.);
+            #include <colorspace_fragment>
+          }`,transparent:true,depthTest:false,depthWrite:false
+      }));
+      cursor.position.copy(surface);cursor.userData.inspectionCursor=true;cursor.renderOrder=8;
+      cursor.onBeforeRender=()=>{cursor.material.uniforms.plain.value=this.scientific;};
+      cursor.scale.setScalar(.0018);
       this.selectionGroup.add(cursor);
       this.deepFocus={cursor,surface,hypocenter,start:null,progress:0};
       if(this.reduced||this.scientific)this.advanceDeepFocus();
@@ -1893,7 +2008,8 @@ export class Earth {
     this.syncPresentation();
   }
   selectEvent(e,{autoDepth=true,keepZoom=false}={}){
-    this.selected=e;this.routeHighlightStart=performance.now();this.clear(this.selectionGroup);
+    this.selected=e;this.routeHighlightStart=performance.now();
+    this.clear(this.selectionGroup,{retainLens:!this.geology?.section&&!this.geology?.curvedPath});
     if(this.geology?.section||this.geology?.curvedPath){
       if(this.geology.section&&!this.geology.locked)this.geology.setSection(true,e);const projected=this.geology.projectEvent(e);if(!projected)return;
       const {point,surface}=projected;
@@ -1901,7 +2017,7 @@ export class Earth {
       const pts=[surface,point];this.selectionGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:0xffffff,transparent:true,opacity:.85,depthTest:false})));this.syncPresentation();return;
     }
     const ring=this.ring(e,120,0xffffff,1.009,.9);
-    ring.userData.eventSurface=true;
+    ring.userData.eventSurface=true;ring.visible=!this.xray;
     this.selectionGroup.add(ring);
     if(autoDepth&&e.depth>300&&!this.xray)this.setXray(true);
     else if(this.xray)this.addDepthProbe(e);
@@ -1910,6 +2026,10 @@ export class Earth {
     else this.focus(e,2.25);
   }
   setXray(value){
+    if(!value&&this.depthFrame){
+      const event=this.depthFrame.event;
+      this.focus(event,2.25);
+    }else if(!value)this.resetDepthFrame();
     if(!value)this.geology?.clearCurvedSection?.();
     if(value)this.spatialLayer?.clear();
     if(this.geology?.section)this.geology.setSection(false);
@@ -1918,6 +2038,7 @@ export class Earth {
     for(const child of parts){
       const tags=child.userData;
       if(tags.inspectionCursor||tags.inspectionDepthLine||tags.depthProbe)child.visible=value;
+      if(tags.eventSurface)child.visible=!value;
     }
     if(value&&this.selected&&parts.some(c=>c.userData.eventSurface)&&!parts.some(c=>c.userData.inspectionDepthLine))
       this.addDepthProbe(this.selected);
@@ -1935,7 +2056,7 @@ export class Earth {
     this.controls.enableDamping=!this.scientific&&!this.reduced;
     const old=this.surfaceMaterial,next=this.scientific?this.scientificMaterial:this.cinematicMaterial;
     for(const key of ['opacity','depthWrite','clippingPlanes','clipIntersection'])next[key]=old[key];next.needsUpdate=true;this.surface.material=this.surfaceMaterial=next;
-    if(this.scientific){this.onExternalFocus?.();this.controls.autoRotate=false;this.targetCamera=null;const orbit=document.querySelector('#orbit-toggle');orbit?.classList.remove('active');orbit?.setAttribute('aria-pressed','false');}
+    if(this.scientific){this.onExternalFocus?.();this.controls.autoRotate=false;if(this.targetCamera)this.advanceCamera();const orbit=document.querySelector('#orbit-toggle');orbit?.classList.remove('active');orbit?.setAttribute('aria-pressed','false');}
     const orbit=document.querySelector('#orbit-toggle');if(orbit)orbit.disabled=this.scientific||this.reduced;
     this.syncPresentation();
   }
@@ -1989,7 +2110,27 @@ export class Earth {
     }});
   }
   presentationEvidence(){return {depthShell:this.depthShell?.evidence??null,pathArrows:this.pathGroup.visible&&this.pathNetwork!==false&&!this.scientific,sourceTarget:this.sourceTarget?{key:this.sourceTarget.key,id:this.sourceTarget.id??null,sourceId:this.selected?.id,asOf:this.sourceTarget.asOf,kind:this.sourceTarget.kind,backgroundOpacity:this.watchOpacity()}:null,watchInspection:this.watchInspection&&this.forecastGroup.visible?{key:this.watchInspection.forecast.key,id:this.watchInspection.forecast.id??null,asOf:this.watchInspection.forecast.asOf,sourceId:this.watchInspection.source?.id??null,trace:this.watchInspection.tracing&&this.pathGroup.visible?{km:this.watchInspection.pathKm,legs:this.watchInspection.segments.length}:null,probe:this.watchInspection.probe??null,pathGlyph:this.scientific?null:watchAxis(this.watchInspection.forecast),backgroundOpacity:this.scientific?1:.16}:null,dimmedForDepthInspection:this.selected?.depth>300&&this.xray&&this.watchOpacity()<1?{source:this.selected.id,unlinkedOpacity:this.watchOpacity(),fieldOpacity:this.watchOpacity()}:null,plateTraces:this.plates.visible?this.plates.children.map(mesh=>mesh.userData.plateTrace):[],plateKey:'PB2002 • pink for tagged subduction, blue for other boundary traces',sky:this.stars.visible?'Illustrative star field and dust band':null,plateLabels:this.labelsEnabled!==false,style:this.scientific?'scientific':'cinematic',surfaceMaterial:this.surfaceMaterial.type,sun:this.scientific?null:{mode:this.followTime?'NOAA fractional year approximation':this.twilight?'camera-relative twilight':'fixed studio',utc:this.followTime?this.sunTime:null,...this.sunPoint},imageryWidth:{day:this.cinematicMaterial?.map?.image?.width??null,night:this.night?.image?.width??null,clouds:this.cloudMap?.image?.width??null},clouds:this.clouds.visible,atmosphere:this.atmosphere.visible,halo:this.halo.visible,stars:this.stars.visible,eventColor:markerMode(this),deepBrackets:!this.scientific&&!this.xray&&!this.geology?.section&&!this.geology?.curvedPath,arrivalAnimation:!this.scientific&&!this.reduced?'One symbolic pulse at initial detection during live monitoring or forward replay. No measured wavefront.':'Off',watchOverlap:this.scientific?null:'Overlap reduces unselected watch opacity for legibility. Match scores and target radii are unchanged.',markers:this.scientific?'solid earthquake discs and non-earthquake diamonds with alpha compositing':'spherically shaded magnitude symbols and outlined non-earthquake diamonds',sourceHalos:this.forecastGroup.visible?'Gold rim on earthquakes cited as sources by displayed watches':'Hidden with watch layer',hypothesisField:{targetCount:this.field?.material.uniforms.targetCount.value??0,sigma:fieldSigma,style:this.activeFieldMode(),contourLevels:this.activeFieldMode()==='intensity'?[]:[0.25,0.5,0.75],brightnessCycleMs:this.activeFieldMode()==='waves'?6000:null,phaseRadians:this.field?.material.uniforms.phase?.value??0,drafts:(this.fieldDrafts??[]).map(({key,center,modelMatch})=>({key,center,modelMatch})),method:'Sum of current draft kernels weighted by model match / 100; frozen overlays are excluded and displayed intensity is capped at one.'},eventTypePolicy:'Surface, X-ray and section markers distinguish provider-classified non-earthquake/unknown events with diamonds. Original classifications are retained in event records.',surfaceAppearance:this.relief?.enabled&&this.relief.colors?'ETOPO elevation colors':'Illustrative day imagery',lighting:this.scientific?'Unlit surface; no night-light, normal-map or specular shading':this.relief?.enabled||this.geology?.section?'Camera-following inspection light plus cinematic scene lighting':'Illustrative day/night composites with directional lighting and static cloud imagery',forecastAnimation:!this.scientific&&!this.reduced?'Active watch beacons pulse in opacity every 4.5 seconds; fixed target geometry':'Static forecast markers',automaticCameraMotionAllowed:!this.scientific&&!this.reduced};}
-  setDepth(value){if(this.geology?.section||this.geology?.curvedPath)return;this.depthScale=value;this.deepFocus=null;for(const child of this.selectionGroup.children)if(child.userData.inspectionCursor&&this.selected)child.position.copy(position(this.selected,Math.max(.04,1-this.selected.depth/R*value)));for(const child of this.selectionGroup.children)if(child.userData.inspectionDepthLine&&this.selected){const endpoint=position(this.selected,Math.max(.04,1-this.selected.depth/R*value));child.geometry.attributes.position.setXYZ(1,...endpoint.toArray());child.geometry.attributes.position.needsUpdate=true;child.geometry.computeBoundingSphere();}this.mechanisms?.update();this.setEvents(this.events,this.asOf);this.geology?.drawSlabs();this.geology?.updateCaption();}
+  setDepth(value){
+    if(this.geology?.section||this.geology?.curvedPath)return;
+    this.depthScale=value;this.deepFocus=null;
+    const event=this.selected;
+    if(event){
+      if(this.depthFrame)this.focusDepth(event);
+      if(event.depth*value>R*.96)this.probeFraction=1;
+      for(const child of this.selectionGroup.children){
+        if(child.userData.inspectionCursor){
+          child.position.copy(position(event,Math.max(.04,1-event.depth*(this.probeFraction??1)/R*value)));
+        }
+        if(child.userData.inspectionDepthLine){
+          const endpoint=position(event,Math.max(.04,1-event.depth/R*value));
+          child.geometry.attributes.position.setXYZ(1,...endpoint.toArray());
+          child.geometry.attributes.position.needsUpdate=true;child.geometry.computeBoundingSphere();
+        }
+      }
+    }
+    this.mechanisms?.update();this.setEvents(this.events,this.asOf);
+    this.geology?.drawSlabs();this.geology?.updateCaption();
+  }
   frameInterval(now){
     // Navigation, inspection and capture follow the display. Low-frequency
     // glows use wall time, so reducing their redraw rate never slows playback.
@@ -2017,6 +2158,8 @@ export class Earth {
       // OrbitControls also integrates drag inertia. Run it before deciding
       // whether to skip a draw so a gesture never waits for an idle tick.
       const moved=this.controls.update(dt);
+      if(!this.targetCamera&&this.depthFrame&&this.depthOffset&&Math.abs(this.camera.position.length()-this.depthOffset.distance)>1e-6)
+        this.applyDepthFrame(1);
       const interval=this.frameInterval(time);
       const elapsed=time-this.lastDraw;
       const steady=this.lastDraw!=null&&!this.needsFrame&&!moved&&interval===this.lastInterval;
