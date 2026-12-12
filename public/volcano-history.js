@@ -1,11 +1,16 @@
-import {volcanoTerrainCenter} from './terrain-profile.js';
+import {terrainFrame,volcanoTerrainCenter} from './terrain-profile.js';
+import {SECTION_EARTH_KM} from './section-geometry.js';
 import {activeReceipt,aviationColors,volcanoSequence} from './volcano-animation-state.js';
 import * as THREE from 'three';
 import {unit} from './fault-geometry.js';
 const utc=time=>new Date(time).toISOString().slice(0,19).replace('T',' ')+' UTC';
 const label={change:'Status changed',baseline:'First observation',notice:'Notice updated',report:'Weekly report'};
-const heading=entry=>entry.source==='USGS'?'USGS · '+label[entry.kind]:'Smithsonian / USGS · Weekly report';
+const heading=entry=>entry.source==='NASA'?'NASA EONET · '+entry.eventId:
+ entry.source==='USGS'?'USGS · '+label[entry.kind]:'Smithsonian / USGS · Weekly report';
+const colorOf=e=>e.source==='NASA'?0xc49aff:e.source==='GVP'?0x66dcd0:aviationColors[e.aviation]??aviationColors.UNASSIGNED;
+const tint=e=>'#'+colorOf(e).toString(16).padStart(6,'0');
 function summary(entry){
+ if(entry.source==='NASA')return 'Open event · Point dated '+utc(entry.pointTime).slice(0,10);
  if(entry.source!=='USGS')return [entry.period,entry.category].filter(Boolean).join(' · ')||'See saved publication';
  const change=field=>entry.previous&&entry.previous[field]!==entry[field]?entry.previous[field]+' → '+entry[field]:entry[field];
  return 'Ground '+change('ground')+' · Aviation '+change('aviation');
@@ -20,23 +25,48 @@ function sourceCard(entry,actions){
  const details=document.createElement('details');
  details.className='volcano-record';
  details.dataset.kind=entry.kind;
+ details.style.setProperty('--receipt-color',tint(entry));
  const title=document.createElement('summary');
  title.append(node('span',heading(entry),'eyebrow'),node('strong',summary(entry)),node('small','Received '+utc(entry.at)));
  const published=entry.source==='USGS'?entry.noticeTime:entry.publishedAt;
- details.append(title,node('p',published?'Source date '+utc(published):'Source date unavailable','muted'));
+ const nasa=entry.source==='NASA';
+ details.append(title,node('p',nasa?'Point dated '+utc(entry.pointTime)+' · '+entry.lat+'°, '+entry.lon+'°':
+  published?'Source date '+utc(published):'Source date unavailable','muted'));
  const download=node('a','Saved source ↓','secondary');
- download.href='/api/'+(entry.source==='USGS'?'volcano-status':'weekly-volcanoes')+'-export?id='+encodeURIComponent(entry.id)+'&raw=1';
+ const endpoint=nasa?'eonet':entry.source==='USGS'?'volcano-status':'weekly-volcanoes';
+ download.href='/api/'+endpoint+'-export?id='+encodeURIComponent(entry.id)+'&raw=1';
  download.download='';
  actions.append(download);
- details.append(actions,node('blockquote',entry.text||'No text supplied in the source record.'));
+ details.append(actions);
+ if(nasa){
+   details.append(node('p','The event had no closing date in this snapshot. A location date does not confirm an eruption or its duration.','muted'));
+   for(const source of entry.sources){
+     const link=node('a',source.id+' ↗','secondary');
+     link.href=source.url;link.target='_blank';link.rel='noreferrer';actions.append(link);
+   }
+ }else details.append(node('blockquote',entry.text||'No text supplied in the source record.'));
  return details;
 }
 
-// A fixed-size symbol stays legible even when the live layers are filtered.
-function receiptMarker(earth,entry){
- const marker=earth.ring(entry,200,0xffffff,1.022,.95);
+// Use the terrain sampler's local coordinates, including at the date line.
+function receiptMarker(earth,entry,plan){
+ const marker=earth.ring(entry,110,0xffffff,1.022,.82);
  marker.userData.volcanoObservation=entry;
- const color=entry.source==='USGS'?aviationColors[entry.aviation]??aviationColors.UNASSIGNED:0x66dcd0;
+ marker.renderOrder=6;
+ const color=colorOf(entry);
+ const outline=[],half=plan.width/2;
+ for(const [x,z] of [[-1,-1],[1,-1],[1,1],[-1,1]]){
+   const dx=x===z?-2*x:0,dz=x===z?0:-2*z;
+   for(let i=0;i<12;i++){
+     const p=plan.frame.location((x+dx*i/12)*half,(z+dz*i/12)*half);
+     outline.push(...unit(p).map(c=>c*1.022));
+   }
+ }
+ const border=new THREE.BufferGeometry();
+ border.setAttribute('position',new THREE.Float32BufferAttribute(outline,3));
+ const box=new THREE.LineLoop(border,new THREE.LineBasicMaterial({color,transparent:true,depthWrite:false}));
+ box.renderOrder=7;
+ marker.add(box);
  const geometry=new THREE.BufferGeometry();
  geometry.setAttribute('position',new THREE.Float32BufferAttribute(unit(entry).map(x=>x*1.025),3));
  const symbol=earth.surfacePoints(geometry,{map:earth.volcanoes.texture,
@@ -47,6 +77,21 @@ function receiptMarker(earth,entry){
  return marker;
 }
 
+function frameReceipt(earth,marker){
+ const bounds=earth.labelBounds,scene=earth.container.getBoundingClientRect();
+ const panel=document.getElementById('selection').getBoundingClientRect();
+ let {left,right,top,bottom}=bounds;
+ if(earth.mobile&&panel.height){
+   if(panel.width>scene.width*.6)bottom=Math.min(bottom,panel.top-scene.top-8);
+   else left=Math.max(left,panel.right-scene.left+8);
+ }
+ const span=Math.max(64,Math.min(214,(right-left)*.6,(bottom-top)*.72));
+ const focal=earth.renderHeight/(2*Math.tan(earth.camera.fov*Math.PI/360));
+ const distance=Math.max(earth.controls.minDistance,1.35,1.022+2*focal*1.022*110/(SECTION_EARTH_KM*span));
+ return {distance,frame:{guide:true,receipt:marker,shiftX:(bounds.left+bounds.right-left-right)/2,
+   shiftY:(bounds.top+bounds.bottom-top-bottom)/2}};
+}
+
 export function setupVolcanoHistory(earth,{api,getState,pause,showEarth,showSelection,showTerrain,toast}){
  const dialog=document.createElement('dialog');
  dialog.id='volcano-history';
@@ -55,7 +100,7 @@ export function setupVolcanoHistory(earth,{api,getState,pause,showEarth,showSele
  dialog.innerHTML=`<div class="dialog-heading"><div><span class="eyebrow">VOLCANO ACTIVITY HISTORY</span><h2 id="volcano-history-name"></h2></div>
    <button class="icon-btn" aria-label="Close activity history">×</button></div>
    <p class="muted">Ordered by local receipt time. Gaps can include missed updates. Ground alerts and aviation colors are separate. Weekly reports are preliminary.</p>
-   <div class="history-tabs"><button class="secondary" data-filter="all">All</button><button class="secondary" data-filter="change">Status changes</button><button class="secondary" data-filter="report">Weekly reports</button></div>
+   <div class="history-tabs"><button class="secondary" data-filter="all">All</button><button class="secondary" data-filter="change">Status changes</button><button class="secondary" data-filter="report">Weekly reports</button><button class="secondary" data-filter="point">NASA locations</button></div>
    <p role="status"></p><button class="primary full" id="play-volcano-history" hidden></button>
    <div class="history-list"></div>`;
  document.body.append(dialog);
@@ -112,8 +157,8 @@ export function setupVolcanoHistory(earth,{api,getState,pause,showEarth,showSele
        if(initial){dialog.close();origin.close();}
        else if(document.querySelector('dialog[open]'))return;
        earth.setXray(false);
-       const marker=receiptMarker(earth,entry);
-       earth.focus(entry,1.55,false,{regional:true});
+       const plan={width:104,frame:terrainFrame(entry)};
+       const marker=receiptMarker(earth,entry,plan);
        const last=index===frames.length-1;
        if(last)stop();
        const inspect=()=>{
@@ -165,22 +210,64 @@ export function setupVolcanoHistory(earth,{api,getState,pause,showEarth,showSele
            };
            const count=node('span',`${index+1} / ${frames.length}`);
            transport.append(prev,play,next,count);
-           const progress=node('progress','');
-           progress.max=frames.length;progress.value=index+1;
-           progress.setAttribute('aria-label','Saved observations in receipt order');
-           panel.append(transport,progress);
+           const rail=node('div','','receipt-rail'),track=node('div','');
+           const seek=node('input','');
+           seek.type='range';seek.min=1;seek.max=frames.length;seek.value=index+1;
+           seek.setAttribute('aria-label','Saved observations in receipt order');
+           const readout=node('output','');
+           for(const frame of frames){
+             const tick=node('i','');
+             tick.style.background=tint(frame);track.append(tick);
+           }
+           seek.oninput=()=>{
+             stop();
+             const frame=frames[seek.value-1];
+             const text=heading(frame)+' · '+utc(frame.at);
+             readout.textContent=text;seek.setAttribute('aria-valuetext',text);
+             readout.hidden=Number(seek.value)===index+1;
+           };
+           seek.onchange=()=>{
+             if(Number(seek.value)!==index+1)replay(frames,seek.value-1,origin);
+           };
+           seek.setAttribute('aria-valuetext',heading(entry)+' · '+utc(entry.at));
+           readout.hidden=true;rail.append(track,seek);panel.append(transport,rail,readout);
            if(playing)schedule();
            panel.addEventListener('wheel',stop,{passive:true});
            panel.addEventListener('touchmove',stop,{passive:true});
          }
-         const key=entry.source==='USGS'?'Triangle color shows the aviation code.':'Teal triangle marks a weekly report.';
-         panel.append(band,node('p','Received '+utc(entry.at),'receipt-time'),card,node('p',key+' The white ring marks the location. Each step advances one saved observation. Gaps can include missed updates.','muted'));
+         const key=entry.source==='NASA'?'Violet marks a NASA location.':entry.source==='USGS'?'Triangle color shows the aviation code.':'Teal marks a weekly report.';
+         panel.append(band,node('p','Received '+utc(entry.at),'receipt-time'));
+         if(earth.relief){
+           const terrain=node('button','3D depths ↗','secondary receipt-depth');
+           terrain.setAttribute('aria-label','Inspect 3D depths at this observation time');
+           terrain.onclick=()=>{
+             stop();
+             if(!activeReceipt(entry,getState())||marker.parent!==earth.selectionGroup)return;
+             showTerrain({volcano:true,place:entry.name,id:entry.eventId??entry.number??entry.code,
+               lat:entry.lat,lon:entry.lon,blockWidth:plan.width,interpolate:true,
+               summary:entry.source+' · '+summary(entry),date:'Received '+utc(entry.at)});
+           };
+           inspector.querySelector('.close-selection').before(terrain);
+         }
+         panel.append(node('p',key+' The square outlines the 104 km terrain view. Nearby earthquakes alone do not establish a volcanic cause.','muted'),card);
          const close=inspector.querySelector('.close-selection');
-         close.addEventListener('click',stop);
+         const release=()=>{
+           stop();
+           if(earth.depthFrame?.receipt===marker)earth.resetDepthFrame();
+         };
+         close.addEventListener('click',release);
+         for(const section of [panel,close.parentElement])
+           section.addEventListener('keydown',e=>{if(e.key==='Escape')release();});
          (panel.querySelector('[data-play]')??close).focus({preventScroll:true});
        };
-       marker.inspect=()=>{stop();inspect();};
-       inspect();
+       function show(){
+         inspect();
+         const {frame,distance}=frameReceipt(earth,marker);
+         earth.focus(entry,distance,false,{regional:true,depthFrame:frame});
+       }
+       marker.inspect=()=>{stop();show();};
+       marker.receiptFrame=()=>frameReceipt(earth,marker).frame;
+       show();
        loaded=true;
      });
    }catch(e){if(dialog.open)status.textContent=e.message;else toast(e.message,true);}
@@ -191,7 +278,7 @@ export function setupVolcanoHistory(earth,{api,getState,pause,showEarth,showSele
      if(initial)dialog.querySelectorAll('button').forEach(b=>b.disabled=false);
    }
  }
- async function open(layer,v){
+ async function open(layer,v,origin=layer.dialog){
    stop();
    pause();
    const state=getState(),ticket=++serial;
@@ -199,6 +286,7 @@ export function setupVolcanoHistory(earth,{api,getState,pause,showEarth,showSele
    const query=new URLSearchParams({asOf});
    if(layer===earth.volcanoActivity)query.set('code',v.code);
    if(v.number)query.set('number',v.number);
+   else if(layer===earth.nasaVolcanoes)query.set('eventId',v.id);
    dialog.querySelector('h2').textContent=v.name;
    list.replaceChildren();
    start.hidden=true;start.onclick=null;
@@ -219,14 +307,14 @@ export function setupVolcanoHistory(earth,{api,getState,pause,showEarth,showSele
        const frames=volcanoSequence(rows,asOf);
        start.hidden=frames.length<2;
        start.textContent=`Play ${frames.length} mapped observations · oldest first`;
-       start.onclick=()=>replay(frames,0,layer.dialog,true);
+       start.onclick=()=>replay(frames,0,origin,true);
        status.textContent=rows.length?rows.length+' saved '+(rows.length===1?'entry':'entries')+' through '+utc(asOf):'No matching entries were retained by this cutoff. This does not establish inactivity.';
        const positions=new Map(frames.map((entry,i)=>[entry,i]));
        for(const entry of rows){
          const actions=node('div','','instrument-downloads');
          if(positions.has(entry)){
            const button=node('button','Replay on Earth','primary');
-           button.onclick=()=>replay(frames,positions.get(entry),layer.dialog);
+           button.onclick=()=>replay(frames,positions.get(entry),origin);
            actions.append(button);
          }
          list.append(sourceCard(entry,actions));
@@ -239,14 +327,11 @@ export function setupVolcanoHistory(earth,{api,getState,pause,showEarth,showSele
      render('all');
    }catch(e){if(ticket===serial)status.textContent=e.message;}
  }
+ earth.openVolcanoHistory=open;
  earth.addVolcanoHistory=layer=>{
    const button=node('button','Activity history','secondary');
    button.classList.add('open-volcano-history');
    const selected=layer.selected;
-   if(layer===earth.nasaVolcanoes){
-    button.textContent='USGS & Smithsonian history';
-    button.hidden=!selected.number;
-   }
    button.onclick=()=>open(layer,selected);
    layer.detail.querySelector('h3').after(button);
    if(earth.relief&&Number.isFinite(selected.lat)&&Number.isFinite(selected.lon)){

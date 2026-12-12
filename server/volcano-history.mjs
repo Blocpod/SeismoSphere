@@ -9,8 +9,11 @@ function checks(db,asOf){
   ) WHERE previous IS NULL OR record_id<>previous ORDER BY at`).all(asOf);
 }
 
-export async function volcanoHistory(status,weekly,{code,number,asOf}){
+export async function volcanoHistory(status,weekly,{code,number,eventId,asOf},eonet){
   if(!Number.isSafeInteger(asOf)||asOf<0||asOf>Date.now())throw new Error('Choose an elapsed observation cutoff');
+  if(eventId!=null&&(!eonet||code!=null||number!=null||!/^EONET_\d+$/.test(eventId)))
+    throw new Error('Select a single NASA event ID');
+  if(eventId)return {asOf,eventId,entries:(await eonet.history({eventId,asOf})).reverse()};
   if(!code&&!number||code!=null&&!/^[a-z0-9]{2,16}$/i.test(code)||number!=null&&!/^\d{6}$/.test(number))
     throw new Error('Select a USGS volcano code or a six-digit GVP number');
   const entries=[],db=status.store.db;
@@ -34,6 +37,7 @@ export async function volcanoHistory(status,weekly,{code,number,asOf}){
     previous=v;
   }
   if(number){
+    if(eonet)entries.push(...await eonet.history({number,asOf}));
     let previousReport=null;
     let record;
     for(const {at,record_id:id} of db.prepare('SELECT at,record_id FROM weekly_volcano_checks WHERE at<=? ORDER BY at').iterate(asOf)){

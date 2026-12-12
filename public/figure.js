@@ -38,7 +38,7 @@ async function png(svg){
 export function reviewEventLegend(review,volcano){
   if(volcano)return [
     `VOLCANO REPLAY · ${volcano.name} · ${volcano.source} · Received ${iso(volcano.at)}`,
-    'White location ring · symbol only · saved source '+volcano.id.slice(0,12)
+    'White location ring · 104 km terrain square · saved source '+volcano.id.slice(0,12)
   ];
   if(review?.forecastId){
     const lines=[`FROZEN WATCH · ${review.forecastId} · ${review.status}`];

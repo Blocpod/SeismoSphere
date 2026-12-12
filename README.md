@@ -355,9 +355,15 @@ Choose **Explore 3D terrain → Replay** to watch nearby earthquakes appear in c
 
 ### Replay volcano activity
 
-Choose **Activity history** and select **All**, **Status changes** or **Weekly reports**. With two or more mapped observations, press **Play** to step through the selected records from oldest to newest. Each frame returns Earth to the time this installation received the source. Pause to read the notice, compare ground and aviation changes or download the saved source.
+Open **Live events → Volcanoes**, choose a site and select **Activity history**. Filter by **Status changes**, **Weekly reports** or **NASA locations**. Expand a record and choose **Replay on Earth** to see what was available when this installation received it. With two or more mapped observations, drag the colored timeline to a report or press **Play** to step through them from oldest to newest.
 
 ![Kilauea replay showing a saved ground alert and a separate aviation color on the globe](docs/images/volcano-replay.png)
+
+Choose **3D depths** to open the 104 km square outlined on Earth. The local terrain view keeps the earthquake cutoff at the selected receipt. An older NASA location can appear in a later receipt. The two dates are shown separately.
+
+| Archived NASA location | Terrain at the same earthquake cutoff |
+| --- | --- |
+| ![Karangtang volcano on the replay timeline with a violet NASA marker and the terrain outline](docs/images/nasa-volcano-replay.png) | ![Karangtang in the 104 km terrain viewer with the point date and receipt time](docs/images/nasa-volcano-terrain.png) |
 
 The replay shows observations in sequence. The time between frames does not represent the time between reports. [How the replay handles dates and gaps](docs/VOLCANO-ACTIVITY.md)
 
@@ -408,7 +414,7 @@ Choose **Locate mantle boundaries** to move the probe to the depth of a mantle l
 | **Activity timeline** | Press Play to revisit the last 72 hours. Tap the UTC clock for the calendar, frame controls, and playback speed. Hover or scrub to see each loaded interval’s earthquake count and largest magnitude. Bar heights use square-root scaling. |
 | **Arrival rings** | In cinematic surface view, new earthquake markers pulse in sequence. Up to 48 of the largest arrivals in each frame also get curved rings around their epicenters. These are visual cues only. Ring size and timing do not represent a physical wavefront. Scientific and reduced-motion modes keep the markers static. |
 | **UTC replay** | Choose a historical cutoff and step through 1, 3, 6, 12, or 24 hours at a time. Revised replay uses the current catalog. Strict replay uses only observations received by the selected time and may have gaps before local recording began. Go live restores your previous event window. |
-| **Volcano history** | Select a volcano and open **Activity history** to compare USGS ground alerts and aviation codes, read matching Smithsonian weekly reports, download the original sources, and replay Earth at the time each update was received. |
+| **Volcano history** | Compare USGS ground alerts and aviation codes, Smithsonian weekly reports and NASA locations. Download the original sources or replay Earth and nearby earthquake depths at the time of each receipt. |
 | **Live catalog and replay** | Filter earthquakes by region, magnitude and depth. Select an event to replay the revised catalog at its origin time or the locally recorded catalog when its revision arrived. Scrub from either point on desktop or mobile. Moving into the future shows active drafts and frozen prospective DS watches within their saved windows. |
 | **Play & test watches** | Choose a historical cutoff in Research with a full 7–10 day window in the past. In Model watches, select **Play & test watches**. The starting targets stay fixed as observations advance every six hours of replay time. At close, select a hit or partial hit to inspect its earthquake. Muted paths indicate a miss or ambiguous coverage. Rewind to hide results. This temporary test leaves the ledger and prospective scores unchanged. |
 | **Geological inspection** | Examine slab surfaces, mapped faults, cratons, terrain and true-depth hemisphere or radial cutaways. |

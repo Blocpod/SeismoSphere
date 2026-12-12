@@ -222,8 +222,8 @@ const handler=async(req,res)=>{
     if(p==='/api/relief-export'){const raw=await reliefSource();res.writeHead(200,{'Content-Type':'application/octet-stream','Content-Disposition':'attachment; filename=etopo-2022-surface-9arcmin.dods'});return res.end(raw);}
     if(p==='/api/cratons')return send(res,200,await cratonDataset());
     if(p==='/api/volcano-history')return send(res,200,await volcanoHistory(volcanoStatus,weeklyVolcanoes,{
-      asOf:numberParam(q,'asOf',Date.now()),code:q.get('code'),number:q.get('number')
-    }));
+      asOf:numberParam(q,'asOf',Date.now()),code:q.get('code'),number:q.get('number'),eventId:q.get('eventId')
+    },eonet));
     if(p==='/api/eonet')return send(res,200,eonet.view(q.has('asOf')?Number(q.get('asOf')):Date.now()));
     if(p==='/api/eonet-export'){
       const raw=eonet.get(q.get('id'));

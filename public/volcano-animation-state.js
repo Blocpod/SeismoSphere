@@ -6,6 +6,7 @@ export function volcanoSequence(entries,cutoff){
  return entries.filter(e=>{
   if(!Number.isSafeInteger(e.at)||e.at>cutoff||!Number.isFinite(e.lat)||Math.abs(e.lat)>90||
      !Number.isFinite(e.lon)||Math.abs(e.lon)>180)return false;
+  if(e.source==='NASA')return Number.isSafeInteger(e.pointTime)&&e.pointTime<=e.at;
   const published=e.source==='USGS'?e.noticeTime:e.publishedAt?Date.parse(e.publishedAt):null;
   return published==null||Number.isFinite(published)&&published<=e.at;
  }).sort((a,b)=>a.at-b.at);

@@ -3,9 +3,12 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {Store} from '../server/store.mjs';
 import {Eonet,parseEonet} from '../server/eonet.mjs';
+import {volcanoHistory} from '../server/volcano-history.mjs';
+import {VolcanoStatus} from '../server/volcano-status.mjs';
+import {WeeklyVolcanoes} from '../server/weekly-volcanoes.mjs';
 import {terrainSequence,volcanoTerrainCenter} from '../public/terrain-profile.js';
 import {loadVolcanoFeed} from '../public/volcano-feed.js';
-import {volcanoAnimationState,weeklyPulseRange} from '../public/volcano-animation-state.js';
+import {volcanoAnimationState,weeklyPulseRange,volcanoSequence} from '../public/volcano-animation-state.js';
 
 const day=86400000,now=Date.now();
 const point=(age,x)=>({type:'Point',coordinates:[x,4],date:new Date(now-age*day).toISOString()});
@@ -13,6 +16,41 @@ const event={id:'EONET_10',title:'Test',categories:[{id:'volcanoes'}],closed:nul
  geometry:[point(-1,50),point(4,22),point(10,25)],
  sources:[{id:'info',url:'javascript:bad()'},{id:'GVP',url:'https://volcano.si.edu/volcano.cfm?vn=267020'}]};
 const encode=(...events)=>Buffer.from(JSON.stringify({events}));
+
+test('volcano replay retains distinct NASA points by receipt, releases elapsed geometry and preserves reversals',async t=>{
+ const store=new Store(':memory:'),status=new VolcanoStatus(store),weekly=new WeeklyVolcanoes(store);
+ t.after(()=>store.close());
+ const unlinked={...event,id:'EONET_20',sources:[]};
+ let at=now-6*day,raw=encode(event,unlinked);
+ const feed=new Eonet(store,async()=>({raw,receipt:{sha256:createHash('sha256').update(raw).digest('hex'),bytes:raw.length,fetchedAt:at}}));
+ const read=async(asOf=now,query={number:'267020'})=>(await volcanoHistory(status,weekly,{...query,asOf},feed)).entries;
+ const hash=await feed.refresh();
+ assert.deepEqual(await read(at-1),[]);
+ assert.equal((await read(at))[0].lon,25);
+ at+=day;await feed.refresh();
+ at+=2*day;await feed.refresh();
+ const next=await read(at);
+ assert.deepEqual(next.map(e=>[e.id,e.lon]),[[hash,22],[hash,25]]);
+ assert.equal(next[0].pointTime,now-4*day);
+ assert.equal(next[0].sources.length,1);
+ assert.equal(next[0].source,'NASA');
+ raw=encode({...event,geometry:[point(4,-30)]},unlinked);
+ at+=3600000;await feed.refresh({force:true});
+ raw=encode(event,unlinked);
+ at+=3600000;await feed.refresh({force:true});
+ raw=encode(unlinked);
+ at+=3600000;await feed.refresh({force:true});
+ raw=encode(event,unlinked);
+ at+=3600000;await feed.refresh({force:true});
+ const entries=await read();
+ assert.deepEqual(volcanoSequence(entries,now).map(e=>e.lon),[25,22,-30,22,22]);
+ assert.deepEqual(volcanoSequence([{...entries[0],pointTime:at+1},{...entries[0],pointTime:null}],now),[]);
+ assert.deepEqual((await read(now,{eventId:unlinked.id})).map(e=>e.eventId),['EONET_20','EONET_20']);
+ assert.deepEqual(await read(now,{number:'111111'}),[]);
+ await assert.rejects(read(now,{eventId:'wrong'}),/NASA/);
+ await assert.rejects(read(now,{number:'267020',eventId:unlinked.id}),/NASA/);
+ await assert.rejects(read(now+day,{eventId:unlinked.id}),/cutoff/);
+});
 
 test('new NASA receipt of unchanged bytes can release a newly elapsed point without a false source change',async()=>{
  const raw=encode(event);

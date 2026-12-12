@@ -35,7 +35,7 @@ export function setupVolcanoDirectory(earth,getState,pause){
     <small></small>
    </div>
    <div class="vd-records"></div>
-   <div class="vd-actions"><button class="primary">Locate on Earth</button><button class="secondary">Source details ↗</button></div>
+   <div class="vd-actions"><button class="primary">Locate on Earth</button><button class="secondary">Source details ↗</button><button class="secondary" data-history>Activity history</button></div>
    <p class="vd-note"></p>
   </div>
  </div>
@@ -43,7 +43,7 @@ export function setupVolcanoDirectory(earth,getState,pause){
  document.body.append(d);
  const find=s=>d.querySelector(s),input=find('input'),list=find('.vd-rows'),block=find('.vd-block');
  const cards=find('.vd-records'),feeds=find('.vd-feeds'),note=find('.vd-note');
- const [locate,details]=d.querySelectorAll('.vd-actions button');
+ const [locate,details,history]=d.querySelectorAll('.vd-actions button');
  const sitesButton=find('[data-sites]');
  const picker=find('.vd-quakes select'),depth=find('[data-depth]'),summary=find('.vd-quakes small');
  let anchor,key,choice,entries=[],scene,timer,active,lastPaint;
@@ -147,12 +147,13 @@ export function setupVolcanoDirectory(earth,getState,pause){
    }
    filter();
  }
- function act(fly){
+ function act(fly,showHistory=false){
    const previous=active;refresh();
    if(!previous||!active||active.row!==previous.row||active.layer!==previous.layer){
      note.textContent='Source changed. Review the updated record before continuing.';return;
    }
    const {row,layer}=active;
+   if(showHistory)return earth.openVolcanoHistory(layer,row,d);
    layer.select(row.id);
    if(layer.selected!==row){note.textContent='Record unavailable at this cutoff.';return;}
    d.close();
@@ -160,6 +161,7 @@ export function setupVolcanoDirectory(earth,getState,pause){
    else if(!layer.dialog.open)layer.dialog.showModal();
  }
  locate.onclick=()=>act(true);details.onclick=()=>act(false);
+ history.onclick=()=>act(false,true);
  depth.onclick=()=>{
    const previous=active,id=picker.value,origin=nearby.find(p=>p.row.id===id)?.row;
    refresh();

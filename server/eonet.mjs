@@ -1,4 +1,5 @@
 import {createHash} from 'node:crypto';
+import {setImmediate} from 'node:timers/promises';
 import {retrieveSource} from './instruments.mjs';
 
 export const EONET_URL='https://eonet.gsfc.nasa.gov/api/v3/events?category=volcanoes&status=open';
@@ -54,6 +55,29 @@ export class Eonet{
   const record=this.store.db.prepare('SELECT raw FROM eonet_sources WHERE id=?').get(id);
   if(!record||sha(record.raw)!==id)throw new Error('Missing or damaged NASA record');
   return Buffer.from(record.raw);
+ }
+ async history({number,eventId,asOf}){
+  const entries=[];
+  const checks=this.store.db.prepare('SELECT at,id FROM eonet_checks WHERE at<=? AND id IS NOT NULL ORDER BY at').all(asOf);
+  let previous=new Map(),lastId,raw;
+  for(const {at,id} of checks){
+   await setImmediate();
+   if(lastId!==id){raw=this.get(id);lastId=id;}
+   // Even a byte-identical response can make a later dated point eligible.
+   const current=new Map();
+   for(const v of parseEonet(raw,at).rows){
+    if(number?v.number!==number:v.id!==eventId)continue;
+    const fingerprint=JSON.stringify(v);
+    current.set(v.id,fingerprint);
+    if(previous.get(v.id)===fingerprint)continue;
+    entries.push({source:'NASA',kind:'point',at,id,eventId:v.id,number:v.number,
+     name:v.name,lat:v.lat,lon:v.lon,pointTime:v.date,sources:v.sources});
+   }
+   // A missing event breaks continuity. Absence from the open list does
+   // not establish when, or whether, an eruption ended.
+   previous=current;
+  }
+  return entries;
  }
  view(asOf=Date.now()){
   if(!Number.isSafeInteger(asOf)||asOf<=0||asOf>Date.now()+1000)throw new Error('Choose an elapsed NASA cutoff');

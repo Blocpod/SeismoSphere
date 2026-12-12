@@ -6,6 +6,12 @@ The goal remains active. Do not describe this research build as the complete six
 
 ## Verified implementation
 
+### Volcano replay and terrain at receipt time
+
+The directory opens saved activity history directly. NASA locations join USGS and Smithsonian reports by exact GVP number. An unlinked NASA event has its own history by event ID. The replay slider follows receipt order and the 104 km terrain outline uses the same local projection as the depth viewer.
+
+All 454 Node tests passed. `node scripts/volcano-history-check.mjs` verified the saved NASA JSON digest, the strict observation cutoff, terrain outline coordinates, rewind from Karangtang to a Smithsonian report, panel dismissal and return to live data on desktop Edge and emulated mobile WebKit at 320 × 690. The local archive had one distinct NASA response. In-memory tests covered subsequent revisions, unchanged checks, reversals and later eligible points. `node scripts/volcano-directory-check.mjs` also passed on both layouts with 29 nearby Kīlauea epicenters.
+
 ### Orbital sunrise and sunset
 
 The two Fly to presets pause playback and use UTC sunlight for the session without changing the saved lighting preference. The camera approaches the night side, then crosses the edge of the shadow. A drag or a new destination interrupts the approach. Reduced motion places the camera directly at the final viewpoint. The solar disc follows the existing approximate solar direction. The atmosphere and cloud-filtered rays are illustrative.

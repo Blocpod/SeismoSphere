@@ -339,7 +339,14 @@ dialog .dialog-heading{background:linear-gradient(135deg,#17344afa,#0b1e30fa);ba
 .receipt-controls button[aria-label] {font-size:24px;line-height:1}
 .receipt-controls button:disabled {opacity:.35}
 .receipt-controls span {color:#b7d7e7;font-size:11px;white-space:nowrap;font-variant-numeric:tabular-nums}
-#volcano-replay progress {width:100%;height:5px;display:block;margin:9px 0 12px;accent-color:#61dec3}
+.receipt-rail{position:relative;height:44px;display:grid;align-items:center}
+.receipt-rail>div{position:absolute;inset:18px 9px;display:flex;justify-content:space-between;align-items:center;background:linear-gradient(#82d6ff55,#82d6ff55) center/100% 2px no-repeat}
+.receipt-rail i{width:4px;height:9px;border-radius:4px}
+.receipt-rail input[type=range]{position:relative;appearance:none;background:transparent;width:100%;height:44px;margin:0;padding:0;border:none;cursor:pointer;accent-color:#affaff}
+.receipt-rail input::-webkit-slider-runnable-track{background:transparent}
+.receipt-rail input::-webkit-slider-thumb{appearance:none;width:20px;height:20px;border:2px solid white;border-radius:50%;background:#137c9d8c;box-shadow:0 0 12px #46e7ff}
+#volcano-replay output{font-size:12px;color:#b5edff}
+.selection-header button.receipt-depth{min-height:44px;white-space:nowrap;font-size:12px;padding:5px 10px;margin-left:auto;margin-right:6px}
 #volcano-replay .instrument-downloads a {display:inline-flex;align-items:center;min-height:44px}
 #volcano-replay .volcano-record small {font-variant-numeric:tabular-nums}
 #volcano-replay h2 {margin:0 0 10px;font-size:19px}
@@ -352,8 +359,7 @@ dialog .dialog-heading{background:linear-gradient(135deg,#17344afa,#0b1e30fa);ba
 #volcano-replay .volcano-record summary:after {content:'+';margin-left:auto}
 #volcano-replay .volcano-record[open] summary:after {content:'−'}
 .volcano-record {border:1px solid #99dbf530;border-left:3px solid #699fba;border-radius:12px;background:linear-gradient(120deg,#24476169,#07132266);padding:0 15px;min-width:0;overflow-wrap:anywhere}
-.volcano-record[data-kind=change] {border-left-color:#ffc183}
-.volcano-record[data-kind=report] {border-left-color:#68e5ca}
+.volcano-record[data-kind] {border-left-color:var(--receipt-color)}
 .volcano-record summary {cursor:pointer;padding:14px 0;line-height:1.5}
 .volcano-record strong,.volcano-record small {display:block;margin-top:5px}
 .volcano-record small {color:#a6c6da}
@@ -1539,6 +1545,7 @@ html[data-render-style=scientific] #workspace:has(#section-configure) .section-l
 .vd-card span{justify-self:end}
 .vd-card small,.vd-card em{font-size:12px;font-style:normal;color:#a3c8db}
 .vd-card em{color:#ffd18c;justify-self:end}
+.vd-actions{flex-wrap:wrap}
 .vd-actions button{flex:auto;min-height:44px}
 .vd-note,#volcano-directory footer{font-size:12px;line-height:1.45;color:#abd0df;margin:8px 0 0}
 #volcano-directory footer{padding:0 20px 14px}

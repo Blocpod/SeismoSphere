@@ -58,7 +58,8 @@ export class FocusAnnotation{
    const point=new Vector3().setFromSphericalCoords(1.022,(90-volcano.lat)*rad,(90+volcano.lon)*rad);
    e.relief?.liftVector(point);
    return {marker,volcano,point,title:volcano.name,anchor:volcano.source+' · REPLAY',
-    measure:volcano.source==='USGS'?volcano.ground+' / '+volcano.aviation:'Weekly report'};
+    measure:volcano.source==='USGS'?volcano.ground+' / '+volcano.aviation:
+      volcano.source==='NASA'?'EONET · '+new Date(volcano.pointTime).toISOString().slice(0,10):'Weekly report'};
   }
   const resolved=e.resolvedWatch;
   if(resolved&&e.selectionGroup.visible&&!e.geology?.section&&!e.geology?.curvedPath){
@@ -143,6 +144,12 @@ export class FocusAnnotation{
     const cx=sx+(p.x-sx)*i/6,cy=sy+(p.y-sy)*i/6;
     obstacles.push({left:cx-22,right:cx+22,top:cy-29,bottom:cy+23});
    }
+  }
+  if(p.marker){
+   const radius=110/R*height/(2*Math.tan(e.camera.fov*rad/2)*p.point.distanceTo(e.camera.position));
+   const gap=radius+12;
+   candidates.unshift([p.x-w/2,p.y-h-gap],[p.x-w/2,p.y+gap],[p.x+gap,p.y-h/2],[p.x-w-gap,p.y-h/2]);
+   obstacles.push({left:p.x-radius,right:p.x+radius,top:p.y-radius,bottom:p.y+radius});
   }
   const assessment=p.resolved?.review.basis&&p.resolved.forecast;
   if(assessment||e.sourceTarget&&e.forecastGroup.visible){

@@ -786,7 +786,10 @@ export class Earth {
     this.camera.setViewOffset(w,h,(w-left-right)/2,(h-top-bottom)/2,w,h);
     if(this.flightCursor)this.flight?.frame();
     this.depthOffset=null;
-    if(this.depthFrame?.comparison&&this.branchView)this.branchView.fit();
+    if(this.depthFrame?.receipt){
+      this.depthFrame=this.depthFrame.receipt.receiptFrame();
+      this.applyDepthFrame(1);
+    }else if(this.depthFrame?.comparison&&this.branchView)this.branchView.fit();
     else if(this.depthFrame){
       const {event,section}=this.depthFrame;
       this.depthFrame=null;

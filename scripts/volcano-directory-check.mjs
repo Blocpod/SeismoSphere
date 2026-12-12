@@ -164,7 +164,7 @@ for(const phone of [false,true]){
   assert.ok(changed.filter((x,i)=>Math.abs(x-initial[i])>20).length>45,'Terrain did not visibly change');
   await d.locator('.vd-card[data-kind=nasa]').click();
   await verifyQuakes();
-  await d.locator('.vd-actions .secondary').click();
+  await d.getByRole('button',{name:'Source details',exact:false}).click();
   await page.locator('#nasa-volcanoes-dialog[open]').waitFor();
   assert.equal(await page.evaluate(()=>earth.nasaVolcanoes.selected.number),number);
   await page.keyboard.press('Escape');
