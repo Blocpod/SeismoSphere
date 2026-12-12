@@ -61,3 +61,15 @@ test('resuming a live workspace refreshes the owner feed and immediately reloads
  assert.deepEqual(simulate('owner'),['read','refresh','refresh','refresh','refresh']);
  assert.deepEqual(simulate('viewer'),Array(5).fill('read'));
 });
+
+test('event replay selects the returned revision at the occurrence or local reception cutoff',async()=>{
+ const replaySource=source.slice(source.indexOf('async function replayCatalogEvent'),source.indexOf('function selectForecast'));
+ const initial={id:'USGS:a',time:100,observedAt:180,mag:6},revision={id:'USGS:b',aliases:['USGS:a'],mag:5};
+ const state={events:[revision]},calls=[],selected=[],messages=[];
+ const replay=new Function('state','showModelEarth','selectEvent','toast',replaySource+';return replayCatalogEvent;')(
+  state,async(cutoff,mode,show)=>{calls.push([cutoff,mode]);show();},event=>selected.push(event),message=>messages.push(message)
+ );
+ await replay(initial,'catalog-replay');await replay(initial,'strict');
+ assert.deepEqual(calls,[[100,'catalog-replay'],[180,'strict']]);assert.deepEqual(selected,[revision,revision]);
+ state.events=[];await replay(initial,'strict');assert.equal(selected.length,2);assert.match(messages[0],/absent/);
+});
