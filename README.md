@@ -28,6 +28,18 @@ Select the expand icon beside Settings to give the globe the full workspace. The
 
 Under **Layers**, turn on **Timeline sunlight** to follow day and night at the displayed UTC time using [NOAA’s approximate solar position equations](https://gml.noaa.gov/grad/solcalc/solareqns.PDF). Fixed lighting is the default. Clouds and city lights use static imagery. Toggle **Clouds** to reveal the surface, or choose **Scientific** for an unlit view.
 
+### Inspect a model watch
+
+![A selected model watch on the globe with an amber target, a north-up route diagram and numbered source earthquakes](docs/images/model-watch-inspection.png)
+
+Select a watch to inspect its target radius, magnitude range, UTC window and source earthquakes. The amber disk marks the target. Cyan rings on Earth mark the original epicenters even if the live catalog has since changed. The diagram numbers the inputs in time order and shows distances measured from the target center.
+
+* Choose a numbered earthquake to inspect the retained observation. **View target** returns to the watch.
+* **Fly path** follows the stored model route. Step through it manually or play the flight.
+* **Replay source sequence** visits the source times in chronological order and returns to the original analysis cutoff. The background catalog may contain later revisions. Freezing is disabled during this replay.
+
+The route illustrates a hypothesis. The match score measures how closely the inputs fit the model rules and does not estimate earthquake probability.
+
 ### Follow an earthquake below the surface
 
 ![True-depth cutaway centered on a 601.7 km deep earthquake south of Fiji](docs/images/earthquake-cutaway.png)

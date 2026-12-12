@@ -6,10 +6,21 @@ export class FocusAnnotation{
   this.root=document.createElement('div');this.root.className='focus-annotation';this.root.hidden=true;
   this.root.innerHTML='<svg aria-hidden="true"><path/><circle r="3"/><g class="probe-guide" visibility="hidden"><path/><path/><circle r="4"/><text>Surface</text></g></svg><button class="focus-label"><span class="focus-kind"></span><strong></strong><span class="focus-measure"></span></button>';
   this.guide=this.root.querySelector('.probe-guide');
-  earth.container.append(this.root);this.button=this.root.querySelector('button');this.button.onclick=()=>{const sample=this.sample();if(sample?.marker)sample.marker.inspect();else if(sample?.resolved)sample.resolved.inspect?.();else if(sample?.event)this.selectEvent(sample.event);};
+  earth.container.append(this.root);this.button=this.root.querySelector('button');this.button.onclick=()=>{const sample=this.sample();if(sample?.watch)sample.watch.inspect?.();else if(sample?.marker)sample.marker.inspect();else if(sample?.resolved)sample.resolved.inspect?.();else if(sample?.event)this.selectEvent(sample.event);};
  }
  sample(){
-  const e=this.earth,state=this.getState(),id=state.selectedEvent?.id;if(state.future)return null;
+  const e=this.earth,state=this.getState(),id=state.selectedEvent?.id;
+  const watch=e.watchInspection;
+  if(watch&&watch.forecast===state.selectedForecast&&e.forecastGroup.visible&&watch.rim.parent===e.forecastGroup&&!e.geology?.section&&!e.geology?.curvedPath&&!e.spatialLayer?.active&&!e.resolvedWatch&&!e.travelPoints?.length){
+   const f=watch.forecast,s=watch.source,p=s??f.center;
+   if(s&&state.future)return null;
+   const point=new Vector3().setFromSphericalCoords(s?1.021:1.035,(90-p.lat)*rad,(90+p.lon)*rad);
+   e.relief?.liftVector(point);
+   return {watch,point,title:s?s.place??s.id:f.region,
+    anchor:s?'RETAINED SOURCE':f.id?'FROZEN WATCH':'MODEL TARGET',
+    measure:s?`M${s.mag} · ${Math.round(s.depth)} km deep`:`M${f.magnitude.min.toFixed(1)}–${f.magnitude.max.toFixed(1)} · ${f.radiusKm} km`};
+  }
+  if(state.future)return null;
   const marker=e.selectionGroup?.visible&&e.selectionGroup.children.find(c=>c.visible&&c.userData?.volcanoObservation);
   if(marker&&!e.geology?.section&&!e.geology?.curvedPath){
    const volcano=marker.userData.volcanoObservation;
@@ -60,11 +71,22 @@ export class FocusAnnotation{
  }
  update(){
   const p=this.project(),e=this.earth;if(!p||document.querySelector('dialog[open]')){if(!this.root.hidden)this.root.hidden=true;return;}
-  const text=[p.volcano?.id??p.resolved?.review.id??p.event.id,p.title,p.measure,p.anchor,p.scale].join('|');if(this.text!==text){this.text=text;this.button.querySelector('.focus-kind').textContent=p.anchor;this.button.querySelector('strong').textContent=p.title;this.button.querySelector('.focus-measure').textContent=p.measure;this.button.setAttribute('aria-label',`Inspect ${p.title}, ${p.measure}, ${p.anchor.toLowerCase()}${p.scale>1?', depth display '+p.scale+' times exaggerated':''}`);}
+  const text=[p.volcano?.id??p.resolved?.review.id??p.watch?.forecast.key??p.event?.id,p.title,p.measure,p.anchor,p.scale].join('|');if(this.text!==text){this.text=text;this.root.classList.toggle('watch-label',!!p.watch);this.button.querySelector('.focus-kind').textContent=p.anchor;this.button.querySelector('strong').textContent=p.title;this.button.querySelector('.focus-measure').textContent=p.measure;this.button.setAttribute('aria-label',`Inspect ${p.title}, ${p.measure}, ${p.anchor.toLowerCase()}${p.scale>1?', depth display '+p.scale+' times exaggerated':''}`);}
   const width=e.container.clientWidth,height=e.container.clientHeight,w=e.mobile?164:210,h=72,bounds=e.container.getBoundingClientRect();
   this.updateGuide(p,width,height);
   const obstacles=[...document.querySelectorAll('.event-panel,.forecast-panel,#selection,#chat-panel,.scene-inspector,.globe-toolbar,.command-wrap,.timeline,.scene-layer-summary,.scene-heading,.scene-meta,#event-filter-reset,#expand-earth')].filter(n=>!n.hidden&&n.getClientRects().length&&getComputedStyle(n).visibility!=='hidden').map(n=>{const r=n.getBoundingClientRect();return {left:r.left-bounds.left,right:r.right-bounds.left,top:r.top-bounds.top,bottom:r.bottom-bounds.top};});
   const candidates=[[p.x+22,p.y-h-16],[p.x-w-22,p.y-h-16],[p.x+22,p.y+16],[p.x-w-22,p.y+16],[p.x-w/2,p.y-h-28],[p.x-w/2,p.y+28]];
+  if(p.watch&&!p.watch.source&&p.watch.inputs?.length){
+   const gap=Math.min(88,width*.14);
+   candidates.unshift([p.x-w/2,p.y-h-gap],[p.x-w/2,p.y+gap]);
+   const v=new Vector3();
+   for(const point of p.watch.inputs){
+    if(point.dot(e.camera.position)<1)continue;
+    v.copy(point).project(e.camera);
+    const x=(1+v.x)*width/2,y=(1-v.y)*height/2;
+    obstacles.push({left:x-14,right:x+14,top:y-14,bottom:y+14});
+   }
+  }
   const fit=candidates.find(([x,y])=>x>=8&&x+w<=width-8&&y>=8&&y+h<=height-8&&!obstacles.some(r=>x<r.right+6&&x+w>r.left-6&&y<r.bottom+6&&y+h>r.top-6));
   if(!fit){if(!this.root.hidden)this.root.hidden=true;return;}const [x,y]=fit;if(this.root.hidden)this.root.hidden=false;this.button.style.transform=`translate(${x}px,${y}px)`;this.button.style.width=w+'px';
   const endX=Math.max(x,Math.min(x+w,p.x)),endY=Math.max(y,Math.min(y+h,p.y));const path=this.root.querySelector('path'),line=`M${p.x},${p.y} L${endX},${endY}`;
@@ -73,6 +95,7 @@ export class FocusAnnotation{
  evidence(camera,width,height){const p=this.project(camera,width,height);if(!p)return null;
   const label={place:p.title,measure:p.measure,anchor:p.anchor,world:p.point.toArray(),x:p.x,y:p.y};
   if(p.volcano)return {...label,volcanoRecord:p.volcano.id,observedAt:p.volcano.at};
+  if(p.watch)return {...label,forecastId:p.watch.forecast.id??null,forecastKey:p.watch.forecast.key,forecastCutoff:p.watch.forecast.asOf,retainedSourceId:p.watch.source?.id??null};
   if(p.resolved)return {...label,forecastId:p.resolved.forecast.id,reviewId:p.resolved.review.id,status:p.resolved.review.result.status};
   return {...label,eventId:p.event.id,provider:p.event.provider,sourceId:p.event.sourceId,observedAt:p.event.observedAt,time:p.event.time,depthScale:p.scale};}
 }

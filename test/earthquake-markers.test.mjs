@@ -298,6 +298,37 @@ test('plate ribbons never connect unrelated traces, and model motion follows the
    assert.ok(reflection.material.uniforms.clock.value>=0);
  }
 });
+test('watch selection preserves original target geometry and rejects a later source revision',async()=>{
+ const earth=Object.assign(Object.create(Earth.prototype),{forecastGroup:new THREE.Group(),pathGroup:new THREE.Group(),selectionGroup:new THREE.Group()});
+ const source={id:'one',lat:-8,lon:179,time:10,depth:300,mag:5,place:'source'};
+ const retained={key:'same',asOf:20,center:{lat:0,lon:-90},magnitude:{min:4,max:6},region:'Pacific',radiusKm:400,sources:['one'],sourceEvents:[source]};
+ const updated={...retained,asOf:30,center:{lat:20,lon:20}};
+ earth.forecasts=[updated];
+ earth.highlightForecast(retained,true,[source]);
+ assert.equal(earth.watchInspection.inputs.length,1);
+ const inputs=earth.forecastGroup.children.find(c=>c.isLineSegments);
+ assert.equal(inputs.geometry.attributes.position.count,96);
+ assert.equal(inputs.material.depthTest,true);
+ assert.equal(earth.forecastGroup.children.find(c=>c.userData.forecast)?.userData.forecast,retained);
+ assert.equal(earth.watchOpacity(retained),1);
+ assert.ok(earth.watchOpacity(updated)<1);
+ earth.showWatchSource({...source,lat:50});
+ assert.equal(earth.watchInspection.source,null);
+ earth.showWatchSource(source);
+ const ring=earth.watchInspection.sourceRing;
+ assert.equal(ring.parent,earth.forecastGroup);
+ const code=readFileSync(new URL('../public/focus-annotation.js',import.meta.url),'utf8').replace("'three'",JSON.stringify(new URL('../public/vendor/three.module.js',import.meta.url).href));
+ const {FocusAnnotation}=await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'));
+ const state={selectedForecast:retained};
+ const annotation=Object.assign(Object.create(FocusAnnotation.prototype),{earth,getState:()=>state});
+ assert.equal(annotation.sample().anchor,'RETAINED SOURCE');
+ state.future=true;assert.equal(annotation.sample(),null);
+ earth.showWatchSource(null);
+ assert.equal(ring.parent,null);
+ assert.equal(annotation.sample().anchor,'MODEL TARGET');
+ earth.forecastGroup.visible=false;assert.equal(annotation.sample(),null);
+ earth.clear(earth.forecastGroup);
+});
 test('watch highlights use retained geometry and honor existing layer visibility',()=>{
  const earth=Object.assign(Object.create(Earth.prototype),{forecastGroup:new THREE.Group(),pathGroup:new THREE.Group()});earth.forecastGroup.visible=false;earth.pathGroup.visible=false;
  const watch={center:{lat:10,lon:179},radiusKm:400,path:[{lat:0,lon:170},{lat:10,lon:-179},{lat:20,lon:-170}]};

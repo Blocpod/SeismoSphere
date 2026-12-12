@@ -332,15 +332,54 @@ dialog .dialog-heading{background:linear-gradient(135deg,#17344afa,#0b1e30fa);ba
 .volcano-record .instrument-downloads {display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
 .volcano-record a {display:inline-flex;align-items:center}
 #volcano-activity-list,#weekly-list {max-height:min(48dvh,520px);overflow:auto;scrollbar-width:thin}
-#selection:has(.catalog-event) {
+#selection:has(.catalog-event,.watch-inspection) {
   --inset:15px;padding:var(--inset);background:linear-gradient(150deg,#102c42f5,#061527f5 56%,#121d36f7);
   border-color:#8ccefa59;overscroll-behavior:contain;overflow-wrap:anywhere;
 }
-#selection:has(.catalog-event) .selection-header {
+#selection:has(.catalog-event,.watch-inspection) .selection-header {
   top:calc(-1 * var(--inset));margin:calc(-1 * var(--inset)) calc(-1 * var(--inset)) 13px;
   padding:5px 12px;background:#10283bf7;
 }
 .catalog-event h2 {font-size:16px;padding:0;margin:6px 0 10px;text-wrap:balance}
+.watch-inspection {font-size:12px;line-height:1.45}
+.watch-inspection h2 {font-size:17px;margin:5px 0 10px;line-height:1.25;padding:0;text-wrap:balance}
+.watch-inspection h3 {font-size:13px;margin:15px 0 7px}
+.watch-inspection :is(.muted,.against,.evidence p,.evidence summary) {font-size:12px;line-height:1.6}
+.watch-inspection .evidence summary {padding-block:12px}
+.watch-inspection .evidence summary b {color:#ffcd82}
+.watch-inspection .eyebrow,.watch-diagram text {color:#ffcd86}
+.watch-range,.watch-score {display:flex;align-items:center;justify-content:space-between;gap:5px}
+.watch-range b {font-size:18px;color:#ffce87}
+.watch-score {background:linear-gradient(100deg,#ffc17018,#ffae4205);border:1px solid #ffbd6835;border-radius:10px;padding:7px 10px}
+.watch-score b {color:#ffcf85;font-size:15px}
+.watch-note,.watch-window,.watch-diagram p {color:#bcd3e3;font-size:11px;margin:5px 0 9px;line-height:1.5}
+.watch-window {font-variant-numeric:tabular-nums}
+.watch-actions {display:grid;grid-template-columns:repeat(auto-fit,minmax(99px,1fr));gap:6px;margin:8px 0}
+.watch-inspection button {min-height:44px;padding:7px;font-size:12px}
+.watch-stops {display:grid;gap:6px}
+.watch-stops button {display:flex;align-items:center;gap:9px;text-align:left;border:1px solid #67d6ff35;border-radius:10px;color:#dcf3ff;background:#29547626;line-height:1.5;overflow-wrap:anywhere}
+.watch-stops button:is(:hover,[aria-pressed=true]) {background:#1a465c;border-color:#65d6ff95}
+.watch-stops b {color:#8ce3ff;border:1px solid #70dfff6b;border-radius:50%;min-width:23px;line-height:21px;text-align:center}
+.watch-stops small {display:block;font-size:11px;color:#accbdd}
+.watch-diagram {background:radial-gradient(ellipse at center,#103451,#041323);border-radius:14px;border:1px solid #7fc9fc40;overflow:hidden;margin-top:9px}
+.watch-diagram svg {display:block;width:100%;font:11px system-ui;fill:#b2daee}
+.watch-diagram g[data-source] {stroke:#6ddfff;fill:#0b344e}
+.watch-diagram g[data-source] text {text-anchor:middle;stroke:none;fill:white;font-weight:600}
+.watch-diagram g.active[data-source] {stroke:white;fill:#06789b;stroke-width:2}
+.watch-diagram p {padding-inline:8px;text-align:center}
+.watch-inspection:has(.watch-stops) g[data-source] {cursor:pointer}
+.watch-inspection .full {margin-top:8px}
+.watch-label .focus-label {border-color:#ffc572ab;background:linear-gradient(135deg,#382e20f7,#081e2df7)}
+.watch-label .focus-kind {color:#ffce84}
+.watch-label path {stroke:#ffca77}
+.watch-label circle {fill:#ffca77}
+.scene-inspector .flight-panel {background:linear-gradient(140deg,#143348fa,#071a2bfa);border:1px solid #91dcff4d;border-radius:18px}
+.scene-inspector .flight-panel button {min-height:44px}
+#flight-progress {color:#d6eeff;font-size:12px;font-variant-numeric:tabular-nums}
+@media(max-width:539px), (max-width:1024px) and (min-height:601px){
+  #workspace:has(.flight-panel:not([hidden])) .scene-inspector {bottom:calc(74px + env(safe-area-inset-bottom));max-height:calc(100% - 178px)}
+  #workspace:has(.flight-panel:not([hidden])) :is(.command-wrap,.compact-toolbar) {visibility:hidden}
+}
 .event-measures,.section-heading,.event-view {display:flex;align-items:center;gap:5px}
 .event-measures {justify-content:space-between;flex-wrap:wrap;gap:6px;color:#92e3ff;font-size:16px}
 .event-measures small {font-size:10px;color:#acd0e3}
@@ -382,8 +421,8 @@ html[data-event-color=magnitude] .event-row .magnitude {
   border-color:color-mix(in srgb,var(--event-ink) 34%,transparent);
   background:linear-gradient(145deg,color-mix(in srgb,var(--event-ink) 17%,transparent),#06182a55);
 }
-#workspace:has(#selection:not([hidden]) .catalog-event) .scene-inspector .slab-caption:not(:has(button)){display:none}
-#workspace:has(.catalog-event) #event-filter-reset {top:8px}
+#workspace:has(#selection:not([hidden]) :is(.catalog-event,.watch-inspection)) .scene-inspector .slab-caption:not(:has(button)){display:none}
+#workspace:has(.catalog-event,.watch-inspection) #event-filter-reset {top:8px}
 #workspace:has(#section-configure) .section-legend i:first-child {background:#794044!important}
 #workspace:has(#section-configure) .slab-caption button {min-height:44px;max-width:100%;white-space:normal}
 @media(max-width:1024px){
@@ -420,25 +459,25 @@ html[data-render-style=scientific] #workspace:has(#section-configure) .section-l
 .expanded-earth .scene-meta :is(#view-label,#coordinates) {display:none}
 #depth-label[data-scaled] {background:#091629ed;border-radius:7px;color:#ffc180;padding:5px 7px}
 @media(min-width:1025px){
-  #workspace #selection:has(.catalog-event) {left:auto;right:20px;transform:none;top:75px;max-height:calc(100% - 185px);width:var(--panel-width)}
-  #workspace:has(#selection:not([hidden]) .catalog-event) :is(.forecast-panel,.render-note) {visibility:hidden}
-  .expanded-earth #workspace #selection:has(.catalog-event) {right:auto;left:16px;max-height:calc(100% - 180px)}
+  #workspace #selection:has(.catalog-event,.watch-inspection) {left:auto;right:20px;transform:none;top:75px;max-height:calc(100% - 185px);width:var(--panel-width)}
+  #workspace:has(#selection:not([hidden]) :is(.catalog-event,.watch-inspection)) :is(.forecast-panel,.render-note) {visibility:hidden}
+  .expanded-earth #workspace #selection:has(.catalog-event,.watch-inspection) {right:auto;left:16px;max-height:calc(100% - 180px)}
 }
 @media(max-width:1024px){
-  #selection:has(.catalog-event) {bottom:calc(65px + env(safe-area-inset-bottom));max-height:40dvh}
-  #workspace:has(#selection:not([hidden]) .catalog-event) :is(.command-wrap,.compact-toolbar,.timeline) {visibility:hidden}
-  #workspace:has(.catalog-event) #event-filter-reset {top:55px;left:auto;right:12px;transform:none;max-width:51%;min-height:36px;padding:4px 8px;font-size:10px}
-  #workspace:has(.catalog-event) .scene-meta {max-width:40%}
-  .expanded-earth #workspace:has(.catalog-event) #event-filter-reset {top:92px}
-  .expanded-earth #selection:has(.catalog-event) {bottom:env(safe-area-inset-bottom)}
+  #selection:has(.catalog-event,.watch-inspection) {bottom:calc(65px + env(safe-area-inset-bottom));max-height:40dvh}
+  #workspace:has(#selection:not([hidden]) :is(.catalog-event,.watch-inspection)) :is(.command-wrap,.compact-toolbar,.timeline) {visibility:hidden}
+  #workspace:has(.catalog-event,.watch-inspection) #event-filter-reset {top:55px;left:auto;right:12px;transform:none;max-width:51%;min-height:36px;padding:4px 8px;font-size:10px}
+  #workspace:has(.catalog-event,.watch-inspection) .scene-meta {max-width:40%}
+  .expanded-earth #workspace:has(.catalog-event,.watch-inspection) #event-filter-reset {top:92px}
+  .expanded-earth #selection:has(.catalog-event,.watch-inspection) {bottom:env(safe-area-inset-bottom)}
   .catalog-event select {font-size:16px;height:44px}
   .section-heading button {height:44px}
 }
 @media(min-width:540px) and (max-width:1024px) and (max-height:600px){
-  #selection:has(.catalog-event) {left:10px;width:min(47vw,300px);max-height:calc(100dvh - 130px);border-radius:15px}
-  .expanded-earth #selection:has(.catalog-event) {max-height:calc(100dvh - 60px)}
-  #workspace:has(.catalog-event) #event-filter-reset {top:6px;left:auto;right:12px;transform:none;max-width:40vw}
-  .expanded-earth #workspace:has(.catalog-event) #event-filter-reset {top:6px;right:72px;max-width:32vw}
+  #selection:has(.catalog-event,.watch-inspection) {left:10px;width:min(47vw,300px);max-height:calc(100dvh - 130px);border-radius:15px}
+  .expanded-earth #selection:has(.catalog-event,.watch-inspection) {max-height:calc(100dvh - 60px)}
+  #workspace:has(.catalog-event,.watch-inspection) #event-filter-reset {top:6px;left:auto;right:12px;transform:none;max-width:40vw}
+  .expanded-earth #workspace:has(.catalog-event,.watch-inspection) #event-filter-reset {top:6px;right:72px;max-width:32vw}
 }
 :is(#volcano-detail,#weekly-detail,#volcano-activity-detail) {scroll-margin-top:145px}
 #selection:has(#volcano-replay) {top:75px;left:auto;right:20px;width:var(--panel-width);transform:none;max-height:calc(100% - 180px);background:#0b2032fa}

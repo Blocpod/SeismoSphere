@@ -1,3 +1,4 @@
+import {makeSection,surfaceVector,SECTION_EARTH_KM} from './section-geometry.js';
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const utc=value=>Number.isFinite(value)?new Date(value).toISOString():'Not retained';
 export function replaySources(forecast){
@@ -6,6 +7,70 @@ export function replaySources(forecast){
  return [...new Set(forecast.sources??[])].map(id=>retained.get(id))
   .filter(event=>event&&Number.isFinite(event.time)&&event.time<=forecast.asOf)
   .sort((a,b)=>a.time-b.time||a.id.localeCompare(b.id));
+}
+
+// North-up azimuthal equidistant projection. Only distances measured
+// from the target center are to scale, including across the dateline.
+export function watchLayout(forecast){
+ const center=forecast.center;
+ const {radial,tangent,normal}=makeSection({...center,bearing:0});
+ const dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0);
+ function project(v){
+  const east=-dot(v,normal),north=dot(v,tangent),size=Math.hypot(east,north);
+  const km=Math.atan2(size,dot(v,radial))*SECTION_EARTH_KM;
+  if(size<1e-10&&km>1)return null; // Antipode has no unique azimuth.
+  return {km,x:km*east/(size||1),y:-km*north/(size||1)};
+ }
+ const valid=p=>p&&Number.isFinite(p.lat)&&Number.isFinite(p.lon)&&Math.abs(p.lat)<=90&&Math.abs(p.lon)<=180;
+ const sources=replaySources(forecast).filter(valid).map(event=>({event,point:project(surfaceVector(event))}));
+ const path=['Null','Recent-rate'].includes(forecast.engine)?[]:forecast.path??[];
+ const traces=[];
+ let extent=forecast.radiusKm;
+ for(const {point} of sources)if(point)extent=Math.max(extent,point.km);
+ for(let i=1;i<path.length;i++){
+  if(!valid(path[i-1])||!valid(path[i]))continue;
+  const a=surfaceVector(path[i-1]),b=surfaceVector(path[i]);
+  const angle=Math.acos(Math.max(-1,Math.min(1,dot(a,b))));
+  if(angle<1e-7||angle>Math.PI-.01)continue;
+  const count=Math.max(2,Math.ceil(angle*90));
+  let trace=[];
+  for(let j=0;j<=count;j++){
+   const v=a.map((n,k)=>n*Math.sin(angle*(1-j/count))+b[k]*Math.sin(angle*j/count));
+   const p=project(v),last=trace.at(-1);
+   if(!p||last&&Math.hypot(last.x-p.x,last.y-p.y)>Math.PI*SECTION_EARTH_KM){
+    if(trace.length>1)traces.push(trace);
+    trace=[];
+   }
+   if(p){extent=Math.max(extent,p.km);trace.push(p);}
+  }
+  if(trace.length>1)traces.push(trace);
+ }
+ return {sources,traces,extent};
+}
+
+export function watchDiagram(f,layout){
+ const {sources,traces,extent}=layout;
+ if(!sources.length&&!traces.length)return '';
+ const scale=67/Math.max(1,extent),r=f.radiusKm*scale;
+ const xy=p=>[(150+p.x*scale).toFixed(2),(83+p.y*scale).toFixed(2)];
+ const lines=traces.map(points=>`<polyline points="${points.map(xy).join(' ')}"/>`).join('');
+ const dots=sources.map(({point},i)=>{
+  if(!point)return '';
+  const [x,y]=xy(point);
+  return `<g data-source="${i}" transform="translate(${x} ${y})"><circle r="11"/><text y="3.5">${i+1}</text></g>`;
+ }).join('');
+ return `<div class="watch-diagram">
+ <svg viewBox="0 0 300 166" role="img" aria-label="North up. Amber disk shows the ${f.radiusKm} km watch radius. Numbers mark retained sources in time order.">
+ <defs><radialGradient id="watch-zone"><stop stop-color="#ffbf5c" stop-opacity=".46"/><stop offset=".7" stop-color="#ed9e32" stop-opacity=".06"/><stop offset="1" stop-color="#ffb348" stop-opacity=".29"/></radialGradient></defs>
+ <path d="M8 83H292M150 7V159" stroke="#5a9ec250" stroke-dasharray="3 5"/>
+ <circle cx="150" cy="83" r="67" fill="none" stroke="#8cc8fd33"/>
+ <circle cx="150" cy="83" r="${r}" stroke="#ffbd60" fill="url(#watch-zone)"/>
+ <g stroke="#5adfff" fill="none" stroke-width="1.8">${lines}</g>
+ <path d="M150 77l6 6-6 6-6-6Z" fill="#ffe8a7"/>
+ ${dots}
+ <text x="13" y="20">↑ N</text><text x="288" y="153" text-anchor="end">${Math.round(extent)} km</text>
+ </svg>
+ <p>Amber target${lines?' · cyan model path':''}<br>Distances measured from the center</p></div>`;
 }
 export function forecastSources(forecast){
  const ids=[...new Set(forecast.sources??[])],events=forecast.sourceEvents??[];

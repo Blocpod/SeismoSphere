@@ -1,4 +1,37 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {forecastSources,forecastRoutes,replaySources} from '../public/forecast-sources.js';
+import test from 'node:test';import assert from 'node:assert/strict';import {forecastSources,forecastRoutes,replaySources,watchLayout,watchDiagram} from '../public/forecast-sources.js';
+import {flightStops} from '../public/flight.js';
+
+test('target diagram and route flight retain source order and handle the dateline',()=>{
+ const a={id:'a',time:20,lat:0,lon:179,mag:4.7,depth:35},b={id:'b',time:10,lat:0,lon:-179,mag:4.5,depth:505};
+ const center={lat:0,lon:180};
+ const watch={sources:['a','b','c'],sourceEvents:[a,b,{...a,id:'c',time:21}],path:[a,center,b],center,radiusKm:100,asOf:20};
+ const original=structuredClone(watch),layout=watchLayout(watch);
+ assert.deepEqual(layout.sources.map(s=>s.event.id),['b','a']);
+ assert.ok(Math.abs(layout.extent-111.195)<.001);
+ assert.ok(layout.sources[0].point.x>0&&layout.sources[1].point.x<0);
+ assert.equal(layout.traces.length,2);
+ assert.ok(layout.traces.every(trace=>trace.every(p=>p.km<112)));
+ assert.deepEqual(flightStops(watch).map(p=>p.label),['Source 2 · M4.7 · 35 km deep','Watch center','Source 1 · M4.5 · 505 km deep']);
+ assert.equal((watchDiagram(watch,layout).match(/data-source=/g)??[]).length,2);
+ assert.deepEqual(watch,original);
+ for(const engine of ['Recent-rate','Null']){
+  const control={...watch,engine};
+  assert.deepEqual(flightStops(control),[]);
+  assert.equal(watchDiagram(control,watchLayout(control)),'');
+ }
+});
+
+test('projection handles north, coincident points and ambiguous antipodes without false connecting lines',()=>{
+ const center={lat:0,lon:0},a={lat:1,lon:0,id:'a',time:1},b={...center,id:'b',time:2},c={...center,lon:180,id:'c',time:3};
+ const f={center,sources:['a','b','c'],sourceEvents:[a,b,c],asOf:3,radiusKm:300,path:[{lat:0,lon:179},{lat:0,lon:-179}]};
+ const layout=watchLayout(f);
+ assert.ok(layout.sources[0].point.y<0);
+ assert.equal(layout.sources[1].point.km,0);
+ assert.equal(layout.sources[2].point,null);
+ assert.ok(layout.traces.every(trace=>trace.every(p=>p.x>0)||trace.every(p=>p.x<0)));
+ assert.doesNotMatch(watchDiagram(f,layout),/Infinity|undefined|NaN/);
+ assert.deepEqual(flightStops({...f,path:[a,{lat:null},c]}),[]);
+});
 test('watch source inspection uses retained inputs only, preserves missing snapshots and escapes catalog text',()=>{
  const f={sources:['a','missing','a'],sourceEvents:[{id:'a',mag:5,depth:550,lat:-20,lon:179,time:0,observedAt:1000,place:'<script>bad</script>',url:'javascript:alert(1)'},{id:'not-a-source',mag:9,place:'must not appear'}]},before=structuredClone(f),html=forecastSources(f);
  assert.match(html,/550 km/);assert.match(html,/1970-01-01T00:00:00.000Z/);assert.match(html,/&lt;script&gt;/);assert.doesNotMatch(html,/<script>|javascript:|must not appear/);assert.match(html,/individual observation values are unavailable/);assert.equal((html.match(/Retained catalog observation/g)??[]).length,1);assert.deepEqual(f,before);
