@@ -41,7 +41,7 @@ export function swarmTerrainCenter({swarm,center=swarm.center,events},place){
 export function terrainPlan(event,steps=180){
  const frame=terrainFrame(event),width=event.blockWidth??event.fault?.width??Math.max(320,Math.ceil((event.depth??0)/100)*200);
  const stride=steps+1,spacing=width/steps,tiles=new Map();
- const interpolate=!!(event.fault||event.cluster)&&spacing<1.8;
+ const interpolate=!!(event.fault||event.cluster||event.interpolate)&&spacing<1.8;
  function sample(index,x,y,weight){
    if(!weight)return;
    x=(x+21600)%21600;y=Math.max(0,Math.min(10799,y));
@@ -104,7 +104,7 @@ export function volcanoTerrainCenter(kind,row,data,cutoff,failed=false){
    return {...center,summary:'NASA EONET · Open event location'+warning,date:'Point dated '+stamp(row.date)};
  }
  if(weekly){
-   const publication=data.publication.publishedAt;
+   const publication=data.publication?.publishedAt;
    const dates=[publication,row.publishedAt].filter(Boolean).map(t=>Date.parse(t));
    if(dates.some(t=>!Number.isFinite(t)||t>cutoff))return null;
    const age=dates.some(t=>cutoff-t>9*86400000)?' · Older publication':dates.length<2?' · Incomplete dates':'';

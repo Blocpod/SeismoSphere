@@ -67,6 +67,6 @@ export function setupSwarmBrowser({earth,api,region,toast}){
  return analysis=>{
    current=earth?.relief&&analysis?.swarms?.length?analysis:null;
    launch.hidden=!current;
-   if(current)launch.querySelector('span').textContent=days(current.swarms[0])+'d · '+current.swarms.length+' groups ↗';
+   if(current)launch.title=launch.querySelector('span').textContent=days(current.swarms[0])+'d · '+current.swarms.length+' groups ↗';
  };
 }

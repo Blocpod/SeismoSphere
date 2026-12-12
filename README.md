@@ -219,6 +219,16 @@ Open **Layers** and select a location in **Volcano activity**, **Global volcano 
 
 The image shows a saved observation. Check the date on the source before interpreting it. Nearby earthquakes alone do not establish a volcanic cause.
 
+### Compare volcano reports on 3D terrain
+
+Open **Live events → Volcanoes**, or tap a volcano with multiple reports on the globe. Search by name or Smithsonian Global Volcanism Program (GVP) number. The directory follows the enabled layers, filters and replay time. Records link only when they share a GVP number.
+
+![Kilauea in 3D with a USGS ground alert, aviation code and older Smithsonian weekly report](docs/images/volcano-directory.png)
+
+Choose a report to center the terrain on its own coordinates. Drag to orbit, pinch or scroll to zoom, and use **Reset** to return home. Keyboard controls include the arrow keys, **+**, **−** and **Home**. Choose **Source details** for the underlying record or **Locate on Earth** to fly to the marker.
+
+The 104 km view uses NOAA ETOPO 2022 land and seafloor elevations, 3× vertical exaggeration and 500 m contours. Shading uses a fixed light direction. The grid can smooth sharp features. A pulse highlights elevated USGS status or a recently dated report after a fresh check. It carries no measurement of eruption intensity. Check the individual report dates, which can be much older than the feed check.
+
 ### Track NASA volcano events
 
 Open **Layers → NASA volcano events** to search [NASA EONET](https://eonet.gsfc.nasa.gov/docs/v3) by volcano, country or event ID. Violet triangles show the latest dated locations in each open event. The default window covers 30 days. Switch to **All open events** to see older points. An open event can be years old. Only points dated within nine days pulse after a fresh check.

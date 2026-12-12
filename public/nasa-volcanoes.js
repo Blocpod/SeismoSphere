@@ -128,6 +128,7 @@ export class NasaVolcanoes{
   g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
   this.group.add(this.earth.surfacePoints(g,{map:this.earth.volcanoes.texture,alphaTest:.3,size:19,
    sizeAttenuation:false,vertexColors:true,depthWrite:true,toneMapped:false}));
+  this.group.children[0].renderOrder=2;
   this.pulses.draw(this.displayed,()=>0xc49aff);this.updateClipping();this.sync();
   if(this.selected&&this.selected!==previous)this.select(this.selected.id);
  }

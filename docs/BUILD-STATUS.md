@@ -6,6 +6,12 @@ The goal remains active. Do not describe this research build as the complete six
 
 ## Verified implementation
 
+### Volcano source comparison and relief
+
+The Live events directory joins displayed records by Smithsonian GVP number, preserves individual report positions and dates, and distinguishes publication age from retrieval age. Selecting a shared marker opens comparison. A catalog location explicitly focused from its source can reopen that record. The terrain preview uses verified ETOPO tiles, bilinear sampling, horizon shading and an orbiting camera. Its sides show the edge of the mesh and carry no geological interpretation.
+
+The browser check in `scripts/volcano-directory-check.mjs` requires coincident USGS and weekly markers plus a NASA point with a weekly counterpart. It exercises picking, source switching, terrain changes, source details and return to Earth on desktop Edge and narrow touch WebKit. The separate offset picking check filters out earthquake points to isolate volcano hit areas. Normal picks still favor closer earthquakes.
+
 ### Interactive earthquake overlap counts
 
 The cinematic globe groups visible earthquakes within 18 CSS pixels of a stronger marker on desktop or 14 on compact screens, capped at 460 km from that marker. Membership is disjoint. Badges appear for groups of at least six where space allows, up to two on desktop or one on compact screens. The selected list follows revisions by catalog ID. New arrivals do not silently join the original pick. A changed filter or a removed selection dismisses the list. A 3D replay holds a snapshot with the cutoff, filter settings and full event records.

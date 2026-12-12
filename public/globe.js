@@ -1840,6 +1840,7 @@ export class Earth {
   }
   focus(p,zoom=2.6,fromFlight=false,{regional=false,depthFrame=null}={}){
     this.volcanoFocus=null;
+    this.catalogVolcanoFocus=null;
     this.surfaceMarkers?.inspector?.close();
     if(!fromFlight){this.onExternalFocus?.();this.spatialLayer?.clear();}
     this.controls.autoRotate=false;
@@ -1960,6 +1961,7 @@ export class Earth {
   pickVolcano(pointer,eventDistance=Infinity){
     const nearest=this.nearestVolcano(pointer,eventDistance);
     if(!nearest)return false;
+    if(this.compareVolcano?.(nearest))return true;
     nearest.layer.select(nearest.record.id);
     nearest.layer.dialog.showModal();
     return true;

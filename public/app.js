@@ -27,6 +27,7 @@ import {setupResolutionHistory} from './resolution-history.js';
 import {NasaVolcanoes} from './nasa-volcanoes.js';
 import {WeeklyVolcanoes} from './weekly-volcanoes.js';
 import {VolcanoActivity} from './volcano-activity.js';
+import {setupVolcanoDirectory} from './volcano-directory.js';
 import {setupVolcanoHistory} from './volcano-history.js';
 import {Lithosphere} from './lithosphere.js';
 import {SlabSurfaces} from './slab-surfaces.js';
@@ -1239,6 +1240,7 @@ setupFlight({earth,getForecast:()=>state.selectedForecast??visibleWatches()[0],t
 sound=setupSonification({earth,getState:()=>state,toast});
 setupRecording({earth,getState:()=>state,toast});
 if(earth)new Relief(earth,{api,getState:()=>state,toast});
+if(earth)setupVolcanoDirectory(earth,()=>state,()=>setTimelinePlaying(false));
 setupSpatialView(earth,()=>state,api,()=>deviceRole!=='viewer');
 setupRoutes({earth,api,reload:load,toast,canWrite:()=>deviceRole!=='viewer'});
 if(earth)setupSourcePulse(earth,{
