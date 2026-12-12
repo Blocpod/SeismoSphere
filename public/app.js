@@ -50,7 +50,7 @@ const previewIds=new Map();
 const modelComparison=setupModelComparison({api,getState:()=>state});
 let sound;
 let deviceRole='owner';
-let earth;try{earth=new Earth($('#globe'),selectEvent);}catch(e){$('#globe-error').hidden=false;$('#globe-error').textContent='3D rendering could not start. Enable WebGL in your browser. Event lists and research tools remain available.';console.error(e);}
+let earth;try{earth=new Earth($('#globe'),selectEvent,selectForecast);}catch(e){$('#globe-error').hidden=false;$('#globe-error').textContent='3D rendering could not start. Enable WebGL in your browser. Event lists and research tools remain available.';console.error(e);}
 async function api(url,body){
   if(body!==undefined&&deviceRole==='viewer'&&!['midpoint','analogues','logout'].includes(url))throw new Error('This device has view-only access. Change its permission from the host PC.');
   const isolatedEvidence=['countPlanId','detectionReviewId','spatialQuestion','stressRecordId','calibrationId','protocolId','resolutionReviewId','weeklyVolcanoId','volcanoStatusId','crustPoint','slabPoint','reliefPoint','randomizationRunId','diagnosticRunId','instrumentRecordId','mechanismRecordId','volcanoId','cratonId','gnssRecordId','statisticalRunId','learnedRunId'].some(k=>body?.[k]);

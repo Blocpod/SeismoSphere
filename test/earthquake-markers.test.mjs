@@ -222,3 +222,29 @@ test('resizing updates event shader scales outside the main event group',()=>{
  const earth=Object.assign(Object.create(Earth.prototype),{scene,container:{clientWidth:800,clientHeight:600},renderer:{setSize(){},getPixelRatio:()=>2},camera:new THREE.PerspectiveCamera(35,1,.1,100),controls:{}});earth.camera.position.z=4;
  earth.resize();assert.ok(Math.abs(uniform.value-1200/(2*Math.tan(35*Math.PI/360)))<1e-9);
 });
+
+test('globe picking selects the visible watch and respects the Earth, filters and layer toggle',()=>{
+  const selected=[];
+  const earth=Object.assign(Object.create(Earth.prototype),{
+    forecastGroup:new THREE.Group(),pathGroup:new THREE.Group(),glow:new THREE.Texture(),
+    field:{material:{uniforms:{targets:{value:[new THREE.Vector4(),new THREE.Vector4()]},targetCount:{value:0}}}},
+    surface:new THREE.Mesh(new THREE.SphereGeometry(1,48,32),new THREE.MeshBasicMaterial()),
+    raycaster:new THREE.Raycaster(new THREE.Vector3(0,0,3),new THREE.Vector3(0,0,-1)),
+    onSelectForecast:watch=>selected.push(watch),syncPresentation(){}
+  });
+  const front={center:{lat:0,lon:-90},radiusKm:250,path:[]};
+  const back={...front,center:{lat:0,lon:90}};
+  earth.setForecasts([back,front]);
+  assert.equal(earth.pickForecast(),true);
+  assert.deepEqual(selected,[front]);
+  earth.forecastGroup.visible=false;
+  assert.equal(earth.pickForecast(),false);
+  earth.forecastGroup.visible=true;
+  earth.setForecasts([back]);
+  assert.equal(earth.pickForecast(),false);
+  earth.xray=true;
+  assert.equal(earth.pickForecast(),true);
+  earth.setForecasts([]);
+  assert.equal(earth.pickForecast(),false);
+  assert.deepEqual(selected,[front,back]);
+});

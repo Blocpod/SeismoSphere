@@ -25,7 +25,7 @@ export function setupWorkbench(earth){
       <dt><i class="dot amber"></i> Intermediate earthquake</dt><dd>70–300 km deep</dd>
       <dt><i class="dot purple"></i> Deep earthquake</dt><dd>More than 300 km deep</dd>
       <dt>◇ Other event</dt><dd>Non-earthquake or unknown catalog type</dd>
-      <dt><i class="ring"></i> Model watch</dt><dd>Experimental forecast area</dd>
+      <dt><i class="ring"></i> Model watch</dt><dd>Select an amber forecast area to inspect its magnitude range, time window and evidence.</dd>
       <dt>Model intensity contours</dt><dd>In Scientific view, lines mark 0.25, 0.50 and 0.75 on the unitless watch field. Nearby watches can overlap.</dd>
       <dt>△ Volcano</dt><dd>Peach marks a reference volcano. USGS status markers use aviation colors. Teal marks a Smithsonian activity report.</dd>
     </dl>
