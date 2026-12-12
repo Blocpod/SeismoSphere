@@ -266,3 +266,20 @@ test('plate labels follow camera, projection and layer changes while idle frames
  camera.position.set(4,0,0);camera.lookAt(0,0,0);camera.updateMatrixWorld();
  earth.updateGlobeLabels();assert.equal(el.hidden,true);assert.match(coordinates.textContent,/0.0° LON/);
 });
+
+test('a resolved watch label retains the assessment, including a miss with no assigned event',async()=>{
+ const annotationSource=readFileSync(new URL('../public/focus-annotation.js',import.meta.url),'utf8').replace("'three'",JSON.stringify(new URL('../public/vendor/three.module.js',import.meta.url).href));
+ const {FocusAnnotation}=await import('data:text/javascript;base64,'+Buffer.from(annotationSource).toString('base64'));
+ const group=new THREE.Group(),earth=Object.assign(Object.create(Earth.prototype),{selectionGroup:group});
+ const camera=new THREE.PerspectiveCamera(35,1,.01,10);camera.position.z=4;camera.updateMatrixWorld();
+ const state={},annotation=Object.assign(Object.create(FocusAnnotation.prototype),{earth,getState:()=>state});
+ for(const status of ['HIT','MISS','PARTIAL HIT','AMBIGUOUS']){
+  earth.resolvedWatch={forecast:{id:'target',region:'Test region',radiusKm:400,center:{lat:0,lon:-90}},review:{id:'assessment',result:{status}}};
+  const evidence=annotation.evidence(camera,300,300);
+  assert.equal(evidence.forecastId,'target');assert.equal(evidence.reviewId,'assessment');assert.equal(evidence.status,status);
+  assert.equal(evidence.anchor,status+' · FROZEN WATCH');assert.ok(Math.abs(evidence.x-150)<1e-8);
+  assert.ok(Math.abs(evidence.world[2]-1.045)<1e-8);assert.equal(evidence.eventId,undefined);
+ }
+ earth.resolvedWatch.forecast.center.lon=90;assert.equal(annotation.evidence(camera,300,300),null);
+ earth.clear(group);assert.equal(annotation.sample(),null);
+});
