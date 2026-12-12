@@ -139,8 +139,8 @@ test('resuming a live workspace refreshes the owner feed and immediately reloads
  function simulate(role){
   const handlers={},calls=[],state={live:true},doc={visibilityState:'visible',addEventListener:(key,fn)=>handlers[key]=fn};
   let now=100000;
-  new Function('state','deviceRole','load','refreshCatalogOnOpen','window','document','setInterval','Date','lastCatalogSync',hooks)(
-   state,role,()=>calls.push('read'),()=>calls.push('refresh'),doc,doc,fn=>handlers.tick=fn,{now:()=>now},now
+  new Function('state','deviceRole','load','refreshCatalogOnOpen','resumeVolcanoFeeds','window','document','setInterval','Date','lastCatalogSync',hooks)(
+   state,role,()=>calls.push('read'),()=>calls.push('refresh'),()=>calls.push('volcanoes'),doc,doc,fn=>handlers.tick=fn,{now:()=>now},now
   );
   const tick=ms=>{now+=ms;handlers.tick();};
   tick(60000);tick(1800000);handlers.online();handlers.pageshow({persisted:false});handlers.pageshow({persisted:true});
@@ -148,8 +148,8 @@ test('resuming a live workspace refreshes the owner feed and immediately reloads
   state.live=false;tick(1800000);handlers.online();handlers.pageshow({persisted:true});handlers.visibilitychange();
   return calls;
  }
- assert.deepEqual(simulate('owner'),['read','refresh','refresh','refresh','refresh']);
- assert.deepEqual(simulate('viewer'),Array(5).fill('read'));
+ assert.deepEqual(simulate('owner'),['read',...Array(4).fill(['volcanoes','refresh']).flat()]);
+ assert.deepEqual(simulate('viewer'),['read',...Array(4).fill(['volcanoes','read']).flat()]);
 });
 
 test('event replay selects the returned revision at the occurrence or local reception cutoff',async()=>{

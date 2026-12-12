@@ -1,5 +1,58 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {loadVolcanoFeed} from '../public/volcano-feed.js';
+function receiptLayer(weekly=false){
+ const calls=[],data={available:true,id:'a',checkedAt:Date.now()-10*3600000};
+ return {
+  data,calls,key:()=>'live',queryKey:'live',pulses:{weekly},selected:{id:42},
+  dialog:{querySelector:()=>({})},detail:{replaceChildren(){}},sync(){},draw(){},
+  load(options){return loadVolcanoFeed(this,options);},
+  async api(url,body){
+   calls.push(url.split('?')[0]);
+   if(body)data.checkedAt=Date.now();
+   return {...data};
+  }
+ };
+}
+test('resume reads missed receipts, refreshes only due sources and preserves unchanged selections',async()=>{
+ for(const weekly of [false,true]){
+  const layer=receiptLayer(weekly),endpoint=weekly?'weekly-volcanoes':'volcano-status';
+  await layer.load({resume:true});
+  assert.deepEqual(layer.calls,[endpoint,endpoint+'-refresh',endpoint]);
+  assert.equal(layer.selected.id,42);
+  assert.equal(layer.refreshBusy,false);
+  await layer.load({resume:true});
+  assert.equal(layer.calls.length,4);
+  layer.api=async()=>({...layer.data,id:'b'});
+  await layer.load();
+  assert.equal(layer.selected,null);
+ }
+});
+test('paired viewers, replay and in-flight source checks never trigger a remote check',async()=>{
+ for(const mode of ['viewer','replay','busy']){
+  const layer=receiptLayer();
+  if(mode==='replay'){layer.key=()=>'100';layer.getState=()=>({asOf:100});}
+  if(mode==='busy')layer.data.busy=true;
+  await layer.load({resume:true,viewer:mode==='viewer'});
+  assert.deepEqual(layer.calls,['volcano-status']);
+ }
+});
+test('failed reads stop motion, retain evidence and cannot overwrite a newer success',async()=>{
+ const layer=receiptLayer(),before=layer.data;
+ layer.api=async()=>{throw new Error('offline');};
+ await layer.load();
+ assert.equal(layer.lastError,'offline');
+ assert.equal(layer.data,before);
+ let reject;
+ layer.api=()=>new Promise((_,fail)=>{reject=fail;});
+ const late=layer.load();
+ layer.api=async()=>({...before,id:'new'});
+ await layer.load();
+ reject(new Error('obsolete'));
+ await late;
+ assert.equal(layer.data.id,'new');
+ assert.equal(layer.lastError,null);
+});
 import {activeReceipt,volcanoSequence,volcanoAnimationState,weeklyPulseRange} from '../public/volcano-animation-state.js';
 test('mapped volcano playback orders actual receipts and excludes future, undated-location and premature records',()=>{
  const v={at:100,source:'USGS',kind:'change',lat:21,lon:-155,noticeTime:95};

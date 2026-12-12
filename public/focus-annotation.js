@@ -6,10 +6,28 @@ export class FocusAnnotation{
   this.root=document.createElement('div');this.root.className='focus-annotation';this.root.hidden=true;
   this.root.innerHTML='<svg aria-hidden="true"><path/><circle r="3"/><g class="probe-guide" visibility="hidden"><path/><path/><circle r="4"/><text>Surface</text></g></svg><button class="focus-label"><span class="focus-kind"></span><strong></strong><span class="focus-measure"></span></button>';
   this.guide=this.root.querySelector('.probe-guide');
-  earth.container.append(this.root);this.button=this.root.querySelector('button');this.button.onclick=()=>{const sample=this.sample();if(sample?.watch)sample.watch.inspect?.();else if(sample?.marker)sample.marker.inspect();else if(sample?.resolved)sample.resolved.inspect?.();else if(sample?.event)this.selectEvent(sample.event);};
+  earth.container.append(this.root);this.button=this.root.querySelector('button');this.button.onclick=()=>{const sample=this.sample();if(sample?.layer)sample.layer.dialog.showModal();else if(sample?.watch)sample.watch.inspect?.();else if(sample?.marker)sample.marker.inspect();else if(sample?.resolved)sample.resolved.inspect?.();else if(sample?.event)this.selectEvent(sample.event);};
  }
  sample(){
   const e=this.earth,state=this.getState(),id=state.selectedEvent?.id;
+  const focus=e.volcanoFocus;
+  if(focus&&!state.future&&!e.xray&&!e.geology?.section&&!e.geology?.curvedPath&&!e.spatialLayer?.active){
+   const {layer,record:v}=focus;
+   if(layer.selected!==v||!layer.group.visible||!layer.eligible())e.volcanoFocus=null;
+   else{
+    const point=new Vector3().setFromSphericalCoords(1.015,(90-v.lat)*rad,(90+v.lon)*rad);
+    e.relief?.liftVector(point);
+    const weekly=layer===e.weeklyVolcanoes;
+    const checked=layer.data.checkedAt,now=state.live?Date.now():state.asOf;
+    const failed=layer.lastError||layer.data.feed?.error;
+    const stale=failed||now-checked>(weekly?240:30)*60000;
+    const stamp=weekly?Date.parse(v.publishedAt):checked;
+    const date=Number.isFinite(stamp)?new Date(stamp).toISOString().slice(0,10):'Undated';
+    return {layer,volcano:v,point,title:v.name,
+     anchor:(weekly?'GVP':`USGS · ${date}`)+(stale?' · STALE':state.live?'':' · REPLAY'),
+     measure:weekly?'Weekly · '+date:v.alertLevel+' / '+v.aviationColor};
+   }
+  }
   const watch=e.watchInspection;
   if(watch&&watch.forecast===state.selectedForecast&&e.forecastGroup.visible&&watch.rim.parent===e.forecastGroup&&!e.geology?.section&&!e.geology?.curvedPath&&!e.spatialLayer?.active&&!e.resolvedWatch&&!e.travelPoints?.length){
    const f=watch.forecast,s=watch.source,p=watch.probe??s??f.center;
@@ -78,7 +96,7 @@ export class FocusAnnotation{
  }
  update(){
   const p=this.project(),e=this.earth;if(!p||document.querySelector('dialog[open]')){if(!this.root.hidden)this.root.hidden=true;return;}
-  const text=[p.volcano?.id??p.resolved?.review.id??p.watch?.forecast.key??p.event?.id,p.title,p.measure,p.anchor,p.scale].join('|');if(this.text!==text){this.text=text;this.root.classList.toggle('watch-label',!!p.watch);this.button.querySelector('.focus-kind').textContent=p.anchor;this.button.querySelector('strong').textContent=p.title;this.button.querySelector('.focus-measure').textContent=p.measure;this.button.setAttribute('aria-label',`Inspect ${p.title}, ${p.measure}, ${p.anchor.toLowerCase()}${p.scale>1?', depth display '+p.scale+' times exaggerated':''}`);}
+  const text=[p.volcano?.id??p.resolved?.review.id??p.watch?.forecast.key??p.event?.id,p.title,p.measure,p.anchor,p.scale].join('|');if(this.text!==text){this.text=text;this.root.classList.toggle('watch-label',!!p.watch);this.root.classList.toggle('volcano-label',!!p.layer);this.button.querySelector('.focus-kind').textContent=p.anchor;this.button.querySelector('strong').textContent=p.title;this.button.querySelector('.focus-measure').textContent=p.measure;this.button.setAttribute('aria-label',`Inspect ${p.title}, ${p.layer===e.volcanoActivity&&p.layer?'ground '+p.volcano.alertLevel+', aviation '+p.volcano.aviationColor:p.measure}, ${p.anchor.toLowerCase()}${p.scale>1?', depth display '+p.scale+' times exaggerated':''}`);}
   const width=e.container.clientWidth,height=e.container.clientHeight,w=e.mobile?164:210,h=72,bounds=e.container.getBoundingClientRect();
   this.updateGuide(p,width,height);
   const obstacles=[...document.querySelectorAll('.event-panel,.forecast-panel,#selection,#chat-panel,.scene-inspector,.globe-toolbar,.command-wrap,.timeline,.scene-layer-summary,.scene-heading,.scene-meta,#event-filter-reset,#expand-earth')].filter(n=>!n.hidden&&n.getClientRects().length&&getComputedStyle(n).visibility!=='hidden').map(n=>{const r=n.getBoundingClientRect();return {left:r.left-bounds.left,right:r.right-bounds.left,top:r.top-bounds.top,bottom:r.bottom-bounds.top};});
@@ -128,6 +146,7 @@ export class FocusAnnotation{
  }
  evidence(camera,width,height){const p=this.project(camera,width,height);if(!p)return null;
   const label={place:p.title,measure:p.measure,anchor:p.anchor,world:p.point.toArray(),x:p.x,y:p.y};
+  if(p.layer)return {...label,volcanoRecord:p.layer.data.id,siteId:p.volcano.id,checkedAt:p.layer.data.checkedAt};
   if(p.volcano)return {...label,volcanoRecord:p.volcano.id,observedAt:p.volcano.at};
   if(p.watch)return {...label,forecastId:p.watch.forecast.id??null,forecastKey:p.watch.forecast.key,forecastCutoff:p.watch.forecast.asOf,retainedSourceId:p.watch.source?.id??null};
   if(p.resolved)return {...label,forecastId:p.resolved.forecast.id,reviewId:p.resolved.review.id,status:p.resolved.review.result.status};

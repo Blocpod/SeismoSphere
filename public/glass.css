@@ -411,6 +411,16 @@ dialog .dialog-heading{background:linear-gradient(135deg,#17344afa,#0b1e30fa);ba
 .watch-inspection:has(.watch-stops) g[data-source] {cursor:pointer}
 .watch-inspection .full {margin-top:8px}
 .watch-label .focus-label {border-color:#ffc572ab;background:linear-gradient(135deg,#382e20f7,#081e2df7)}
+.volcano-label .focus-label {
+  border-color:#89e3f09c;
+  background:linear-gradient(128deg,#14384cf2,#061627e6 78%);
+  backdrop-filter:blur(14px);
+  box-shadow:inset 0 1px #c5f6ff33,0 8px 24px #01091285;
+}
+.volcano-label .focus-label strong {font-size:14px}
+.volcano-label .focus-kind {color:#8de4f7;letter-spacing:.6px}
+.volcano-label .focus-measure {color:#e6f3ff}
+.volcano-label .focus-label::after {content:"↗";position:absolute;right:9px;bottom:9px;color:#8de4f7}
 .watch-label .focus-kind {color:#ffce84}
 .watch-label path {stroke:#ffca77}
 .watch-label circle {fill:#ffca77}

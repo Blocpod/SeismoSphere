@@ -479,6 +479,7 @@ function updatePointChoices(){
  };
 }
 function selectEvent(e,pointIds=[]){
+ if(earth)earth.volcanoFocus=null;
  state.pointIds=pointIds;
  if(earth?.mobile)$('[data-mobile="earth"]').click();
  setTimelinePlaying(false);state.selectedEvent=e;state.selectedForecast=null;earth?.selectEvent(e,{keepZoom:pointIds.length>1});$('#xray-toggle').classList.toggle('active',earth?.xray);$('#xray-toggle').setAttribute('aria-pressed',String(earth?.xray));sound?.selected(e);renderEvents(true);renderForecasts();showSelection(`<div class="catalog-event"><span class="eyebrow">${esc((e.type??'unknown event').toUpperCase())} · ${esc(e.provider)}</span>
@@ -912,6 +913,7 @@ $('#depth-scale').onchange=e=>{earth?.setDepth(Number(e.target.value));};
 $('#command-form').onsubmit=e=>{e.preventDefault();ask($('#command-input').value);};$$('[data-prompt]').forEach(b=>b.onclick=()=>ask(b.dataset.prompt));$('#chat-close').onclick=()=>$('#chat-panel').hidden=true;
 setupVoiceInput({api,canWrite:()=>deviceRole!=='viewer'});
 function clearEventSelection(){
+  if(earth)earth.volcanoFocus=null;
   state.selectedEvent=null;
   state.pointIds=[];
   const row=$('#event-rows .selected');
@@ -1062,8 +1064,8 @@ async function showModelEarth(cutoff,mode,show){
 if(earth)new Instruments(earth,{api,getState:()=>state,toast,canWrite:()=>deviceRole!=='viewer',showEarth:(cutoff,show)=>showModelEarth(cutoff,'catalog-replay',show)});
 if(earth)new Mechanisms(earth,{api,getState:()=>state,toast,selectEvent});
 if(earth)new Volcanoes(earth,{api,getState:()=>state,toast});
-if(earth)new VolcanoActivity(earth,{api,getState:()=>state,toast});
-if(earth)new WeeklyVolcanoes(earth,{api,getState:()=>state,toast});
+if(earth){earth.clearForVolcano=clearSelection;new VolcanoActivity(earth,{api,getState:()=>state,toast,viewer:deviceRole==='viewer'});}
+if(earth)new WeeklyVolcanoes(earth,{api,getState:()=>state,toast,viewer:deviceRole==='viewer'});
 if(earth)setupVolcanoHistory(earth,{api,getState:()=>state,showTerrain:center=>openTerrain(earth,center,visibleEvents(),state.asOf),pause:()=>{
   clearTimeout(scrubTimer);setTimelinePlaying(false);
 },showEarth:(at,show)=>showModelEarth(at,'strict',show),showSelection,toast});
@@ -1109,8 +1111,21 @@ resolutionHistory=setupResolutionHistory({api,getState:()=>state,toast,reloadLed
  });$('#ledger-dialog').close();
 }});
 labelDialogs();
+function resumeVolcanoFeeds(){
+ if(!state.live||!earth)return;
+ for(const layer of [earth.volcanoActivity,earth.weeklyVolcanoes]){
+  if(layer&&(layer.enabled||layer.dialog.open))layer.load({resume:true,viewer:deviceRole==='viewer'});
+ }
+}
+let reconnecting=false;
+stream.addEventListener('error',()=>{reconnecting=true;});
+stream.addEventListener('open',()=>{
+ if(reconnecting)resumeVolcanoFeeds();
+ reconnecting=false;
+});
 function resumeLiveCatalog(){
  if(!state.live)return;
+ resumeVolcanoFeeds();
  if(deviceRole==='viewer')return load();
  return refreshCatalogOnOpen();
 }

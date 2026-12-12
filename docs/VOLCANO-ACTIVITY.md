@@ -1,5 +1,13 @@
 # Refreshed USGS volcano status
 
+## Follow a report on Earth
+
+Choose **Locate on Earth** in a USGS status or Smithsonian weekly report. Tap the label on the globe to reopen it. The USGS label shows the date of the successful check in UTC, then the ground alert and aviation code in that order. The weekly label shows the individual report’s publication date. Open the report to check the full notice and source dates.
+
+The raised, rotating rim and pulse highlight fresh records. Their size, movement and brightness have no physical units. They do not indicate eruption intensity or an affected area. Historical, reduced-motion and scientific views use static symbols. An old weekly publication remains static even after a successful download.
+
+At launch, wake and reconnect, enabled layers read the latest saved checks. The host can request another check after 15 minutes for USGS or two hours for Smithsonian, or retry a failed check. Paired viewers only read saved results. An unchanged source keeps the current selection. When the source snapshot changes, select the report again to review the new evidence.
+
 ## Activity history
 
 Select a volcano from a globe marker or one of the three volcano layers. Choose **Activity history** to review the observations saved on this installation through the selected Earth time. The list combines USGS status checks and Smithsonian weekly reports by exact Global Volcanism Program number. Without a GVP number, a USGS volcano can still show its own history by observatory code. Similar names and nearby locations never establish a match.

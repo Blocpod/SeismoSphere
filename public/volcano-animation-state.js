@@ -34,5 +34,5 @@ export function volcanoAnimationState({enabled,eligible,live,scientific,reduced,
  else if(error||!Number.isFinite(checkedAt)||now-checkedAt>(weekly?4*3600000:30*60000))reason='Stale or failed source check: static markers';
  else if(weekly&&(!Number.isFinite(publishedAt)||now-publishedAt>weeklyLifetime||publishedAt>now))reason='Old or undated weekly publication: static markers';
  else if(markerCount===0)reason=weekly?'No displayed reports with a recent individual publication date':'No displayed elevated alerts';
- return {active:reason==='Animating dated source markers',reason,meaning:'Symbolic attention pulses, not eruption rate, plume height, lava flow, or measured ground motion.'};
+ return {active:reason==='Animating dated source markers',reason,meaning:'Symbolic 3D beacons and attention pulses, not eruption rate, plume height, lava flow, or measured ground motion.'};
 }
