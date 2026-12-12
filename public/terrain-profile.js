@@ -76,6 +76,22 @@ export function terrainObservations(plan,event,catalog,cutoff){
  return points;
 }
 
+export function terrainFloor(width,event,nearby,lowestM,partnerDepth=0){
+ const depth=event.volcano?nearby.reduce((d,p)=>Math.max(d,p.row.depth),0):event.fault?.lower??event.depth??0;
+ return Math.max(width*.22,Math.max(depth,partnerDepth)+width*.09,-lowestM*.01+width*.025);
+}
+
+// Match PlaneGeometry's southwest-to-northeast diagonal within each cell.
+// A surface symbol represents an epicenter. Depth is only used in the cutaway.
+export function terrainHeight(plan,heights,{x,z}){
+ const {steps,stride,spacing}=plan;
+ const u=Math.min(steps,Math.max(0,x/spacing+steps/2)),v=Math.min(steps,Math.max(0,z/spacing+steps/2));
+ const col=Math.min(steps-1,Math.floor(u)),row=Math.min(steps-1,Math.floor(v));
+ const i=row*stride+col,a=u-col,b=v-row;
+ return a+b<=1?heights[i]*(1-a-b)+heights[i+1]*a+heights[i+stride]*b:
+   heights[i+stride+1]*(a+b-1)+heights[i+1]*(1-b)+heights[i+stride]*(1-a);
+}
+
 // The overview uses the same horizontal footprint and north half as the
 // initial terrain cut. Decimate the global relief, never the catalog.
 export function previewTerrain(event,grid){

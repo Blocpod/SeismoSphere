@@ -6,6 +6,12 @@ The goal remains active. Do not describe this research build as the complete six
 
 ## Verified implementation
 
+### Volcano directory and earthquake depth
+
+The directory projects the filtered earthquake catalog onto the terrain mesh for each report location. The depth inspector retains the selected ID and catalog cutoff. Its floor includes the deepest eligible earthquake in the footprint, even in a narrow block. The terrain scale changes surface relief alone.
+
+`node scripts/volcano-directory-check.mjs` checks the live directory, projected marker picking, catalog ID and count continuity, rewind, and report changes in Edge and narrow WebKit. A separate synthetic 601.7 km origin exercises deep framing and exclusion of a later event. These fixtures exist only in the test browser.
+
 ### Historical sequences
 
 The calendar opens six regional replays, each with a seven-day lead-in and a ten-day timeline. The picker reports the available global import threshold. A revised catalog may include corrections made after the event. Strict playback requires local receipts by the selected cutoff. Neither mode reconstructs historical model settings.

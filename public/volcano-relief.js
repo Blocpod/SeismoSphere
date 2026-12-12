@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import {OrbitControls} from '/vendor/OrbitControls.js';
-import {terrainPlan,fillTerrain} from './terrain-profile.js';
+import {terrainPlan,fillTerrain,terrainHeight} from './terrain-profile.js';
+import {clusterMaterial} from './swarm-view.js';
+import {eventColor} from './event-colors.js';
 import {regionalManifest,loadTiles} from './regional-grid.js';
 import {resizeDisplay,presentDisplay} from './webgl-display.js';
 
@@ -67,7 +69,7 @@ function reliefMaterial(){
  });
 }
 
-export function volcanoRelief(host,earth){
+export function volcanoRelief(host,earth,onPick){
  const renderer=new THREE.WebGLRenderer({alpha:true,antialias:true});
  renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));
  const canvas=renderer.domElement;host.prepend(canvas);
@@ -78,17 +80,65 @@ export function volcanoRelief(host,earth){
  const status=host.querySelector('output'),caption=host.querySelector('small');
  const north=host.querySelector('.vd-north');
  let task,pin,pulse,frame,previous=0,selected;
+ let mesh,markers,ring,points=[],current,press;
  const gold=new THREE.Color(0xffde86);
  function draw(){
    if(!host.clientWidth||!host.clientHeight)return;
    const w=host.clientWidth,h=host.clientHeight;
    resizeDisplay(renderer,w,h,false,true);
-   north.style.transform='rotate('+orbit.getAzimuthalAngle()+'rad)';
+   const theta=orbit.getAzimuthalAngle();
+   north.style.transform='rotate('+Math.atan2(Math.sin(theta),Math.cos(theta)*Math.cos(orbit.getPolarAngle()))+'rad)';
    const size=Math.max(58,75*h/w);
    Object.assign(camera,{left:-size*w/h,right:size*w/h,top:size,bottom:-size});
    camera.updateProjectionMatrix();
+   if(ring?.visible){
+     ring.quaternion.copy(camera.quaternion);
+     ring.scale.setScalar(2*size/(h*camera.zoom));
+   }
    renderer.render(scene,camera);presentDisplay(renderer);
  }
+ function select(id){
+   current=id;
+   if(!ring)return;
+   const index=points.findIndex(p=>p.row.id===id);
+   ring.visible=index>=0;
+   if(ring.visible)ring.position.fromBufferAttribute(markers.geometry.attributes.position,index);
+   draw();
+ }
+ function earthquakes(rows,id){
+   if(rows===points&&id===current)return;
+   points=rows;current=id;
+   if(!mesh)return;
+   if(markers){
+     scene.remove(markers);markers.geometry.dispose();markers.material.dispose();markers=null;
+   }
+   if(points.length){
+     const {plan,heights}=mesh;
+     const {material,sizes}=clusterMaterial(points,renderer.getPixelRatio()*.78);
+     const geo=new THREE.BufferGeometry().setFromPoints(points.map(p=>
+       new THREE.Vector3(p.x,.003*terrainHeight(plan,heights,p),p.z)));
+     geo.setAttribute('diameter',sizes);
+     geo.setAttribute('color',new THREE.Float32BufferAttribute(points.flatMap(p=>new THREE.Color(eventColor(p.row,'depth')).toArray()),3));
+     markers=new THREE.Points(geo,material);markers.renderOrder=1;scene.add(markers);
+   }
+   select(id);
+ }
+ canvas.onpointerdown=e=>{press=e.isPrimary&&e.button===0?e:null;};
+ canvas.onpointercancel=()=>press=null;
+ canvas.onpointermove=e=>{if(press&&Math.hypot(e.clientX-press.clientX,e.clientY-press.clientY)>6)press=null;};
+ canvas.onpointerup=e=>{
+   if(!markers||press?.pointerId!==e.pointerId||Math.hypot(e.clientX-press.clientX,e.clientY-press.clientY)>6)return;
+   press=null;
+   const rect=canvas.getBoundingClientRect(),p=new THREE.Vector3();
+   let closest=e.pointerType==='touch'?22:12,index=-1;
+   for(let i=0;i<points.length;i++){
+     p.fromBufferAttribute(markers.geometry.attributes.position,i).project(camera);
+     if(Math.max(Math.abs(p.x),Math.abs(p.y))>1)continue;
+     const d=Math.hypot(rect.left+(1+p.x)*rect.width/2-e.clientX,rect.top+(1-p.y)*rect.height/2-e.clientY);
+     if(d<closest){closest=d;index=i;}
+   }
+   onPick(points[index]?.row.id??'');
+ };
  function home(){
    camera.position.set(53,93,150);camera.zoom=1;orbit.target.set(0,-10,0);orbit.update();draw();
  }
@@ -108,7 +158,7 @@ export function volcanoRelief(host,earth){
  orbit.addEventListener('change',draw);
  host.querySelector('button').onclick=home;
  function tick(now){
-   if(!selected?.pulse||earth.reduced||earth.scientific||document.hidden){stop();return;}
+   if(!selected?.pulse||earth.reduced||earth.scientific||document.hidden||earth.terrainOpen){stop();return;}
    if(now-previous>=39){
      previous=now;
      const t=(now%3600)/3600;
@@ -123,7 +173,7 @@ export function volcanoRelief(host,earth){
  }
  function motion(){
    if(!pulse)return;
-   if(!selected?.pulse||earth.reduced||earth.scientific||document.hidden){if(frame)stop();return;}
+   if(!selected?.pulse||earth.reduced||earth.scientific||document.hidden||earth.terrainOpen){if(frame)stop();return;}
    if(!frame){pulse.visible=true;frame=requestAnimationFrame(tick);}
  }
  document.addEventListener('visibilitychange',motion);
@@ -131,10 +181,14 @@ export function volcanoRelief(host,earth){
    task?.abort();task=null;cancelAnimationFrame(frame);frame=0;
    scene.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});
    scene.clear();pin=pulse=null;
+   mesh=markers=ring=press=null;points=[];current='';
  }
- async function show(item){
-   if(selected?.row===item.row&&selected.kind===item.kind){selected=item;motion();return;}
+ async function show(item,rows,id){
+   if(selected?.row.lat===item.row.lat&&selected.row.lon===item.row.lon&&selected.color===item.color){
+     selected=item;earthquakes(rows,id);motion();return;
+   }
    clean();selected=item;draw();
+   points=rows;current=id;
    status.textContent='Loading ETOPO terrain…';caption.textContent='';
    task=new AbortController();
    const {signal}=task,regional=earth.relief.regional;
@@ -186,14 +240,21 @@ export function volcanoRelief(host,earth){
        ring.rotation.x=-Math.PI/2;ring.position.y=y;ring.renderOrder=2;scene.add(ring);
        if(animated){pulse=ring;pulse.visible=false;}
      }
+     mesh={plan:p,heights};
+     ring=new THREE.Mesh(new THREE.RingGeometry(9,11,48),new THREE.MeshBasicMaterial({
+       color:0xfff4bc,transparent:true,depthTest:false,depthWrite:false
+     }));
+     ring.renderOrder=4;scene.add(ring);
+     const latest=points;points=[];earthquakes(latest,current);
      status.textContent=item.row.lat.toFixed(3)+'°, '+item.row.lon.toFixed(3)+'°';
      caption.textContent='104 km across · 3× relief · 500 m contours';
      home();motion();
    }catch(error){if(!signal.aborted){selected=null;status.textContent='Terrain unavailable · '+error.message;}}
  }
- return {show,dispose(){
+ return {show,select,dispose(){
    clean();status.textContent=caption.textContent='';host.querySelector('button').onclick=null;
    observer.disconnect();document.removeEventListener('visibilitychange',motion);
+   canvas.onpointerdown=canvas.onpointermove=canvas.onpointerup=canvas.onpointercancel=null;
    orbit.dispose();renderer.dispose();renderer.forceContextLoss();canvas.remove();
    renderer.presentationContext?.canvas.remove();
  }};

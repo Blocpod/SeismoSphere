@@ -1,5 +1,7 @@
 import {volcanoReports,volcanoSources,volcanoKey} from './volcano-comparison.js';
 import {volcanoRelief} from './volcano-relief.js';
+import {terrainFrame,terrainObservations} from './terrain-profile.js';
+import {openTerrain} from './terrain-inspector.js';
 
 const stamp=ms=>Number.isFinite(ms)?new Date(ms).toISOString().slice(0,16).replace('T',' ')+' UTC':'Date unavailable';
 const tone=item=>'#'+item.color.toString(16).padStart(6,'0');
@@ -27,6 +29,11 @@ export function setupVolcanoDirectory(earth,getState,pause){
   <div class="vd-view">
    <div class="vd-title"><h3></h3><button data-sites class="secondary">All sites</button></div>
    <div class="vd-block"><output></output><span class="vd-north" aria-hidden="true">N</span><button class="secondary" aria-label="Reset terrain view">Reset</button><small></small></div>
+   <div class="vd-quakes">
+    <select aria-label="Inspect an epicenter in the 104 km terrain view"></select>
+    <button class="secondary" data-depth>3D depths ↗</button>
+    <small></small>
+   </div>
    <div class="vd-records"></div>
    <div class="vd-actions"><button class="primary">Locate on Earth</button><button class="secondary">Source details ↗</button></div>
    <p class="vd-note"></p>
@@ -38,19 +45,45 @@ export function setupVolcanoDirectory(earth,getState,pause){
  const cards=find('.vd-records'),feeds=find('.vd-feeds'),note=find('.vd-note');
  const [locate,details]=d.querySelectorAll('.vd-actions button');
  const sitesButton=find('[data-sites]');
+ const picker=find('.vd-quakes select'),depth=find('[data-depth]'),summary=find('.vd-quakes small');
  let anchor,key,choice,entries=[],scene,timer,active,lastPaint;
+ let catalog,nearby=[],asOf,location;
+ function highlight(id){
+   picker.value=id;
+   scene?.select(id);
+   const point=nearby.find(p=>p.row.id===id);
+   summary.textContent=point?'M'+point.row.mag.toFixed(1)+' · '+point.row.depth.toFixed(1)+' km depth · '+
+     Math.hypot(point.x,point.z).toFixed(1)+' km from site · '+stamp(point.row.time):
+     (earth.viewFilters?.hours??0)+'h · '+stamp(asOf)+' · Filtered catalog';
+ }
+ picker.onchange=()=>highlight(picker.value);
+ function updateQuakes(){
+   if(!active)return;
+   const center=active.center,site=center.lat+','+center.lon;
+   if(location===site&&earth.events===catalog&&asOf===earth.asOf)return;
+   const prior=location===site?picker.value:'';
+   catalog=earth.events;asOf=earth.asOf;location=site;
+   nearby=terrainObservations({frame:terrainFrame(center),width:104},center,catalog,asOf)
+     .sort((a,b)=>b.row.time-a.row.time);
+   picker.replaceChildren(new Option(nearby.length===1?'1 epicenter':nearby.length+' epicenters',''));
+   for(const {row} of nearby)picker.add(new Option('M'+row.mag.toFixed(1)+' · '+row.depth.toFixed(1)+' km · '+stamp(row.time)+' · '+row.id,row.id));
+   picker.disabled=!nearby.length;
+   highlight(nearby.some(p=>p.row.id===prior)?prior:'');
+   depth.title='Inspect recorded depths and replay the filtered earthquakes in this 104 km block';
+ }
  function choose(item){
    choice=item.kind+':'+item.row.id;active=item;
    for(const card of cards.children)card.setAttribute('aria-pressed',String(card.item===item));
    block.style.setProperty('--source',tone(item));
    locate.hidden=item.kind==='reference';
-   note.textContent=(item.pulse?'Animated source marker':'Static source marker')+' · ETOPO 2022, 1′ grid · Terrain may smooth the summit.';
+   note.textContent='NOAA ETOPO 2022 · 1′ grid. Nearby earthquakes do not establish a volcanic cause.';
+   updateQuakes();
    preview();
  }
  function preview(){
    if(!d.open||!block.clientWidth||!active){scene?.dispose();scene=null;return;}
    if(!earth.relief){block.querySelector('output').textContent='3D preview unavailable';return;}
-   try{scene??=volcanoRelief(block,earth);scene.show(active);}
+   try{scene??=volcanoRelief(block,earth,highlight);scene.show(active,nearby,picker.value);}
    catch{block.querySelector('output').textContent='3D preview unavailable';}
  }
  function selectSite(site){
@@ -97,7 +130,10 @@ export function setupVolcanoDirectory(earth,getState,pause){
    const signature=JSON.stringify([state.live,state.future,state.live?null:cutoff,
      sources.map(s=>[s.checked,s.reason,s.layer.data?.id]),
      sites.map(s=>s.items.map(i=>[i.kind,i.row.id,i.pulse,i.warning,i.date]))]);
-   if(!force&&lastPaint===signature&&entries.every((site,j)=>site.items.every((v,k)=>v.row===sites[j].items[k].row)))return;
+   if(!force&&lastPaint===signature&&entries.every((site,j)=>site.items.every((v,k)=>v.row===sites[j].items[k].row))){
+     if(active&&(earth.events!==catalog||asOf!==earth.asOf)){updateQuakes();preview();}
+     return;
+   }
    lastPaint=signature;entries=sites;
    find('header small').textContent=(state.live?'LIVE CATALOG':state.future?'FUTURE VIEW':'REPLAY · '+stamp(cutoff))+' · '+sites.length+' SITES';
    feeds.replaceChildren();
@@ -124,16 +160,30 @@ export function setupVolcanoDirectory(earth,getState,pause){
    else if(!layer.dialog.open)layer.dialog.showModal();
  }
  locate.onclick=()=>act(true);details.onclick=()=>act(false);
+ depth.onclick=()=>{
+   const previous=active,id=picker.value,origin=nearby.find(p=>p.row.id===id)?.row;
+   refresh();
+   const updated=nearby.find(p=>p.row.id===id)?.row;
+   if(!previous||previous.row!==active?.row||id!==picker.value||
+     origin&&['time','lat','lon','depth','mag','provider'].some(k=>origin[k]!==updated?.[k])){
+     note.textContent='The observations changed. Review this site before opening depths.';return;
+   }
+   const center={...active.center,blockWidth:104,interpolate:true};
+   openTerrain(earth,center,nearby.map(p=>p.row),asOf,{selectedId:id});
+   document.getElementById('terrain-inspector').addEventListener('close',()=>{
+     if(d.open){refresh();preview();}
+   },{once:true});
+ };
  find('header button').onclick=()=>d.close();
  input.oninput=filter;
  sitesButton.onclick=()=>{d.classList.add('vd-list');preview();input.focus();};
  function open(siteKey){
    if(d.open)return;
-   pause();anchor=key=siteKey;choice=null;input.value='';
+   pause();anchor=key=siteKey;choice=null;location=null;input.value='';
    d.classList.toggle('vd-list',!key);
    d.showModal();refresh(true);window.addEventListener('resize',preview);
    list.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest'});
-   timer=setInterval(()=>{if(d.open&&!document.hidden)refresh();},1500);
+   timer=setInterval(()=>{if(d.open&&!document.hidden&&!earth.terrainOpen)refresh();},1500);
  }
  d.onclose=()=>{clearInterval(timer);window.removeEventListener('resize',preview);scene?.dispose();scene=null;entries=[];active=null;cards.replaceChildren();list.replaceChildren();};
  launch.onclick=()=>open();

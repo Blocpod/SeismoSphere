@@ -1,9 +1,29 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {terrainFrame,terrainPlan,terrainObservations,fillTerrain,volcanoTerrainCenter,previewTerrain} from '../public/terrain-profile.js';
+import {terrainFrame,terrainPlan,terrainObservations,fillTerrain,volcanoTerrainCenter,previewTerrain,terrainFloor,terrainHeight} from '../public/terrain-profile.js';
 import {tileSize} from '../public/regional-grid.js';
 
 const quake={id:'center',lat:0,lon:0,depth:3,type:'earthquake',time:100};
+
+test('volcano cutaway fits every eligible origin, including a deep quake across the date line',()=>{
+ const center={lat:0,lon:179.9,volcano:true};
+ const plan={frame:terrainFrame(center),width:104};
+ const rows=[{...quake,depth:601,lon:-179.95},{...quake,depth:681,lon:178},{...quake,depth:700,time:101,lon:179.9}];
+ const nearby=terrainObservations(plan,center,rows,100);
+ assert.equal(nearby.length,1);
+ assert.equal(terrainFloor(104,center,nearby,-2000),601+104*.09);
+ assert.equal(terrainFloor(320,center,[],-9000),98);
+ assert.equal(terrainFloor(320,quake,nearby,-100),320*.22);
+ assert.equal(terrainFloor(320,quake,nearby,-100,100),100+320*.09);
+});
+
+test('epicenters follow the two rendered triangles, including the outer edge',()=>{
+ const plan={steps:1,stride:2,spacing:2},heights=[100,0,0,-200];
+ assert.equal(terrainHeight(plan,heights,{x:0,z:0}),0);
+ assert.equal(terrainHeight(plan,heights,{x:-.5,z:-.5}),50);
+ assert.equal(terrainHeight(plan,heights,{x:.5,z:.5}),-100);
+ assert.equal(terrainHeight(plan,heights,{x:1,z:1}),-200);
+});
 
 test('the overview and the terrain viewer share the epicenter cut across the date line',()=>{
  const event={...quake,lat:-23.8559,lon:179.3795,depth:601.711};

@@ -307,6 +307,10 @@ Open **Live events → Volcanoes**, or tap a volcano with multiple reports on th
 
 Choose a report to center the terrain on its own coordinates. Drag to orbit, pinch or scroll to zoom, and use **Reset** to return home. Keyboard controls include the arrow keys, **+**, **−** and **Home**. Choose **Source details** for the underlying record or **Locate on Earth** to fly to the marker.
 
+Tap an epicenter on the terrain or choose it from the list. **3D depths** opens the same 104 km square with the earthquake selected at its reported depth. Use **Cutaway** to expose the interior and **Replay** to step through local observations when multiple times are available. The volcano report stays fixed. Nearby earthquakes alone cannot establish a volcanic cause.
+
+![Kīlauea terrain with the selected earthquake at catalog depth and a timeline for nearby earthquakes](docs/images/volcano-depths.png)
+
 The 104 km view uses NOAA ETOPO 2022 land and seafloor elevations, 3× vertical exaggeration and 500 m contours. Shading uses a fixed light direction. The grid can smooth sharp features. A pulse highlights elevated USGS status or a recently dated report after a fresh check. It carries no measurement of eruption intensity. Check the individual report dates, which can be much older than the feed check.
 
 ### Track NASA volcano events
