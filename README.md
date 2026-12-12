@@ -119,6 +119,14 @@ Open **Layers → Slab surfaces**, select a region and choose **Explore 3D uncer
 
 The range describes uncertainty in modeled depth. Slab thickness is a separate field. [Source and interpretation](docs/SLAB-SURFACES.md)
 
+### Explore an overturned slab
+
+Choose **Layers → Slab surfaces → Solomon Islands → Explore 3D fold**. Press **Scan** to follow the gold line through 192 depth rows, then tap the model to see depth, dip and strike. **Save row** exports the selected contour and its source information. Izu-Bonin, Kermadec and Manila also include this view.
+
+![Solomon Islands slab with the gold scan line at 397 km and contours every 50 km](docs/images/slab-fold.png)
+
+The [fold display](docs/SLAB-SURFACES.md#overturned-branches) interpolates between nearby published nodes. Turn on **Interpolate fold on globe** to see the same geometry in context. Earthquake measurements use the regular grid only.
+
 ### Compare an earthquake with the slab
 
 Select an earthquake and choose **Compare with Slab2** below its cross-section. When two regional grids cover the epicenter, choose which one to inspect. **Vertical offset** compares depths at the same coordinates. **Nearest surface** measures the shortest straight line from the hypocenter to a triangle on the chosen regional surface. These can differ substantially where the slab dips steeply.
@@ -316,7 +324,7 @@ The hash chain detects local alteration relative to its retained head. It is not
 
 The graphics assessment still includes evaluating Unreal and Cesium against the current renderer. Other engineering work includes deployment hardening, additional stress models, regional ETAS validation and transformer-based analogue research.
 
-Further work includes continuous overturned-branch geometry for subduction models, additional global volcano reports and seismic networks, and measured subsurface fault geometry. The Dutchsinse corridor layer still needs an authenticated route map. Research checks remain open for catalog completeness across regions, event-graph discovery, prospective calibration and skill significance. The USGS and EMSC comparison currently supports human review and grouped exports. Combined-provider model inputs remain disabled. Physical phone and XR acceptance, in-headset workflows and sustained device testing also remain open. See [the acceptance checklist](docs/BUILD-STATUS.md).
+Further work includes source-defined joins between overturned branches and their regular grids, additional global volcano reports and seismic networks, and measured subsurface fault geometry. The Dutchsinse corridor layer still needs an authenticated route map. Research checks remain open for catalog completeness across regions, event-graph discovery, prospective calibration and skill significance. The USGS and EMSC comparison currently supports human review and grouped exports. Combined-provider model inputs remain disabled. Physical phone and XR acceptance, in-headset workflows and sustained device testing also remain open. See [the acceptance checklist](docs/BUILD-STATUS.md).
 
 ## Data and privacy
 

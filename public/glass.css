@@ -533,6 +533,14 @@ dialog .dialog-heading{background:linear-gradient(135deg,#17344afa,#0b1e30fa);ba
 .volume-key,.volume-compass {position:absolute;top:14px;left:16px;background:#021427c9;border:1px solid #9bdef735;border-radius:14px;padding:8px 12px;pointer-events:none}
 .volume-key i {display:inline-block;background:linear-gradient(to right,#51f1d1,#199fd2,#5558d2,#b874fa);width:76px;height:8px;margin:0 6px;border-radius:6px}
 .volume-key span {display:block;text-align:center;color:#bad3e2;margin-top:4px}
+.fold-scale {position:absolute;bottom:14px;left:18px;pointer-events:none;text-align:center;color:#dbf6ff;font-size:11px;white-space:nowrap;text-shadow:0 1px 3px #001124}
+.fold-scale::after {display:block;content:"";height:5px;border:solid #9fdffc;border-width:0 1px 2px}
+@media(max-width:420px){
+ #slab-volume.fold-view .volume-key {padding:5px 8px;line-height:1.1}
+ #slab-volume.fold-view .volume-key span {margin-top:2px}
+ #slab-volume.fold-view footer {font-size:11px;line-height:1.35;padding:7px 12px 11px}
+ .fold-scale {left:12px;bottom:10px;font-size:10px}
+}
 #slab-volume [data-export] {float:right;margin-left:10px;min-height:44px;padding:6px 10px;color:#a8eaff;font-size:12px}
 .volume-compass {left:auto;right:16px;border-radius:50%;color:#bae7fe;font-size:12px}
 .volume-compass::before {content:'▴';position:absolute;top:-8px;left:50%;transform:translateX(-50%);color:#6ee8ff}

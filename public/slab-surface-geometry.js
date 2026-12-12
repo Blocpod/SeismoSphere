@@ -1,4 +1,54 @@
 const R=6371.0088,rad=Math.PI/180;
+
+// The four pinned CSVs list contours in increasing depth, in consistent
+// traverse order within each contour. Preserve multiple depths per lon/lat.
+// These are display limits for the ~2.22 km sampling, not USGS topology.
+export const foldLimits=Object.freeze({rowStepKm:2.25,alongKm:5,crossKm:6});
+export function slabFold(data){
+ if(!data.length||data.length%9)throw new Error('Invalid Slab2 supplement.');
+ const rows=[],faces=[],positions=new Float32Array(data.length/3);
+ for(let i=0;i<data.length/9;i++){
+  const depth=data[i*9+2];
+  if(depth<0||depth<rows.at(-1)?.depth)throw new Error('Invalid Slab2 contour order.');
+  if(depth!==rows.at(-1)?.depth)rows.push({depth,start:i,end:i,segments:[]});
+  rows.at(-1).end=i+1;
+  positions.set(slabPosition(data[i*9],data[i*9+1],depth),i*3);
+ }
+ // Use spherical horizontal separation, including across the date line.
+ function distance2(i,j){
+  const a=i*9,b=j*9;
+  const dx=Math.sin((data[a]-data[b])*rad/2);
+  const dy=Math.sin((data[a+1]-data[b+1])*rad/2);
+  return 4*R*R*(dy*dy+dx*dx*Math.cos(data[a+1]*rad)*Math.cos(data[b+1]*rad));
+ }
+ for(const [k,row] of rows.entries()){
+  for(let i=row.start;i+1<row.end;i++){
+   const d=distance2(i,i+1);
+   if(d>0&&d<=foldLimits.alongKm**2)row.segments.push(i,i+1);
+  }
+  const next=rows[k+1];
+  row.offset=faces.length;
+  if(!next||next.depth-row.depth>foldLimits.rowStepKm)continue;
+  const limit=foldLimits.crossKm**2-(next.depth-row.depth)**2;
+  // Walk the pair monotonically, choosing the shorter diagonal. Discard
+  // faces spanning a break on either contour or a distant adjacent row.
+  let a=row.start,b=next.start;
+  while(a+1<row.end||b+1<next.end){
+   const da=a+1<row.end?distance2(a+1,b):Infinity;
+   const db=b+1<next.end?distance2(a,b+1):Infinity;
+   const i=da<=db?a:b,edge=distance2(i,i+1);
+   if(edge>0&&edge<=foldLimits.alongKm**2&&distance2(a,b)<=limit&&Math.min(da,db)<=limit){
+    if(da<=db)faces.push(a,a+1,b);
+    else faces.push(a,b+1,b);
+   }
+   if(da<=db)a++;else b++;
+  }
+ }
+ const used=new Uint8Array(data.length/9),isolated=[];
+ for(const i of faces)used[i]=1;
+ for(let i=0;i<used.length;i++)if(!used[i])isolated.push(i);
+ return {positions,rows,isolated,indices:new Uint32Array(faces)};
+}
 // The source uses continuous longitudes, including values above 180°.
 export function slabGridPoint(region,event){
  const {width,height,longitudeStart,latitudeStart,step}=region;

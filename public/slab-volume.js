@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {OrbitControls} from '/vendor/OrbitControls.js';
 import {resizeDisplay,presentDisplay} from './webgl-display.js';
-import {slabVolume,slabPosition} from './slab-surface-geometry.js';
+import {slabVolume,slabPosition,foldLimits} from './slab-surface-geometry.js';
 
 const template=`
  <header><div><small>USGS SLAB2 · STATIC MODEL</small><h2 id="volume-title"></h2></div>
@@ -111,15 +111,30 @@ function addComparison(comparison,group,scene,dialog){
  }};
 }
 
-export function openSlabVolume(layer){
+function foldView(fold,data){
+ const depths=Float32Array.from({length:data.length/9},(_,i)=>data[9*i+2]);
+ return {...fold,depths,count:depths.length,sides:new Uint32Array()};
+}
+
+export function openSlabVolume(layer,fold=null){
  const {region,cells,earth,comparison}=layer;
- const v=slabVolume(region,cells);
+ const v=fold?foldView(fold,layer.supplement):slabVolume(region,cells);
  if(!v.count)throw new Error('No complete uncertainty cells in this region.');
  const dialog=document.createElement('dialog');
  dialog.id='slab-volume';dialog.setAttribute('aria-labelledby','volume-title');
  dialog.innerHTML=template;
  const $=s=>dialog.querySelector(s);
- $('#volume-title').textContent=region.name+' · Depth uncertainty';
+ $('#volume-title').textContent=region.name+(fold?' · Overturned branch':' · Depth uncertainty');
+ const minDepth=fold?v.rows[0].depth:0,maxDepth=fold?v.rows.at(-1).depth:700;
+ if(fold){
+  dialog.classList.add('fold-view');
+  $('.volume-key').innerHTML=`<i></i> ${Math.round(minDepth)} – ${Math.round(maxDepth)} km<span>Interpolated · 50 km contours</span>`;
+  $('.terrain-view').insertAdjacentHTML('beforeend','<div class="fold-scale"></div>');
+  $('.volume-controls label').firstChild.textContent='Depth ';
+  $('[data-fit]').textContent='All';
+  $('[data-export]').textContent='Save row ↓';
+  $('footer').lastChild.textContent='Drag to rotate. Tap to probe. Gold traces one depth row. This interpolation stays separate from grid measurements.';
+ }
  if(layer.cutoffNotice)$('header small').textContent+=' · LATER REFERENCE';
  const view=$('.terrain-view'),cut=$('#slab-cut'),probe=$('#slab-probe'),pin=$('.volume-pin');
  const renderer=new THREE.WebGLRenderer({alpha:true,antialias:true});
@@ -136,7 +151,7 @@ export function openSlabVolume(layer){
  const gradient=new Float32Array(v.positions.length),tint=new THREE.Color();
  const stops=[0x51f1d1,0x199fd2,0x5558d2,0xb874fa].map(c=>new THREE.Color(c));
  for(let i=0;i<v.depths.length;i++){
-  const t=THREE.MathUtils.clamp(v.depths[i]/700,0,1)*3,k=Math.min(2,Math.floor(t));
+  const t=THREE.MathUtils.clamp((v.depths[i]-minDepth)/(maxDepth-minDepth),0,1)*3,k=Math.min(2,Math.floor(t));
   tint.copy(stops[k]).lerp(stops[k+1],t-k).toArray(gradient,i*3);
  }
  const depthAttribute=new THREE.BufferAttribute(v.depths,1);
@@ -151,20 +166,32 @@ export function openSlabVolume(layer){
   group.add(mesh);return g;
  }
  const skin=new THREE.MeshPhongMaterial({vertexColors:true,side:THREE.DoubleSide,shininess:26,specular:0x345777});
+ const focusDepth={value:0};
  skin.onBeforeCompile=shader=>{
+  shader.uniforms.focusDepth=focusDepth;
   shader.vertexShader='attribute float signedDepth; varying float km;\n'+shader.vertexShader
    .replace('#include <begin_vertex>','#include <begin_vertex>\nkm=signedDepth;');
-  shader.fragmentShader='varying float km;\n'+shader.fragmentShader
+  shader.fragmentShader='uniform float focusDepth; varying float km;\n'+shader.fragmentShader
    .replace('#include <opaque_fragment>',`
      float spacing=max(0.001,fwidth(km));
-     float d=abs(mod(km+50.,100.)-50.)/spacing;
+     float interval=${fold?'50.':'100.'};
+     float d=abs(mod(km+interval*.5,interval)-interval*.5)/spacing;
      float contour=(1.-smoothstep(.2,1.1,d))*(1.-smoothstep(12.,40.,spacing));
      float edge=1.-abs(dot(normal,normalize(vViewPosition)));
      outgoingLight+=vec3(.22,.53,.65)*(contour*.61+pow(clamp(edge,0.,1.),3.)*.65);
+     ${fold?`float halo=abs(km-focusDepth);
+     outgoingLight+=vec3(1.,.46,.05)*(.45*exp(-halo*.1)+1.5*exp(-halo/max(.7,spacing)));`:''}
      #include <opaque_fragment>
    `);
  };
- const bounds=surface(v.indices,skin),walls=surface(v.sides,skin);
+ const bounds=surface(v.indices,skin),walls=fold?null:surface(v.sides,skin);
+ if(fold){
+  const points=new THREE.BufferGeometry();
+  points.setAttribute('position',position);
+  points.setAttribute('color',bounds.attributes.color);
+  points.setIndex(fold.isolated);
+  if(fold.isolated.length)group.add(new THREE.Points(points,new THREE.PointsMaterial({size:4,vertexColors:true,sizeAttenuation:false})));
+ }
  scene.add(new THREE.HemisphereLight(0xe4f8ff,0x8b8ddb,1.55));
  const key=new THREE.DirectionalLight(0xfff6e1,2.2);key.position.set(-1,2,1);scene.add(key);
  const rim=new THREE.DirectionalLight(0x81cfff,1.8);rim.position.set(1,.3,-1);scene.add(rim);
@@ -184,17 +211,20 @@ export function openSlabVolume(layer){
  const cap=new THREE.BufferGeometry(),outline=new THREE.BufferGeometry();
  cap.setAttribute('position',position);outline.setAttribute('position',position);
  for(const geometry of [cap,outline]){
-  const index=new THREE.BufferAttribute(new Uint32Array(6*region.width),1);
+  const index=new THREE.BufferAttribute(new Uint32Array(fold?Math.max(...v.rows.map(r=>r.segments.length)):6*region.width),1);
   geometry.setIndex(index.setUsage(THREE.DynamicDrawUsage));
  }
  group.add(new THREE.Mesh(cap,new THREE.MeshBasicMaterial({color:0xffb151,side:THREE.DoubleSide})));
- const lines=new THREE.LineSegments(outline,new THREE.LineBasicMaterial({color:0xfff2b6}));
+ const lines=new THREE.LineSegments(outline,new THREE.LineBasicMaterial({color:fold?0xffb22b:0xfff2b6,depthTest:!fold}));
+ if(fold)cap.setDrawRange(0,0);
  lines.renderOrder=2;group.add(lines);
  const needle=new THREE.Group();scene.add(needle);
  const dot=new THREE.Mesh(new THREE.SphereGeometry(1,20,12),new THREE.MeshBasicMaterial({color:0xffffff,depthTest:false}));
  const base=dot.clone(),stem=new THREE.Mesh(new THREE.CylinderGeometry(1,1,1,12),dot.material);
  for(const part of [dot,base,stem]){part.renderOrder=4;needle.add(part);}
+ if(fold)base.visible=stem.visible=false;
  const north=$('.volume-compass'),screen=new THREE.Vector3();
+ const scaleBar=$('.fold-scale');
  let columns,point,selected,span,frame=0,scanning=false,whole=false;
  function probeVisible(visible){
   needle.visible=visible;pin.hidden=!visible;$('.volume-readout').hidden=!visible;
@@ -203,6 +233,12 @@ export function openSlabVolume(layer){
  }
  function render(){
   const pixel=2*camera.top/(view.clientHeight*camera.zoom);
+  if(scaleBar&&pixel>0&&Number.isFinite(pixel)){
+   const limit=pixel*Math.min(view.clientWidth*.26,130),unit=10**Math.floor(Math.log10(limit));
+   const km=unit*(limit>=5*unit?5:limit>=2*unit?2:1);
+   scaleBar.style.width=km/pixel+'px';
+   scaleBar.textContent=km+' km';
+  }
   dot.scale.setScalar(4*pixel);base.scale.setScalar(4*pixel);
   stem.scale.x=stem.scale.z=1.4*pixel;
   quake?.update(camera,pixel,!needle.visible);
@@ -214,13 +250,26 @@ export function openSlabVolume(layer){
  }
  function resize(){
   const w=view.clientWidth,h=view.clientHeight;if(!w||!h)return;
+  if(fold)span=foldSpan(w,h);
   resizeDisplay(renderer,w,h,false);
   camera.top=span*Math.max(1,h/w);camera.bottom=-camera.top;
   camera.right=camera.top*w/h;camera.left=-camera.right;
   camera.updateProjectionMatrix();render();
  }
  const world=i=>new THREE.Vector3().fromBufferAttribute(position,i).applyMatrix4(group.matrixWorld);
+ function measureFold(){
+  const row=v.rows[Number(cut.value)];
+  const i=row.start+Number(probe.value);
+  const [lon,lat,depth,strike,dip]=layer.supplement.subarray(9*i,9*i+5);
+  point={i,lat,lon};selected=Number(probe.value)/(row.end-row.start-1||1);
+  dot.position.copy(world(i));stem.position.copy(dot.position);
+  const label=lat.toFixed(2)+'°, '+(((lon+540)%360)-180).toFixed(2)+'°';
+  cut.setAttribute('aria-valuetext',depth.toFixed(2)+' km');
+  probe.setAttribute('aria-valuetext',label);
+  $('.volume-readout').innerHTML=`<span>${label}</span><strong>${depth.toFixed(2)} km</strong><span>Dip ${dip.toFixed(1)}° · Strike ${strike.toFixed(1)}°</span>`;
+ }
  function measure(){
+  if(fold)return measureFold();
   const i=columns[Number(probe.value)],k=v.nodes[i];
   selected=k%region.width;
   const lat=region.latitudeStart+Math.floor(k/region.width)*region.step;
@@ -239,6 +288,14 @@ export function openSlabVolume(layer){
  }
  function section(){
   const row=v.rows[Number(cut.value)];
+  if(fold){
+   focusDepth.value=row.depth;
+   outline.index.array.set(row.segments);
+   outline.index.needsUpdate=true;outline.setDrawRange(0,row.segments.length);
+   probe.max=row.end-row.start-1;
+   probe.value=Math.round((selected??.5)*Number(probe.max));
+   measure();return;
+  }
   bounds.setDrawRange(row.start,v.indices.length-row.start);
   walls.setDrawRange(row.cutWallStart,v.sides.length-row.cutWallStart);
   cap.index.array.set(row.cap);
@@ -257,7 +314,15 @@ export function openSlabVolume(layer){
  $('[data-export]').onclick=()=>{
   stop();
   const row=v.rows[Number(cut.value)];
-  const evidence={
+  const evidence=fold?{
+   schema:'seismosphere.slab-fold-row.v1',region:region.id,source:layer.metadata.doi,
+   supplement:region.supplement,receivedAt:layer.metadata.source.receivedAt,
+   description:'CSV data rows counted from 1 after the header. Original longitude and positive depth retained. Missing fields are null. Display connectivity is interpolated and excludes the regular grid.',
+   limits:foldLimits,encoding:layer.metadata.supplementEncoding,depthKm:row.depth,
+   firstDataRow:row.start+1,probeDataRow:point.i+1,
+   samples:Array.from({length:row.end-row.start},(_,j)=>Array.from(layer.supplement.subarray(9*(row.start+j),9*(row.start+j+1)))),
+   edgeDataRows:row.segments.map(i=>i+1)
+  }:{
    schema:'seismosphere.slab-slice.v1',region:region.id,source:layer.metadata.doi,
    gridSha256:region.sha256,receivedAt:layer.metadata.source.receivedAt,
    comparison:comparison?{...comparison,activeMeasure:shortest?'nearest':'vertical',method:'Vertical offset uses catalog depth minus Slab2 signed depth interpolated over the epicenter triangle in longitude and latitude. Positive means deeper. Nearest is Euclidean distance to the complete regional depth mesh at true scale on a 6371.0088 km sphere. Both exclude overturned supplements. Model SD describes depth uncertainty, not earthquake origin error. No causal interpretation.'}:undefined,
@@ -271,7 +336,7 @@ export function openSlabVolume(layer){
    edgeColumnPairs:Array.from({length:row.segments.length/2},(_,i)=>[v.nodes[row.segments[2*i]]%region.width,v.nodes[row.segments[2*i+1]]%region.width])
   };
   const a=document.createElement('a');
-  a.download='Slab2-'+region.id+'-row-'+row.y+'.json';
+  a.download='Slab2-'+region.id+(fold?'-fold-'+row.depth+'km':'-row-'+row.y)+'.json';
   a.href=URL.createObjectURL(new Blob([JSON.stringify(evidence,null,2)],{type:'application/json'}));
   a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
  };
@@ -280,7 +345,44 @@ export function openSlabVolume(layer){
   for(const i of row.segments){box.expandByPoint(world(i));box.expandByPoint(world(i+v.count));}
   return box;
  }
+ function foldSpan(w,h){
+  return bounds.boundingSphere.radius*6371.0088*(h>w*.86?1.05:Math.max(.57,1.15*h/w));
+ }
+ function frameFold(side=false){
+  bounds.computeBoundingSphere();
+  const sphere=bounds.boundingSphere.clone().applyMatrix4(group.matrixWorld);
+  const row=v.rows[0],axis=world(row.end-1).sub(world(row.start));
+  axis.y=0;axis.normalize();
+  const normal=new THREE.Vector3(-axis.z,0,axis.x);
+  if(normal.z<0)normal.negate();
+  const portrait=view.clientHeight>view.clientWidth*.86;
+  const direction=side?normal:normal.multiplyScalar(portrait?.58:1).addScaledVector(axis,portrait?.78:.32);
+  direction.y=side?0:.38;
+  controls.target.copy(sphere.center);
+  camera.position.copy(direction.normalize()).multiplyScalar(18000).add(controls.target);
+  span=foldSpan(view.clientWidth,view.clientHeight);
+  camera.zoom=1;controls.update();resize();
+ }
+ if(fold){
+  const ray=new THREE.Raycaster(),mesh=group.children.find(o=>o.geometry===bounds);
+  let start;
+  canvas.addEventListener('pointerdown',e=>{start=e.isPrimary?[e.clientX,e.clientY]:null;});
+  canvas.addEventListener('pointerup',e=>{
+   if(!start||Math.hypot(e.clientX-start[0],e.clientY-start[1])>5)return;
+   const rect=canvas.getBoundingClientRect();
+   ray.setFromCamera({x:2*(e.clientX-rect.left)/rect.width-1,y:1-2*(e.clientY-rect.top)/rect.height},camera);
+   const hit=ray.intersectObject(mesh,false)[0];if(!hit)return;
+   stop();
+   const {a,b,c}=hit.face;
+   const i=[a,b,c].sort((j,k)=>world(j).distanceToSquared(hit.point)-world(k).distanceToSquared(hit.point))[0];
+   cut.value=v.rows.findIndex(r=>i<r.end);
+   const row=v.rows[Number(cut.value)];
+   selected=(i-row.start)/(row.end-row.start-1||1);
+   section();render();
+  });
+ }
  function frameCut(side=false){
+  if(fold)return frameFold(side);
   whole=false;
   const box=cutBox();
   const size=box.getSize(new THREE.Vector3());
@@ -301,6 +403,7 @@ export function openSlabVolume(layer){
   camera.zoom=1;controls.update();resize();
  }
  function moveCut(){
+  if(fold){section();render();return;}
   if(!needle.visible){probeVisible(true);section();frameCut();return;}
   const previous=whole?null:stem.position.clone();
   section();
@@ -315,6 +418,10 @@ export function openSlabVolume(layer){
   stop();shortest=button.hasAttribute('data-nearest');quake.selectDistance(shortest);home();
  };
  function home(){
+  if(fold){
+   cut.max=v.rows.length-1;cut.value=Math.floor(v.rows.length*.45);
+   selected=.5;section();frameFold();return;
+  }
   const sample=comparison?.result??layer.selected?.sample;
   const start=shortest?Math.min(sample.row,Math.floor(comparison.nearest.triangle[0]/region.width)):
    sample?.row??v.rows[Math.floor(v.rows.length*.54)].y;
@@ -354,6 +461,7 @@ export function openSlabVolume(layer){
  };
  $('[data-side]').onclick=()=>{stop();if(!needle.visible)frameQuake(true);else frameCut(true);};
  $('[data-fit]').onclick=()=>{
+  if(fold){stop();frameFold();return;}
   stop();probeVisible(true);whole=true;cut.value=0;section();
   bounds.computeBoundingSphere();
   const sphere=bounds.boundingSphere.clone().applyMatrix4(group.matrixWorld);
@@ -367,6 +475,7 @@ export function openSlabVolume(layer){
   stop();
   if(!needle.visible){probeVisible(true);frameCut();return;}
   dialog.close();
+  if(fold){layer.inspectFold(point.i);return;}
   if(layer.inspectNode){await layer.inspectNode(point);return;}
   try{await layer.inspect(point);layer.dialog.querySelector('#slab-surface-detail').scrollIntoView({block:'nearest'});}
   catch(error){layer.status.textContent=error.message;}

@@ -10,7 +10,7 @@ export function eventMarkerLegend(presentation){
 }
 export function slabSurfaceLegend(slab){
  if(!slab)return [];
- return [`SLAB2 · ${slab.region} · STATIC MODEL · DEPTH ${slab.depthScale}×${slab.depthScale>1?' EXAGGERATED':''}`,...(slab.uncertaintyEnvelope?['ENVELOPE: DEPTH ±1 PDF STANDARD DEVIATION · NOT A CONFIDENCE INTERVAL']:[])];
+ return [`SLAB2 · ${slab.region} · STATIC MODEL · DEPTH ${slab.depthScale}×${slab.depthScale>1?' EXAGGERATED':''}${slab.fold?' · INTERPOLATED FOLD':''}`,...(slab.uncertaintyEnvelope?['ENVELOPE: DEPTH ±1 PDF STANDARD DEVIATION · NOT A CONFIDENCE INTERVAL']:[])];
 }
 const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const iso=time=>new Date(time).toISOString();
