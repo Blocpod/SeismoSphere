@@ -146,6 +146,35 @@ dialog .dialog-heading{background:linear-gradient(135deg,#17344afa,#0b1e30fa);ba
   .forecast-row {padding:11px}
   .model-note {margin-top:7px}
 }
+.event-navigation:not([hidden]) {
+  position:sticky;top:0;z-index:2;display:grid;align-items:center;
+  grid-template-columns:minmax(0,1fr) 32px minmax(0,1.08fr) 32px;
+  padding:3px 8px;gap:2px;border-block:1px solid #91dcff1f;
+  background:linear-gradient(110deg,#112c40f5,#071928f5);
+  backdrop-filter:blur(16px);box-shadow:0 5px 14px #01101d42;
+}
+.event-navigation :is(select,button) {
+  height:32px;min-height:0;min-width:0;width:100%;margin:0;padding:0;
+  border:1px solid transparent;border-radius:8px;background:transparent;
+  color:#b8e3f7;font:500 11px/1.2 system-ui;cursor:pointer;
+}
+.event-navigation select {
+  appearance:none;padding:0 15px 0 3px;font-variant-numeric:tabular-nums;
+  background:linear-gradient(45deg,transparent 50%,#b6e6ff 50%) right 8px center / 4px 4px no-repeat,
+     linear-gradient(135deg,#b6e6ff 50%,transparent 50%) right 4px center / 4px 4px no-repeat;
+}
+.event-navigation option {background:#0d2336;color:#daf3ff}
+.event-navigation button {font-size:21px;line-height:1}
+.event-navigation :is(select,button):enabled:is(:hover,:focus-visible) {background-color:#73d2ff19;border-color:#73d2ff60}
+.event-navigation button:disabled {opacity:.35;cursor:default}
+#event-list {scroll-padding-top:42px}
+#event-rows .event-row {width:100%}
+#observation-source {margin-right:auto}
+@media(max-width:1024px) {
+  .event-navigation:not([hidden]) {grid-template-columns:minmax(0,1fr) 40px minmax(0,1.1fr) 40px}
+  .event-navigation :is(select,button) {height:40px}
+  #event-list {scroll-padding-top:50px}
+}
 @media(min-width:540px) and (max-width:1024px) {
   .mobile-events .event-panel,.mobile-watches .forecast-panel {
     display:grid;
@@ -247,6 +276,42 @@ dialog .dialog-heading{background:linear-gradient(135deg,#17344afa,#0b1e30fa);ba
 .mobile-nav .orbit-icon,.copilot-icon .orbit-icon {width:22px;height:22px}
 .copilot-icon .orbit-icon {filter:drop-shadow(0 0 6px #50cfff6b)}
 @media(forced-colors:active){#timeline-slider,#camera-destination,#watch-magnitude,#event-window {appearance:auto}}
+@media(forced-colors:active){.event-navigation select{appearance:auto}}
+#expand-earth {display:grid;place-items:center;min-width:44px;min-height:44px}
+/* Keep the WebKit drawing buffer stable across dashboard transitions.
+   The workspace clips the extra height and the camera fits the visible controls. */
+@supports (-webkit-backdrop-filter:blur(1px)) {
+  #globe {bottom:auto;height:max(100%,100dvh)}
+}
+.expanded-earth :is(.topbar,.mobile-nav,.event-panel,.forecast-panel,.activity-summary,.render-note,.command-wrap,.app-footer,.scene-meta,.globe-legend) {display:none!important}
+.expanded-earth #workspace {
+  position:fixed;inset:0;width:100%;height:100dvh;min-height:0;
+  background:radial-gradient(ellipse at 52% 46%,#072038,#030d18 47%,#01050c);
+}
+.expanded-earth #expand-earth {
+  position:absolute;z-index:9;top:calc(8px + env(safe-area-inset-top));right:calc(16px + env(safe-area-inset-right));
+  border:1px solid #8edaff52;border-radius:14px;background:var(--glass);color:#c2ecff;
+}
+.expanded-earth .scene-heading,.expanded-earth .scene-layer-summary {top:calc(8px + env(safe-area-inset-top))}
+.expanded-earth .timeline {bottom:env(safe-area-inset-bottom)}
+@media(min-width:1025px) {
+  .expanded-earth .globe-toolbar.compact-toolbar {top:calc(50% - 40px);right:16px}
+  .expanded-earth #selection {top:75px;left:16px;right:auto;transform:none;width:min(335px,30vw);max-height:calc(100% - 185px)}
+}
+@media(max-width:1024px) {
+  .top-actions {gap:3px}
+  .expanded-earth .scene-layer-summary {left:132px;right:auto;max-width:calc(100% - 206px);white-space:normal;line-height:1.3}
+  .expanded-earth .globe-toolbar.compact-toolbar {bottom:calc(76px + env(safe-area-inset-bottom))}
+}
+@media(min-width:540px) and (max-width:1024px) and (max-height:600px) {
+  .expanded-earth .globe-toolbar.compact-toolbar {top:62px;bottom:auto}
+}
+@media(max-width:359px) {
+  .topbar {padding-inline:8px}
+  .topbar .brand {font-size:11px;gap:4px;letter-spacing:1px}
+  .topbar .brand-mark {width:26px;height:26px}
+  .topbar .status {font-size:7px;letter-spacing:.35px}
+}
 #volcano-history {width:min(740px,calc(100vw - 24px));max-height:calc(100dvh - 32px);overscroll-behavior:contain;margin:auto;border-radius:22px;background:linear-gradient(145deg,#153047fa,#071621fa)}
 #volcano-history .dialog-heading {position:sticky;top:0;z-index:1}
 #volcano-history .icon-btn {min-width:44px;min-height:44px}

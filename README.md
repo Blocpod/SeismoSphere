@@ -12,6 +12,16 @@
 
 Use **Fly to…** to center the Americas, a region or a tectonic plate while keeping the current time and filters. Earthquake rings show relative magnitude and depth. A gold rim identifies an earthquake cited by a visible model watch. Select the earthquake and choose **Trace model paths** to inspect its link to the watch.
 
+The event browser opens with the newest observations first. Sort by magnitude, depth or priority and jump to any range of 100 results. Every page shares the same globe. Selecting a marker reveals the matching row.
+
+### Expand Earth
+
+![Expanded Earth centered on the Americas with earthquake rings, volcano reports, watch volumes and the UTC replay timeline](docs/images/expanded-americas.png)
+
+Select the expand icon beside Settings to give the globe the full workspace. The timeline and layer controls stay available. Press **Esc** or tap the restore icon to return.
+
+Under **Layers**, turn on **Timeline sunlight** to follow day and night at the displayed UTC time using [NOAA’s approximate solar position equations](https://gml.noaa.gov/grad/solcalc/solareqns.PDF). Fixed lighting is the default. Clouds and city lights use static imagery. Toggle **Clouds** to reveal the surface, or choose **Scientific** for an unlit view.
+
 ## Features at a glance
 
 | Capability | What you can do |

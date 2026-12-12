@@ -8,7 +8,35 @@ const source=readFileSync(new URL('../public/globe.js',import.meta.url),'utf8')
   .replace("'three'",JSON.stringify(new URL('../public/vendor/three.module.js',import.meta.url).href))
   .replace("'./forecast-pulse.js'",JSON.stringify(new URL('../public/forecast-pulse.js',import.meta.url).href))
   .replace("import {OrbitControls} from '/vendor/OrbitControls.js';",'');
-const {Earth}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
+const {Earth,subsolarPoint}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
+test('timeline lighting tracks UTC across seasons, midnight and a leap year',()=>{
+ const earth=Object.assign(Object.create(Earth.prototype),{sun:new THREE.DirectionalLight(),localSun:{value:new THREE.Vector3()},worldSun:{value:new THREE.Vector3()}});
+ const june=Date.UTC(2024,5,21,12),dec=Date.UTC(2024,11,21,0);
+ earth.setSunlight(june,true);
+ assert.ok(Math.abs(earth.sunPoint.lat-23.44)<.2);
+ assert.ok(Math.abs(earth.sunPoint.lon)<1);
+ assert.ok(earth.localSun.value.distanceTo(earth.sun.position.clone().normalize())<1e-10);
+ earth.setSunlight(dec);
+ assert.ok(Math.abs(earth.sunPoint.lat+23.44)<.2);
+ assert.ok(Math.abs(earth.sunPoint.lon)>179);
+ assert.ok(earth.localSun.value.equals(earth.worldSun.value));
+ assert.ok(Math.abs(subsolarPoint(june+6*3600000).lon+90)<1);
+ earth.setSunlight(june,false);
+ assert.deepEqual(earth.sunPoint,{lat:29,lon:-128});
+});
+test('large catalogs retain small Andean events with one indexed point batch',()=>{
+ globalThis.document={querySelector:()=>null};
+ try{
+  const earth=Object.assign(Object.create(Earth.prototype),{eventGroup:new THREE.Group(),depthScale:1,container:{clientHeight:900},renderer:{getPixelRatio:()=>1},camera:{fov:35},glow:new THREE.Texture(),syncPresentation(){}});
+  const events=Array.from({length:15000},(_,i)=>({id:String(i),lat:35,lon:140,mag:4,depth:10,time:0}));
+  events.push({id:'andes',lat:-33,lon:-72,mag:1.4,depth:22,time:0});
+  earth.setEvents(events,0);
+  assert.equal(earth.eventGroup.children.length,1);
+  assert.equal(earth.points.geometry.attributes.position.count,15001);
+  assert.equal(earth.points.geometry.index.getX(0),15000);
+  assert.equal(earth.points.userData.events[15000].id,'andes');
+ }finally{delete globalThis.document;}
+});
 test('small earthquakes retain outlined surface markers on both hemispheres',()=>{
   globalThis.document={querySelector:()=>null};
   try{
@@ -340,6 +368,33 @@ test('global camera fits the globe between panels and controls after rotation an
   assert.ok(x-radius>left&&x+radius<right&&y-radius>top&&y+radius<bottom);
   assert.ok(Math.abs(2*radius-Math.min(right-left,bottom-top)+26)<1e-6);
  }
+});
+
+test('expanded Earth retains regional zoom and fits above the timeline',()=>{
+ const camera=new THREE.PerspectiveCamera(35,1,.01,100);
+ camera.position.z=3;
+ const nodes={'.timeline':{offsetTop:872},'.globe-toolbar':{offsetTop:250}};
+ const container={parentElement:{querySelector:key=>nodes[key]},clientWidth:1440,clientHeight:960};
+ const earth=Object.assign(Object.create(Earth.prototype),{container,renderer:{setSize(){}},camera,controls:{},expanded:true,baseDistance:4.5});
+ earth.resize();earth.resize();
+ assert.deepEqual(earth.labelBounds,{left:0,right:1440,top:10,bottom:872});
+ assert.ok(Math.abs(earth.baseDistance/camera.position.length()-1.5)<1e-6);
+});
+
+test('a watch crossing the dateline retains its geodesic boundary in one selectable volume',()=>{
+ const earth=Object.create(Earth.prototype);
+ const watch={center:{lat:0,lon:179},radiusKm:1200};
+ const volume=earth.watchVolume(watch,undefined,false);
+ const {position,uv}=volume.geometry.attributes;
+ const center=new THREE.Vector3(-Math.cos(Math.PI/180),0,-Math.sin(Math.PI/180));
+ assert.equal(volume.userData.forecast,watch);
+ for(let i=0;i<position.count;i++){
+   const v=new THREE.Vector3().fromBufferAttribute(position,i);
+   assert.ok(Math.abs(v.length()-(uv.getY(i)?1.038:1.013))<1e-6);
+   assert.ok(Math.abs(center.angleTo(v)*6371.0088-uv.getX(i)*1200)<.001);
+ }
+ earth.scientific=true;volume.onBeforeRender();
+ assert.equal(volume.material.uniforms.cinematic.value,false);
 });
 
 test('globe picking selects the visible watch and respects the Earth, filters and layer toggle',()=>{
