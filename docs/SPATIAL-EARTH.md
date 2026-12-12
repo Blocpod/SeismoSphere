@@ -18,9 +18,17 @@ The spatial view uses the same live scene and filtered data, not a screenshot or
 
 Enabled catalog sonification uses the inverse-transformed headset pose as its listener. Source tones continue to use original hypocenters at true depth. Entering spatial view finishes an existing ordinary-camera recording; it does not silently record headset imagery into that clip.
 
+## Enter the mantle in VR
+
+Choose **Mantle** on the VR panel. The app takes a snapshot of filtered earthquakes at the displayed cutoff. A selected earthquake opens with its hypocenter in front of you. Without a selection you start between the local asthenosphere boundaries. **Globe** returns to the current catalog and **Exit** ends the session. AR keeps the surface placement controls.
+
+One metre in the tracked room represents 100 km in every direction. Depth stays at 1×, independently of the globe setting. The **Lid** and **Asthen.** controls move to the midpoint of the local model layer. **Up 25** and **Down 25** change depth by 25 km within the 0–800 km control range. Head tracking continues between jumps. The panel reports camera coordinates, camera depth and local LITHO1.0 display-facet depths. **Slab2** toggles available USGS depth contours.
+
+Point at a pink earthquake and select it to read the catalog identifier, magnitude, depth and time. **Locate** jumps to an offset view of the selected earthquake with a radial ruler every 10 km and tangent-plane guides at 25, 50 and 100 km. The mantle snapshot remains fixed through catalog updates. Return to the globe to inspect current evidence or ask the copilot. While the first analysis loads, you can start drafting a question about a selected observation. Send becomes available once the analysis is ready and the evidence still matches.
+
 ## Verification and limits
 
-`test/spatial-view.test.mjs` checks metre transforms, shared clipping, point size, shader direction and exact restoration, including a controlled renderer exception. The complete Node suite passes 75 tests.
+`test/spatial-view.test.mjs` checks metre transforms, shared clipping, point size, shader direction and exact restoration, including a controlled renderer exception. `test/spatial-mantle.test.mjs` checks head translation, target placement, angular picking, source geometry and late model responses. `node scripts/spatial-mantle-check.mjs` uses controlled poses in Edge with a synthetic earthquake to exercise the running app, including independent globe updates and return from the mantle.
 
 `scripts/spatial-view-check.mjs` exercises the actual application and GPU renderer in eight fresh Chrome/WebKit desktop, portrait and landscape layouts. It substitutes controlled WebXR sessions and poses to check denial/retry, VR/AR lifecycle, ray selection, live record refresh, placement, source notes and restoration. Additional desktop checks reject hidden/clipped observations and verify that delayed AR setup cannot overwrite a newer VR session. These controlled sessions **do not test native headset presentation, stereo optics, hardware tracking, physical touch/gaze ergonomics, AR alignment, device permissions or headset audio**. The browser report records `hardwareVerified: false`.
 

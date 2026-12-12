@@ -1,0 +1,96 @@
+import {createRequire} from 'node:module';
+import {join} from 'node:path';
+import {homedir} from 'node:os';
+import assert from 'node:assert/strict';
+import {clickGlobeControl,installControlledSpatialSession} from './browser-controls.mjs';
+const require=createRequire(import.meta.url);
+const {chromium}=require(require.resolve('playwright',{paths:[process.cwd(),join(homedir(),'.cache/codex-runtimes/codex-primary-runtime/dependencies/node')]}));
+const browser=await chromium.launch({headless:true,channel:'msedge'});
+try{
+ const page=await browser.newPage({viewport:{width:1366,height:900},reducedMotion:'reduce'});
+ page.setDefaultTimeout(22000);
+ const errors=[];
+ page.on('pageerror',e=>errors.push(e.message));
+ page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,300));});
+ await page.goto('http://127.0.0.1:4318');
+ await page.locator('.event-row').first().waitFor({state:'attached'});
+ await page.waitForFunction(()=>!document.querySelector('#refresh').disabled);
+ await installControlledSpatialSession(page);
+ const read=()=>page.evaluate(()=>{spatialDraw();return document.querySelector('#spatial-overlay p').innerText;});
+ const ray=label=>page.evaluate(label=>{
+  spatialDraw();
+  const T=spatialTHREE;
+  let target;
+  window.controlsScene.traverse(o=>{if(o.visible&&o.userData.label===label&&!o.userData.button.disabled)target=o;});
+  if(!target)throw Error('Unavailable control '+label);
+  const head=new T.Vector3().fromArray(spatialFrame.getViewerPose().transform.matrix,12);
+  const direction=target.getWorldPosition(new T.Vector3()).sub(head).normalize();
+  const rotation=new T.Quaternion().setFromUnitVectors(new T.Vector3(0,0,-1),direction);
+  const prior=spatialFrame.getPose;
+  spatialFrame.getPose=()=>({transform:{matrix:new T.Matrix4().compose(head,rotation,new T.Vector3(1,1,1)).toArray()}});
+  spatialSelect();spatialFrame.getPose=prior;spatialDraw();
+ },label);
+ await page.evaluate(()=>{
+  const e=spatialTestEarth,render=e.renderer.render.bind(e.renderer);
+  e.renderer.render=(scene,camera)=>{
+   if(scene!==e.scene&&scene.matrixAutoUpdate)window.controlsScene=scene;
+   if(!scene.matrixAutoUpdate)window.mantleScene=scene;
+   return render(scene,camera);
+  };
+  const sample={id:'CONTROLLED:mantle',provider:'CONTROLLED',lat:0,lon:-90,depth:150,mag:5,type:'earthquake',time:e.asOf};
+  e.setEvents([sample,{...sample,id:'CONTROLLED:future',time:e.asOf+1000000}],e.asOf);
+ });
+ const enter=async mode=>{
+  await clickGlobeControl(page,'spatial-view-open');
+  await page.locator('#spatial-check').click();await page.locator('#spatial-'+mode).click();
+  await page.waitForFunction(()=>spatialTestEarth.spatialView.ready);
+  await read();
+ };
+ await enter('vr');
+ await ray('Mantle');
+ await page.waitForFunction(()=>{spatialDraw();return document.querySelector('#spatial-overlay p').innerText.includes('Slab2 contours visible');});
+ const first=await read();
+ assert.match(first,/Asthenosphere/);assert.match(first,/1 quakes? in snapshot/);
+ const depth=s=>Number(s.match(/lon\s*·\s*(-?[\d.]+) km depth/)[1]);
+ await page.evaluate(()=>{spatialFrame.getViewerPose=()=>spatialPose(0,.1,0);});
+ await page.waitForTimeout(110);
+ assert.ok(Math.abs(depth(await read())-depth(first)+10)<.11);
+ await ray('Down 25');assert.ok(Math.abs(depth(await read())-depth(first)-15)<.11);
+ await ray('Lid');assert.match(await read(),/Mantle lid/);
+ await ray('Asthen.');assert.match(await read(),/Asthenosphere/);
+ await ray('Slab2');assert.match(await read(),/contours hidden/);
+ await ray('Slab2');
+ await page.evaluate(()=>{
+  const T=spatialTHREE,origin=new T.Vector3(0,.1,0);
+  const points=mantleScene.children.find(o=>o.isPoints);
+  const aim=new T.Vector3().fromBufferAttribute(points.geometry.attributes.position,0).applyMatrix4(points.matrixWorld).sub(origin).normalize();
+  const q=new T.Quaternion().setFromUnitVectors(new T.Vector3(0,0,-1),aim);
+  spatialFrame.getPose=()=>({transform:{matrix:new T.Matrix4().compose(origin,q,new T.Vector3(1,1,1)).toArray()}});
+  spatialSelect();
+ });
+ assert.match(await read(),/CONTROLLED:mantle/);
+ await ray('Locate');assert.equal(depth(await read()),172);
+ await page.evaluate(()=>{spatialTestEarth.setEvents([],spatialTestEarth.asOf+123);});
+ assert.match(await read(),/CONTROLLED:mantle/);
+ await page.evaluate(()=>{spatialDraw();window.mantleFrame=spatialTestEarth.renderer.domElement.toDataURL();});
+ const {writeFile}=await import('node:fs/promises');
+ await writeFile('artifacts/spatial-mantle-controlled.png',Buffer.from(await page.evaluate(()=>mantleFrame.split(',')[1]),'base64'));
+ await ray('Globe');assert.match(await read(),/0 plotted/);
+ assert.equal(await page.evaluate(()=>mantleScene.children.length),0);
+ await page.evaluate(()=>{
+  const source=spatialTestEarth.lithosphere;
+  source.load=()=>new Promise(resolve=>{window.finishMantle=()=>{delete source.load;resolve();};});
+ });
+ await ray('Mantle');assert.match(await read(),/Loading LITHO/);
+ await ray('Exit');
+ await page.waitForFunction(()=>!spatialTestEarth.spatialView.active);
+ await enter('ar');
+ await page.evaluate(()=>window.finishMantle());
+ assert.match(await read(),/Point at a surface/);
+ assert.equal(await page.locator('#spatial-overlay button').filter({hasText:'Mantle'}).isVisible(),false);
+ await ray('Exit');
+ await page.waitForFunction(()=>!spatialTestEarth.spatialView.active);
+ assert.equal(await page.evaluate(()=>spatialTestEarth.renderer.getContext().getError()),0);
+ assert.deepEqual(errors,[]);
+ console.log('Controlled XR passed. Simulated head translation, VR layers, pick, locate, snapshot, globe return, AR exclusion and exit.');
+}finally{await browser.close();}

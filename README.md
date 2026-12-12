@@ -373,7 +373,7 @@ Hypocenters are retained beneath the surface. Orbital mode adds separately rende
 
 D-SPF sums spherical Gaussian kernels centered on current drafts, weighted by model match / 100. The engine supports up to 40 targets. Frozen ledger overlays and tracked results add no weight. The angular kernel is `exp(-(1-cos(theta))/0.004)` and visual intensity is clipped to 0–1. It has no physical pressure unit and is not a probability field.
 
-Spatial Earth is available under **Tools → Spatial Earth**, with native WebXR VR/AR entry, live scene rendering, ray-selected observations, source notes and restoration. Hardware acceptance remains open. See [Spatial Earth](docs/SPATIAL-EARTH.md).
+Open **Tools → Spatial Earth** for WebXR VR or AR. In VR, choose **Mantle** to step inside a snapshot of the filtered catalog at true depth. Point at an earthquake and choose **Locate** to inspect it, then select **Globe** to return to the current workspace. AR supports placing Earth on a detected surface. [Spatial Earth](docs/SPATIAL-EARTH.md) describes controls and the remaining physical device checks.
 
 Inside Spatial Earth, **Ask** opens a custom question about the selected observation or leading visible draft. A controller keyboard and touch/physical-keyboard input support editing; answers use the same saved evidence through local Qwen or Astra.
 

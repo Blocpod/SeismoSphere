@@ -6,6 +6,12 @@ The goal remains active. Do not describe this research build as the complete six
 
 ## Verified implementation
 
+### 2026-12-12 VR mantle controls and startup questions
+
+The running app rendered a true-depth LITHO1.0 interior in a controlled Edge WebXR session. A simulated 10 cm rise reduced depth by 10 km. Ray controls jumped between model layers, moved by 25 km, selected and located a synthetic earthquake and toggled Slab2. The fixed snapshot excluded an event after the cutoff and retained the selection after the globe catalog changed. Returning to Globe showed the updated catalog. The check ended a second entry during loading and verified that a late response left the new AR session in placement mode.
+
+The spatial question check held the startup analysis request while the simulated user opened Ask and edited a question. Send remained disabled until analysis arrived. Chrome and WebKit preserved the draft and rejected submission when the selected evidence changed. The ordinary device check in Edge reported no compatible immersive device. Hardware tracking, stereo optics, ergonomics and sustained headset performance remain unverified.
+
 ### 2026-12-12 first-person mantle inspection
 
 Edge at 1440 × 960 and Windows WebKit at 320 × 690 opened the deepest event through **Fly to hypocenter**. Both showed USGS us7000u5im south of Fiji at 601.7 km, with the camera at 656.7 km. Both JSON exports identified the same event and Slab2 source. At the camera coordinates, the three displayed boundaries were 15.13, 25.26 and 125.26 km deep. The camera explicitly reported that it was below the model. Both browsers selected the point from the canvas, turned 10°, moved 50 km, reset and returned to the event panel. No WebGL errors were reported.

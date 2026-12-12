@@ -39,21 +39,23 @@ export function catalogSnapshot(events,asOf){
 
 // The two sides of the lid/asthenosphere contact coincide in LITHO1.0.
 // Use one surface there to avoid z-fighting and double brightness.
-export function makeBoundaries(nodes,faces,positions){
+export function makeBoundaries(nodes,faces,positions,kmPerUnit=1){
  const colors=[0x77b6ff,0x40f6db,0xff8c3f];
  return [0,1,3].map((level,i)=>{
   const g=new THREE.BufferGeometry();
   g.setIndex(new THREE.BufferAttribute(faces,1));
   g.setAttribute('position',new THREE.BufferAttribute(positions(nodes,level,1),3));
   const mat=new THREE.ShaderMaterial({
-   uniforms:{tone:{value:new THREE.Color(colors[i])}},
+   uniforms:{tone:{value:new THREE.Color(colors[i])},kmPerUnit:{value:kmPerUnit}},
    side:THREE.DoubleSide,transparent:true,forceSinglePass:true,depthWrite:false,blending:THREE.AdditiveBlending,
    vertexShader:`
+    uniform float kmPerUnit;
     varying vec3 local,delta;
     void main(){
      local=position*6371.0088;
-     delta=local-cameraPosition;
-     gl_Position=projectionMatrix*viewMatrix*vec4(local,1.);
+     vec4 eye=modelViewMatrix*vec4(position,1.);
+     delta=eye.xyz*kmPerUnit;
+     gl_Position=projectionMatrix*eye;
     }`,
    fragmentShader:`
     uniform vec3 tone;
@@ -65,9 +67,10 @@ export function makeBoundaries(nodes,faces,positions){
     void main(){
      float distanceKm=length(delta);
      float depth=6371.0088-length(local);
-     vec3 n=normalize(cross(dFdx(delta),dFdy(delta)));
+     vec3 n=normalize(cross(dFdx(local),dFdy(local)));
      vec3 view=normalize(delta);
-     float grazing=1.-abs(dot(n,view));
+     vec3 eyeNormal=normalize(cross(dFdx(delta),dFdy(delta)));
+     float grazing=1.-abs(dot(eyeNormal,view));
      float key=abs(dot(n,normalize(vec3(.76,.57,.32))));
      vec2 graticule=vec2(atan(-local.z,local.x),asin(clamp(normalize(local).y,-1.,1.)))*57.29578;
      float grid=max(isoline(graticule.x),isoline(graticule.y));
@@ -103,7 +106,7 @@ export function sampleColumn(meshes,at,previous){
  });
 }
 
-export function slabLines(features){
+export function slabLines(features,kmPerUnit=1){
  const vertices=[];
  for(const f of features){
   const depth=f.properties.depth;
@@ -120,12 +123,14 @@ export function slabLines(features){
  const g=new THREE.BufferGeometry();
  g.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
  return new THREE.LineSegments(g,new THREE.ShaderMaterial({
+  uniforms:{kmPerUnit:{value:kmPerUnit}},
   transparent:true,depthWrite:false,depthTest:false,
   vertexShader:`
+   uniform float kmPerUnit;
    varying float alpha;
    void main(){
     vec4 p=modelViewMatrix*vec4(position,1.);
-    alpha=.94*(1.-smoothstep(230.,1250.,length(p.xyz)));
+    alpha=.94*(1.-smoothstep(230.,1250.,length(p.xyz)*kmPerUnit));
     gl_Position=projectionMatrix*p;
    }`,
   fragmentShader:`
@@ -135,7 +140,7 @@ export function slabLines(features){
  }));
 }
 
-function ruler(event){
+export function ruler(event){
  const up=vertical(event),east=bearing(event,90),north=bearing(event,0);
  const p=[],ticks=[];
  const point=d=>up.clone().multiplyScalar(R-d);
@@ -161,7 +166,7 @@ function ruler(event){
  return {lines,ticks};
 }
 
-function markers(events){
+export function markers(events,kmPerUnit=1){
  const geometry=new THREE.BufferGeometry();
  const positions=[],sizes=[];
  for(const event of events){
@@ -171,16 +176,16 @@ function markers(events){
  geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
  geometry.setAttribute('strength',new THREE.Float32BufferAttribute(sizes,1));
  return new THREE.Points(geometry,new THREE.ShaderMaterial({
-  uniforms:{pixels:{value:1},chosen:{value:-1}},
+  uniforms:{pixels:{value:1},chosen:{value:-1},kmPerUnit:{value:kmPerUnit}},
   transparent:true,depthTest:false,depthWrite:false,
   vertexShader:`
-   uniform float pixels;
+   uniform float pixels,kmPerUnit;
    uniform int chosen;
    attribute float strength;
    varying float focus,alpha;
    void main(){
     vec4 p=modelViewMatrix*vec4(position,1.);
-    float d=length(p.xyz);
+    float d=length(p.xyz)*kmPerUnit;
     focus=gl_VertexID==chosen?1.:0.;
     alpha=(1.-smoothstep(680.,1250.,d))*(.5+focus*.5);
     gl_PointSize=pixels*(focus*48.+clamp(3400.*strength/max(90.,d),7.,38.));
