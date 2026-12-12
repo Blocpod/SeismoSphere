@@ -2,6 +2,12 @@
 
 ## Compare reports
 
+The event inspector opens the same review workflow from either provider. `GET /api/catalog-links?event=<provider-qualified ID>` resolves an active report or its published alias, checks both sides of midnight and the dateline and returns current candidates. It also lists former confirmations whose source pair is no longer current. This lookup uses the latest archive even during replay. The workspace clock, provider and stored model inputs stay unchanged.
+
+The optional import uses the existing historical job queue. It requests M0+ reports for the rectangle enclosing the 120 km search circle and the interval from 90 seconds before to 90 seconds after the selected origin. The entire interval must have elapsed. The exact circle and time tests run again on the archived reports. The search can include previously stored negative magnitudes even though this import starts at M0. Retrieval coverage checks provider, interval, minimum magnitude and spatial bounds. It cannot establish detection completeness or identity. Closing the comparison leaves the job running in Historical catalog.
+
+**Check archive** rereads local reports. **Import** and **Refresh** request provider data. Review drafts stay in memory for the same pair of revisions during the session. Changing the selected candidate or reopening the comparison cannot move a draft onto a different revision.
+
 Open **Research → Compare USGS & EMSC** to compare the latest archived earthquake revisions across both providers. The archive view has its own UTC end date and does not follow Earth replay. The selected date is inclusive. Each page lists up to 50 EMSC reports, newest first. The candidate search uses a 90-second origin-time difference and 120 km surface separation, including across midnight and the date line. Those limits are local review settings. They do not establish event identity. Reports may be absent because of import coverage, magnitude thresholds, revisions or different classifications.
 
 Signed differences use USGS minus EMSC. Magnitudes may use different scales. **Zoom to pair** uses an azimuthal equidistant projection centered on EMSC. Orange marks EMSC, cyan marks USGS. The dashed lines separate the horizontal and depth differences. The solid line shows the offset in this projection. Reported depths share a visual zero even if the provider datums differ.

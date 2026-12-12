@@ -1,5 +1,6 @@
 import {hash} from './store.mjs';
-import {DAY,distance} from './geo.mjs';
+import {DAY,distance,circleBounds} from './geo.mjs';
+import {coverageComplete} from './import-jobs.mjs';
 
 // Candidate generation is deliberately separate from provider alias resolution.
 const policy={version:1,seconds:90,km:120,anchor:'EMSC',comparison:'USGS',
@@ -15,6 +16,23 @@ function candidate(emsc,usgs){
  const km=distance(emsc,usgs);
  if(km>policy.km)return null;
  return {key:hash({emsc,usgs,policy}),emsc,usgs,km,seconds,depthKm:usgs.depth-emsc.depth,magnitude:usgs.mag-emsc.mag};
+}
+function nearby(anchor,others,current,index){
+ // Both lookups use ascending origin time. Always store EMSC first so a
+ // review, including its hash and signed differences, works in either view.
+ const window=policy.seconds*1000;
+ let low=0,high=others.length;
+ while(low<high){
+   const mid=Math.floor((low+high)/2);
+   if(others[mid].time<anchor.time-window)low=mid+1;else high=mid;
+ }
+ const pairs=[];
+ for(let i=low;i<others.length&&others[i].time<=anchor.time+window;i++){
+   const pair=anchor.provider==='EMSC'?candidate(anchor,others[i]):candidate(others[i],anchor);
+   if(pair)pairs.push(status(pair,current,index));
+ }
+ return pairs.sort((a,b)=>Math.abs(a.seconds)-Math.abs(b.seconds)||a.km-b.km||
+    a.usgs.id.localeCompare(b.usgs.id)||a.emsc.id.localeCompare(b.emsc.id));
 }
 function latest(history){
  const pairs=new Map();
@@ -46,7 +64,9 @@ export class CatalogLinks {
    if(this.cache?.revision!==revision){
      const rows=this.store.events({asOf:Infinity,start:-Infinity}).filter(eligible);
      const emsc=rows.filter(e=>e.provider==='EMSC'),usgs=rows.filter(e=>e.provider==='USGS').reverse();
-     this.cache={revision,emsc,usgs,index:new Map(rows.map(e=>[e.id,e]))};
+     const aliases=new Map();
+     for(const e of rows)for(const id of e.aliases??[])if(id.startsWith(e.provider+':'))aliases.set(id,e);
+     this.cache={revision,emsc,emscAscending:emsc.slice().reverse(),usgs,index:new Map(rows.map(e=>[e.id,e])),aliases};
    }
    return this.cache;
  }
@@ -57,6 +77,21 @@ export class CatalogLinks {
      return {...row,id};
    });
  }
+ inspect(id,now=Date.now()){
+   const {index,aliases,usgs,emscAscending}=this.catalog();
+   const anchor=index.get(id)??aliases.get(id);
+   if(!anchor)throw new Error('No current earthquake report for this ID. The provider may have withdrawn or reclassified it.');
+   const provider=anchor.provider==='EMSC'?'USGS':'EMSC';
+   const current=latest(this.history());
+   const pairs=nearby(anchor,provider==='EMSC'?emscAscending:usgs,current,index);
+   const options={provider,start:anchor.time-policy.seconds*1000,end:anchor.time+policy.seconds*1000,
+     minMagnitude:0,bounds:circleBounds(anchor.lat,anchor.lon,policy.km)};
+   const covered=coverageComplete(this.store.get('coverage',[]),options);
+   const ready=options.end<=now&&options.start>=Date.UTC(1900,0,1);
+   const inactive=current.filter(r=>r.decision==='same'&&shares(anchor,r.pair[anchor.provider.toLowerCase()])&&
+     !pairs.some(p=>p.key===r.pair.key)).map(r=>({reviewId:r.id,otherId:r.pair[provider.toLowerCase()].id}));
+   return {anchor,provider,pairs,options,covered,ready,inactive,policy};
+ }
  queue({end=null,offset=0}={}){
    const {emsc,usgs,index}=this.catalog();
    const until=end??(Math.floor((emsc[0]?.time??Date.now())/DAY)+1)*DAY;
@@ -65,19 +100,7 @@ export class CatalogLinks {
    const start=until-31*DAY;
    const anchors=emsc.filter(e=>e.time>=start&&e.time<until);
    const current=latest(this.history());
-   const groups=anchors.slice(offset,offset+50).map(e=>{
-     let low=0,high=usgs.length;
-     while(low<high){
-       const mid=Math.floor((low+high)/2);
-       if(usgs[mid].time<e.time-policy.seconds*1000)low=mid+1;else high=mid;
-     }
-     const pairs=[];
-     for(let i=low;i<usgs.length&&usgs[i].time<=e.time+policy.seconds*1000;i++){
-       const pair=candidate(e,usgs[i]);if(pair)pairs.push(status(pair,current,index));
-     }
-     pairs.sort((a,b)=>Math.abs(a.seconds)-Math.abs(b.seconds)||a.km-b.km||a.usgs.id.localeCompare(b.usgs.id));
-     return {emsc:e,pairs};
-   });
+   const groups=anchors.slice(offset,offset+50).map(e=>({emsc:e,pairs:nearby(e,usgs,current,index)}));
    return {policy,start,end:until,offset,total:anchors.length,groups,reviewCount:current.length};
  }
  save(input,actor){

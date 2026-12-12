@@ -6,6 +6,12 @@ The goal remains active. Do not describe this research build as the complete six
 
 ## Verified implementation
 
+### 2026-12-12 Event-level catalog comparison
+
+Earthquake inspection now opens a comparison from either provider, including reports reached through current provider aliases. An optional three-minute regional import uses the existing historical queue and receipts. The north-up horizontal plot uses the same EMSC-centered projection as the 3D terrain comparison. A separate reference axis displays source depths. Signed differences always use USGS minus EMSC. Saved decisions remain bound to both archived revisions.
+
+The full suite passed 374 tests. In an isolated database, Edge imported an EMSC candidate for USGS us6000uh7x, opened the terrain cutaway, retained the review draft across a reload of the local comparison and saved an unresolved review. Mobile WebKit reopened the pair and review. The running installation returned matching candidate keys from both directions for USGS us7000tf1q and EMSC 20260907_0000266. No test reviews were written to its archive.
+
 ### 2026-12-12 Deep-earthquake inspection
 
 Deep events now use an off-axis camera to keep the true-depth segment readable. A movable 3D probe, projected kilometer ticks and optional LITHO1.0 node controls share the catalog depth datum. The nearest node can be several tens of kilometers away. Its static reference depths are distinct from the recorded earthquake and the display facets used inside the mantle view. Probe input is disabled when the depth display reaches the core clamp.

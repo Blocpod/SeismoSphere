@@ -32,6 +32,49 @@ test('reports across midnight and the date line remain separate until reviewed',
  assert.equal(links.queue({end:page.end-31*DAY}).total,0);
  assert.throws(()=>links.queue({offset:-1}),/page/);
 });
+test('direct comparison preserves signed deltas, review history and provider revisions from either side',t=>{
+ const {links,store}=setup(t,{...emsc,id:'EMSC:second',time:time+50000},
+  {...emsc,id:'EMSC:outside',time:time+102001},{...emsc,id:'EMSC:remote',lat:2});
+ const lookup=()=>links.inspect(usgs.id);
+ const p=links.queue().groups.find(g=>g.emsc.id===emsc.id).pairs[0];
+ assert.deepEqual(lookup().pairs.map(r=>r.emsc.id),['EMSC:a','EMSC:second']);
+ assert.deepEqual(lookup().pairs[0],p);
+ assert.deepEqual(links.inspect(emsc.id).pairs[0],p);
+ const saved=links.save(review(lookup().pairs[0]),'Host');
+ assert.equal(lookup().pairs[0].decision,'same');
+ assert.equal(lookup().pairs[1].conflict,saved.id);
+ assert.equal(links.inspect(emsc.id).pairs[0].previous,saved.id);
+ store.ingest([{...usgs,lon:-174,updated:time+2*DAY}],time+3*DAY);
+ assert.equal(lookup().pairs.length,0);
+ assert.deepEqual(lookup().inactive,[{reviewId:saved.id,otherId:emsc.id}]);
+ assert.throws(()=>links.inspect('USGS:missing'),/No current/);
+});
+test('focused retrieval covers the full dateline search, including time and magnitude limits',t=>{
+ const {links,store}=setup(t);
+ const {options,ready,covered}=links.inspect(usgs.id,usgs.time);
+ assert.equal(ready,false);assert.equal(covered,false);
+ assert.equal(options.provider,'EMSC');assert.equal(options.minMagnitude,0);
+ assert.equal(options.start,usgs.time-90000);assert.equal(options.end,usgs.time+90000);
+ assert.ok(options.bounds.west>options.bounds.east);
+ assert.equal(links.inspect(usgs.id,options.end).ready,true);
+ for(const gap of [{minMagnitude:1},{provider:'USGS'},{start:options.start+1},{bounds:{...options.bounds,north:0}}]){
+  store.set('coverage',[{...options,...gap}]);
+  assert.equal(links.inspect(usgs.id).covered,false);
+ }
+ store.set('coverage',[options]);
+ assert.equal(links.inspect(usgs.id).covered,true);
+ assert.equal(links.inspect(emsc.id).provider,'USGS');
+});
+test('an alias resolves to the latest active provider report and cannot carry a stale confirmation',t=>{
+ const {links,store,first}=setup(t);
+ const saved=links.save(review(first()),'Host');
+ store.ingest([{...usgs,id:'USGS:alias',aliases:[usgs.id],updated:time+2*DAY}],time+3*DAY);
+ const result=links.inspect(usgs.id);
+ assert.equal(result.anchor.id,'USGS:alias');
+ assert.equal(result.inactive[0].reviewId,saved.id);
+ assert.equal(result.pairs[0].decision,'unreviewed');
+ assert.equal(result.pairs[0].conflict,null);
+});
 test('one-to-one conflicts require an explicit new review, preserving every earlier reason',t=>{
  const {links,first}=setup(t,{...usgs,id:'USGS:alternative',time:time+18000});
  const second=()=>links.queue().groups[0].pairs[1];

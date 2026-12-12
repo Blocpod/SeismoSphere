@@ -266,6 +266,12 @@ A focused watch sheet keeps the globe in view while providing magnitude filters,
 
 ## Compare USGS and EMSC reports
 
+Select an earthquake on the globe and choose **Compare with EMSC** or **Compare with USGS**. The comparison shows the latest archived revisions. A north-up diagram plots the horizontal separation, and a separate depth scale shows the two reported depths. Use **Compare in 3D** to inspect both positions beneath the terrain.
+
+If the other catalog has a gap, the host or a paired controller can import the surrounding three-minute window. The app saves the retrieval receipt and checks again. Nearby reports remain candidates until reviewed. A provider revision can invalidate a previous confirmation.
+
+[View the event comparison on mobile](docs/images/event-reports-mobile.png) · [Inspect the two reported origins in 3D](docs/images/event-origins-mobile.png)
+
 Choose **Research → Compare USGS & EMSC**. The review opens on the latest 31 days of imported EMSC reports. Choose a candidate to compare origin time, coordinates, depth, magnitude scale and local receipt time. **Compare in 3D → Zoom to pair** shows the two reported locations in an ETOPO cutaway.
 
 ![USGS and EMSC origin comparison in the research workspace](docs/images/catalog-comparison.png)

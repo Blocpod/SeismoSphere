@@ -1124,14 +1124,25 @@ html[data-render-style=scientific] #workspace:has(#section-configure) .section-l
 #catalog-links .link-tools label {margin:0;flex:1 0 152px}
 #catalog-links .link-tools a {display:flex;align-items:center;min-height:44px;font-size:13px;color:#96e5ff}
 #catalog-links .link-workspace:not([hidden]) {display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:20px}
+#event-reports {margin:8px 0;color:#9ce9ff;border-color:#81d4ff52}
+#catalog-links .link-source {margin:12px 0 20px;padding:12px 16px;border:1px solid #68ccff38;border-radius:16px;background:linear-gradient(110deg,#13406469,#09223952)}
+#catalog-links .link-source p {margin:0 0 10px;font-variant-numeric:tabular-nums}
+#catalog-links .link-source div {display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+#catalog-links .link-source a {display:flex;align-items:center;min-height:44px;color:#91e6ff;font-size:13px}
+#catalog-links .link-source button {white-space:normal;flex:1 1 150px}
+#catalog-links .link-source [data-fetch] {color:#bff6ff;background:linear-gradient(140deg,#0b689d87,#11587a55)}
 #catalog-links .link-pages {margin:0 0 18px;font-size:12px}
 #catalog-links .link-metrics {display:grid;gap:9px;font-size:13px;color:#a7c3d9;margin:16px 0}
+#catalog-links .link-plot {display:block;width:100%;max-height:180px;border-radius:15px;background:radial-gradient(circle at 24% 50%,#10496880,transparent 55%),#03111fa6;border:1px solid #8fdfff29;font-variant-numeric:tabular-nums}
+#catalog-links .link-plot circle[fill=none],#catalog-links .link-plot g[fill="#6fe8ff"] {filter:drop-shadow(0 0 4px currentColor)}
+#catalog-links [data-status] {color:#90e5ff;margin:6px 0}
 #catalog-links .link-metrics b {color:#beedff;font-variant-numeric:tabular-nums}
 #catalog-links .link-records {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
 #catalog-links article {min-width:0;overflow-wrap:anywhere;display:grid;gap:6px;padding:12px;background:linear-gradient(135deg,#17364fc9,#081524bf);border:1px solid #98d7ff40;border-radius:15px;color:#bdd2e6;font-size:12px;line-height:1.48}
 #catalog-links article strong {color:white}
 #catalog-links article b {color:#ffbe79}
-#catalog-links article+article b,#catalog-links [data-decision] {color:#85ecff}
+#catalog-links article[data-provider-name=USGS] b,#catalog-links [data-decision] {color:#85ecff}
+#catalog-links .link-records article:only-child {grid-column:1/-1}
 #catalog-links article small {font-size:11px;color:#a8becf}
 #catalog-links form[hidden],#catalog-links .link-tools a[hidden],#catalog-links [hidden] {display:none}
 @media(max-width:740px){

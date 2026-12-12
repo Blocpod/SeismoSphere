@@ -550,6 +550,7 @@ function selectEvent(e,pointIds=[]){
  <p class="event-origin">${date(e.time)} · ${e.lat.toFixed(3)}°, ${e.lon.toFixed(3)}°</p>
  ${earth?inspectionRuler(e.depth):''}
  ${earth?.lithosphere&&e.type==='earthquake'&&e.depth>=0?'<button class="secondary full" id="event-mantle">Fly to hypocenter · 1× ↗</button>':''}
+ ${e.type==='earthquake'&&['EMSC','USGS'].includes(e.provider)?'<button class="secondary full" id="event-reports">Compare with '+(e.provider==='EMSC'?'USGS':'EMSC')+' ↗</button>':''}
  ${coverageBox}
  ${earth?'<section id="source-paths" hidden><label for="source-target"></label><select id="source-target"></select><p role="status"></p><div><button class="secondary" data-trace>Trace top path</button><button class="secondary" data-target>Inspect target</button></div></section>':''}
  ${pointIds.length>1?'<label id="point-choices"><span></span><select></select></label>':''}
@@ -568,6 +569,8 @@ function selectEvent(e,pointIds=[]){
  <p class="muted">Catalog ID · ${esc(e.sourceId)} · ${esc(e.status)}<br>Observed here · ${date(e.observedAt)}</p></div>
  <div class="selection-actions">${earth?'<button id="event-replay" class="secondary">Replay at event time</button>':''}${earth&&Number.isFinite(e.observedAt)?'<button id="event-observed-replay" class="secondary">Replay when observed here</button>':''}<button id="event-cascade" class="secondary">Trace model paths</button><button id="event-radial" class="secondary">Inspect radial spacing</button>${e.url&&/^https:\/\/earthquake\.usgs\.gov\//.test(e.url)?`<a class="secondary" href="${esc(e.url)}" target="_blank" rel="noreferrer">USGS event ↗</a>`:''}</div>`);$('#event-radial').onclick=()=>earth?.radialSpacing?.open(e);if(earth)updateSourcePaths();else $('#event-cascade').onclick=()=>{const watch=sourceWatches(visibleWatches(),e)[0];if(watch)selectForecast(watch);else toast('No linked watch in this view.');};const replay=$('#event-replay'),observedReplay=$('#event-observed-replay');
  updatePointChoices();
+ const reports=$('#event-reports');
+ if(reports)reports.onclick=()=>catalogLinks.inspect(e);
  const slab=$('#event-slab');
  if(slab)earth.slabSurfaces.linkEvent(slab,e);
  const fly=$('#event-mantle');
@@ -1144,7 +1147,7 @@ $('#play').onclick=()=>{
 };
 $('#settings-form').onsubmit=async e=>{e.preventDefault();const form=e.target,fd=new FormData(form),c={};for(const [k,v]of fd)c[k]=['triggerDepth','minMagnitude','lookbackDays','windowDays','radiusKm','magnitudeTolerance','deepEscalation'].includes(k)?Number(v):v;c.autoForecast=form.elements.autoForecast.checked;c.rules=Object.fromEntries($$('[data-rule]').map(el=>[el.dataset.rule,el.checked]));try{await api('config',c);$('#settings-result').textContent='Configuration saved. Existing issued forecasts retain their original settings.';await load();}catch(err){$('#settings-result').textContent=err.message;}};
 setupImports({api,onComplete:load});
-setupCatalogLinks({api,earth,canWrite:()=>deviceRole!=='viewer'});
+const catalogLinks=setupCatalogLinks({api,earth,canWrite:()=>deviceRole!=='viewer'});
 function openReplay(value,strict){
  const t=Date.parse(value+'Z');
  if(!Number.isFinite(t)||t>Date.now())return toast('Choose a valid past UTC time.',true);

@@ -224,6 +224,7 @@ const handler=async(req,res)=>{
     if(p==='/api/randomization-job')return send(res,200,randomizations.get(q.get('id')));
     if(p==='/api/randomization-export'){res.setHeader('Content-Disposition','attachment; filename="seismosphere-randomization.json"');return send(res,200,randomizations.export(q.get('id')));}
     if(p==='/api/import-jobs')return send(res,200,{activeId:importJobs.active?.id??null,jobs:importJobs.summaries()});
+    if(p==='/api/catalog-links'&&req.method==='GET'&&q.has('event'))return send(res,200,catalogLinks.inspect(q.get('event')));
     if(p==='/api/catalog-links'&&req.method==='GET')return send(res,200,catalogLinks.queue({
       end:numberParam(q,'end',null),offset:numberParam(q,'offset',0)
     }));
