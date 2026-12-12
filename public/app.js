@@ -504,6 +504,7 @@ function selectEvent(e,pointIds=[]){
  <div class="event-measures"><b>M${e.mag.toFixed(1)} <small>${esc(e.magType.toUpperCase())}</small></b><b>${e.depth.toFixed(1)} km</b><span>${e.depth>300?'Deep':e.depth>=70?'Intermediate':'Shallow'}</span></div>
  <p class="event-origin">${date(e.time)} · ${e.lat.toFixed(3)}°, ${e.lon.toFixed(3)}°</p>
  ${earth?inspectionRuler(e.depth):''}
+ ${earth?.lithosphere&&e.type==='earthquake'&&e.depth>=0?'<button class="secondary full" id="event-mantle">Fly to hypocenter · 1× ↗</button>':''}
  ${coverageBox}
  ${earth?'<section id="source-paths" hidden><label for="source-target"></label><select id="source-target"></select><p role="status"></p><div><button class="secondary" data-trace>Trace top path</button><button class="secondary" data-target>Inspect target</button></div></section>':''}
  ${pointIds.length>1?'<label id="point-choices"><span></span><select></select></label>':''}
@@ -524,6 +525,13 @@ function selectEvent(e,pointIds=[]){
  updatePointChoices();
  const slab=$('#event-slab');
  if(slab)earth.slabSurfaces.linkEvent(slab,e);
+ const fly=$('#event-mantle');
+ if(fly)fly.onclick=async()=>{
+   fly.disabled=true;
+   try{await earth.lithosphere.enterMantle(null,e.id);}
+   catch(error){toast(error.message,true);}
+   finally{fly.disabled=false;}
+ };
  const terrain=$('#inspect-terrain');
  if(terrain)$('#terrain-block').onclick=()=>openTerrain(earth,e,visibleEvents(),state.asOf,
   {api,viewer:deviceRole==='viewer',mode:state.future?'future':state.live?'live':state.mode});
@@ -850,7 +858,14 @@ async function applyWorkspaceCommand(command,message=''){
   return;
  }
  let answer;
- if(command.action==='ledger'){
+ if(command.action==='mantle'){
+  try{
+   if(!earth?.lithosphere)throw Error('The 3D globe is unavailable.');
+   await earth.lithosphere.enterMantle();
+   $('#command-input').value='';
+   return;
+  }catch(error){answer='Could not enter the mantle. '+error.message;}
+ }else if(command.action==='ledger'){
   try{await openForecastLedger();answer='Opened the forecast ledger.';}
   catch(error){answer='Could not open the forecast ledger. '+error.message;}
  }else if(command.type==='error')answer=command.message;
@@ -889,7 +904,7 @@ async function ask(message){
   box.scrollTop=box.scrollHeight;
  }
 }
-function applyAction(a){if(a==='lithosphereInterior')earth?.lithosphere?.inspectInterior(state.selectedEvent??state.selectedForecast?.center??earth.geology?.anchor).then(()=>{$('#chat-panel').hidden=true;$('#selection').hidden=true;document.body.classList.remove('mobile-events','mobile-watches','mobile-copilot');$$('[data-mobile]').forEach(b=>b.classList.toggle('active',b.dataset.mobile==='earth'));}).catch(e=>toast(e.message,true));if(a==='modelComparison')modelComparison.open();if(a==='lithosphere')document.querySelector('#lithosphere-open')?.click();if((a==='hemisphere'||a==='wedge')&&earth?.geology){earth.geology.cutawayMode=a;earth.geology.setSection(true,state.selectedEvent??earth.geology.anchor);}if(a==='scientific'||a==='cinematic'){if(earth&&earth.scientific!==(a==='scientific'))scientificButton.click();}if(a==='weeklyVolcanoes')earth?.weeklyVolcanoes?.button.click();if(a==='volcanoActivity')earth?.volcanoActivity?.button.click();if(a==='slabSurfaces')earth?.slabSurfaces?.button.click();if(a==='relief')earth?.relief?.button.click();if(a==='gnss')earth?.geodesy?.button.click();if(a==='cratons')earth?.cratons?.button.click();if(a==='volcanoes')earth?.volcanoes?.button.click();if(a==='stations')earth?.instruments?.button.click();if(a==='faults')earth?.faults?.button.click();if(a==='deep'){state.filter='deep';state.hours=72;state.search='';$('#event-search').value='';$('#event-window').value=72;filterUI();renderEvents();}if(a==='all'){$('#event-filter-reset').click();}if(a==='paths'){earth.pathGroup.visible=true;$('#paths-toggle').classList.add('active');}if(a==='xray'||a==='surface'){earth?.setXray(a==='xray');$('#xray-toggle').classList.toggle('active',a==='xray');}if(a==='pacific')earth?.focus({lat:15,lon:165},3.2);if(a==='global')$('#global-view').click();if(a==='ledger')openForecastLedger().catch(e=>toast(e.message,true));if(a==='research'){openDialog('#research-dialog');if(earth?.spatialLayer?.active)document.querySelector(earth.spatialLayer.report.family==='learned'?'.learned-lab':'.spatial-lab').scrollIntoView({block:'start'});}if(['explain','counterevidence','forecasts'].includes(a)&&state.analysis?.candidates.length)selectForecast(state.selectedForecast??state.analysis.candidates[0]);}
+function applyAction(a){if(a==='mantle')earth?.lithosphere?.enterMantle().catch(e=>toast(e.message,true));if(a==='lithosphereInterior')earth?.lithosphere?.inspectInterior(state.selectedEvent??state.selectedForecast?.center??earth.geology?.anchor).then(()=>{$('#chat-panel').hidden=true;$('#selection').hidden=true;document.body.classList.remove('mobile-events','mobile-watches','mobile-copilot');$$('[data-mobile]').forEach(b=>b.classList.toggle('active',b.dataset.mobile==='earth'));}).catch(e=>toast(e.message,true));if(a==='modelComparison')modelComparison.open();if(a==='lithosphere')document.querySelector('#lithosphere-open')?.click();if((a==='hemisphere'||a==='wedge')&&earth?.geology){earth.geology.cutawayMode=a;earth.geology.setSection(true,state.selectedEvent??earth.geology.anchor);}if(a==='scientific'||a==='cinematic'){if(earth&&earth.scientific!==(a==='scientific'))scientificButton.click();}if(a==='weeklyVolcanoes')earth?.weeklyVolcanoes?.button.click();if(a==='volcanoActivity')earth?.volcanoActivity?.button.click();if(a==='slabSurfaces')earth?.slabSurfaces?.button.click();if(a==='relief')earth?.relief?.button.click();if(a==='gnss')earth?.geodesy?.button.click();if(a==='cratons')earth?.cratons?.button.click();if(a==='volcanoes')earth?.volcanoes?.button.click();if(a==='stations')earth?.instruments?.button.click();if(a==='faults')earth?.faults?.button.click();if(a==='deep'){state.filter='deep';state.hours=72;state.search='';$('#event-search').value='';$('#event-window').value=72;filterUI();renderEvents();}if(a==='all'){$('#event-filter-reset').click();}if(a==='paths'){earth.pathGroup.visible=true;$('#paths-toggle').classList.add('active');}if(a==='xray'||a==='surface'){earth?.setXray(a==='xray');$('#xray-toggle').classList.toggle('active',a==='xray');}if(a==='pacific')earth?.focus({lat:15,lon:165},3.2);if(a==='global')$('#global-view').click();if(a==='ledger')openForecastLedger().catch(e=>toast(e.message,true));if(a==='research'){openDialog('#research-dialog');if(earth?.spatialLayer?.active)document.querySelector(earth.spatialLayer.report.family==='learned'?'.learned-lab':'.spatial-lab').scrollIntoView({block:'start'});}if(['explain','counterevidence','forecasts'].includes(a)&&state.analysis?.candidates.length)selectForecast(state.selectedForecast??state.analysis.candidates[0]);}
 function filterUI(){$$('#event-filters button').forEach(b=>{const active=b.dataset.filter===state.filter;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active));});}
 $('#event-list').onclick=e=>{const b=e.target.closest('[data-event]');if(b)selectEvent(state.events.find(x=>x.id===b.dataset.event));};
 $('#forecast-list').onclick=e=>{const b=e.target.closest('[data-forecast]');if(b)selectForecast(visibleWatches().find(x=>(x.id??x.key)===b.dataset.forecast));};

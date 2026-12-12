@@ -1,5 +1,9 @@
 # Scope interpretation and remaining acceptance
 
+### 2026-12-12 — First-person mantle exploration (§25, §28, §50)
+
+**Enter the mantle** opens a free camera in the sourced LITHO1.0 mesh. The separate **Take me inside the lithosphere** command retains the section cutaway. Camera motion follows a reference sphere at 1× depth. The readout probes the actual display triangles at the camera coordinates. Selecting a hypocenter adds a radial ruler and tangent-plane range guides. The renderer draws available USGS Slab2 contour segments independently, including below the displayed LITHO1.0 layers. Desktop and mobile browser access are implemented. The immersive headset path remains separate and physical XR acceptance is still open.
+
 The governing documents are the user's two original pasted briefs, plus later requests for mobile liquid-glass presentation, local AI first, subscription-backed Astra, desktop launch, automatic catalog refresh, volcano activity, GitHub delivery and Blocpod copyright. This audit does not replace their scope.
 
 ## Requirements versus suggestions

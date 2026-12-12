@@ -149,6 +149,16 @@ Open **Faults**, check **Search only traces with a 3D projection**, and search f
 
 The white line places the mapped trace at zero elevation. The gold-to-coral panels show an illustrative projection derived from GEM attributes. They cannot establish which fault caused an earthquake. Adapted from GEM, Styron and Pagani (2020), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). See [geometry and limits](docs/MAPPED-FAULTS.md#local-3d-projections).
 
+### Enter the mantle
+
+Select an earthquake and choose **Fly to hypocenter · 1×**. The camera points at the catalog location. The upper-left readout gives your camera depth. The pink label gives the earthquake depth. The vertical ruler has 10 km divisions, and the dashed rings mark 25, 50 and 100 km in the tangent plane at the hypocenter.
+
+![True-depth view of an earthquake south of Fiji with a vertical ruler, distance rings and published Slab2 contours](docs/images/mantle-flight.png)
+
+Open **Layers → Enter mantle** or type **Enter the mantle** to start under the center of Earth’s current view when no earthquake is selected. For a specific location, use **Layers → Lithosphere → Enter mantle at coordinates**. Drag to look around, use **±50 km** to travel, or tap a pink earthquake. With the camera focused, the arrow keys turn and **W** and **S** move. **Esc** returns to the main globe.
+
+The camera uses true depth regardless of the main globe’s exaggeration setting. The three boundary readings come from the displayed [LITHO1.0](https://igppweb.ucsd.edu/~gabi/litho1.0.html) facets beneath the camera. Violet lines trace [USGS Slab2](https://doi.org/10.1126/science.aat4723) depth contours. The view freezes the filtered catalog at entry. **Model, snapshot & export** saves the camera position, source references, intersected faces and nodes, and catalog records as JSON.
+
 ### Explore the terrain around an epicenter
 
 Select an earthquake and choose **Explore 3D terrain**. Drag to turn the landscape, then move the slider or press **Sweep** to reveal nearby earthquakes from north to south. The orange ring marks the selected earthquake. Switch to **5×** or **10×** to bring out ridges and trenches while keeping earthquake depths at their reported scale.

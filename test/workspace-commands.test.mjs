@@ -111,6 +111,9 @@ test('entering the lithosphere requests the actual interior while opening layers
  assert.deepEqual(workspaceCommand('Take me inside the lithosphere'),{type:'action',action:'lithosphereInterior'});
  assert.deepEqual(commandActions('Take me inside the lithosphere'),['lithosphereInterior']);
  assert.deepEqual(commandActions('Do not take me inside the lithosphere'),[]);
+ assert.deepEqual(workspaceCommand('Enter the mantle'),{type:'action',action:'mantle'});
+ assert.deepEqual(commandActions('Fly into the upper mantle'),['mantle']);
+ assert.deepEqual(commandActions('Do not enter the mantle'),[]);
 });
 
 test('future windows preserve prospective envelopes, provider and issuance cutoff',()=>{

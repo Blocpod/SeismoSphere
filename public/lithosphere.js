@@ -48,9 +48,36 @@ export class Lithosphere {
   }catch(error){this.detail.textContent=error.message;}finally{button.disabled=false;}};
   document.body.append(this.dialog);this.status=this.dialog.querySelector('[role="status"]');this.dialog.querySelector('.icon-btn').onclick=()=>this.dialog.close();button.onclick=()=>{this.dialog.showModal();this.load().catch(error=>this.status.textContent=error.message);};
   const interior=document.createElement('button');interior.className='secondary';interior.textContent='Open lithosphere cutaway';this.dialog.insertBefore(interior,form);interior.onclick=async()=>{interior.disabled=true;try{await this.inspectInterior(earth.selected??earth.geology?.anchor);}catch(error){this.status.textContent=error.message;}finally{interior.disabled=false;}};
+  const enter=document.createElement('button');enter.className='secondary';enter.textContent='Enter mantle at coordinates';
+  enter.onclick=async()=>{
+   if(!form.reportValidity())return;
+   enter.disabled=true;
+   try{await this.enterMantle({lat:form.elements.lat.valueAsNumber,lon:form.elements.lon.valueAsNumber});}
+   catch(error){this.status.textContent=error.message;}
+   finally{enter.disabled=false;}
+  };
+  form.append(enter);
+  const dive=document.createElement('button');dive.id='mantle-open';dive.textContent='↓ Enter mantle';
+  document.querySelector('.globe-toolbar').append(dive);
+  dive.onclick=async()=>{
+   dive.disabled=true;
+   try{await this.enterMantle();}
+   catch(error){this.status.textContent=error.message;if(!this.dialog.open)this.dialog.showModal();}
+   finally{dive.disabled=false;}
+  };
   this.dialog.querySelectorAll('[data-litho]').forEach(input=>input.onchange=()=>{this.enabled[Number(input.dataset.litho)]=input.checked;if(input.checked&&!earth.geology?.section)earth.setXray(true);this.sync();earth.geology?.updateCaption();});
   this.opacity=.2;this.dialog.querySelector('#lithosphere-opacity').oninput=e=>{this.opacity=Number(e.target.value);this.sync();};
   this.caption=document.createElement('div');this.caption.className='geology-caption';this.caption.hidden=true;document.querySelector('#workspace').append(this.caption);
+ }
+ async enterMantle(anchor,eventId){
+  if(this.diving||this.opening)return;
+  this.opening=true;
+  try{
+   const [{openMantle}]=await Promise.all([import('./mantle.js'),this.load()]);
+   const earth=this.earth;
+   if(earth.spatialView?.active||earth.onRecordingFrame)throw Error('Exit spatial view or stop recording first.');
+   openMantle(this,anchor,lithospherePositions,eventId);
+  }finally{this.opening=false;}
  }
  async inspectInterior(anchor){
   if(!this.earth.geology)throw new Error('The geological cutaway is unavailable.');

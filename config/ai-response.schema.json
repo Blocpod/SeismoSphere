@@ -33,6 +33,7 @@
           "slabSurfaces",
           "lithosphere",
           "lithosphereInterior",
+          "mantle",
           "volcanoActivity",
           "weeklyVolcanoes",
           "hemisphere",

@@ -6,6 +6,12 @@ The goal remains active. Do not describe this research build as the complete six
 
 ## Verified implementation
 
+### 2026-12-12 first-person mantle inspection
+
+Edge at 1440 × 960 and Windows WebKit at 320 × 690 opened the deepest event through **Fly to hypocenter**. Both showed USGS us7000u5im south of Fiji at 601.7 km, with the camera at 656.7 km. Both JSON exports identified the same event and Slab2 source. At the camera coordinates, the three displayed boundaries were 15.13, 25.26 and 125.26 km deep. The camera explicitly reported that it was below the model. Both browsers selected the point from the canvas, turned 10°, moved 50 km, reset and returned to the event panel. No WebGL errors were reported.
+
+The mantle tests cover dateline and polar navigation, aiming at shallow and deep hypocenters, snapshot cutoffs, exact radial probes across triangle edges, and disconnected slab contours. The views use the stored catalog and static reference geometry. Physical headset and phone performance remain unverified.
+
 ### 2026-12-12 orbital imagery and earthquake navigation
 
 Desktop Edge at 1440 × 960 reported 8192-pixel day, night and cloud maps. Switching **8K Earth** off and on changed both optional maps to 4096 and back to 8192. A simulated missing 8K cloud file recovered with both standard maps and a visible explanation. Windows WebKit at 320 × 690 used three 4096-pixel maps. Solar System Scope imagery is static. The optional files are checksum-verified by `scripts/setup-orbital.mjs`.
