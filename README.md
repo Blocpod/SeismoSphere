@@ -14,6 +14,12 @@ Use **Fly to…** to center the Americas, a region or a tectonic plate while kee
 
 ### Reading the rings
 
+On the cinematic globe, select a magnitude label to open its earthquake. The app gives priority to the strongest visible M4+ events, fitting up to five labels on desktop and three on compact screens. **Layers → Magnitude labels** saves your preference on this device. Labels are interactive controls and stay out of exported figures and videos.
+
+When several epicenters project onto the same area, the outer rings of smaller events soften. Zoom in to separate them. Every event keeps its catalog position and remains available for selection. Scientific mode keeps the standard marker opacity.
+
+![Cinematic Earth over the Americas with magnitude labels, earthquake rings and volcano markers](docs/images/magnitude-labels.png)
+
 The surface view colors events by magnitude. Cyan marks values below M4, yellow starts at M4, orange at M5 and red at M6. The bands use the catalog value before rounding. Choose **Layers → Color by depth** to save a depth palette on this device. Scientific, X-ray and section views always use depth colors.
 
 Newly observed earthquakes pulse once in live view. Replay pulses follow the selected replay clock. These animations mark catalog arrivals. Ring sizes indicate relative magnitude and do not measure shaking distance. Reduced motion and Scientific mode suppress the pulses.

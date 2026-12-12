@@ -621,6 +621,7 @@ export class Earth {
     }
     points.userData.started=performance.now();
     points.onBeforeRender=(renderer=this.renderer)=>{
+      points.material.uniforms.adaptRings.value=!this.capturing&&!this.spatialView?.active&&!this.scientific&&points.userData.projection?1:0;
       points.material.uniforms.density.value=this.capturing?1:renderer.getPixelRatio();
       points.material.uniforms.showSources.value=this.forecastGroup.visible?1:0;
       points.material.uniforms.elapsed.value=this.scientific||this.reduced?2:(performance.now()-points.userData.started)/1000;
@@ -658,6 +659,7 @@ export class Earth {
     const material=new THREE.ShaderMaterial({
       uniforms:{
         elapsed:{value:2},
+        adaptRings:{value:0},
         density:{value:this.renderer.getPixelRatio()},
         earthquakeOutline:{value:this.scientific?0:1},
         sprite:{value:this.scientific?this.disc:this.glow},
@@ -665,8 +667,9 @@ export class Earth {
       },
       vertexShader:`
         attribute vec3 color;
-        attribute float pointSize,alpha,eventKind,watchSource,arrival;
-        uniform float pixelScale,showSources,elapsed,density;
+        attribute float pointSize,alpha,eventKind,watchSource,arrival,emphasis;
+        uniform float pixelScale,showSources,elapsed,density,adaptRings;
+        varying float separation;
         varying vec3 tint;
         varying float opacity,kind,strength,linked,phase,scaleFactor;
         void main(){
@@ -674,6 +677,7 @@ export class Earth {
           opacity=alpha;
           kind=eventKind;
           linked=watchSource*showSources;
+          separation=mix(1.0,emphasis,adaptRings*(1.0-linked));
           strength=smoothstep(0.029,0.060,pointSize);
           vec4 p=modelViewMatrix*vec4(position,1.0);
           float diameter=pointSize*pixelScale/max(0.1,-p.z);
@@ -689,6 +693,7 @@ export class Earth {
       fragmentShader:`
         uniform sampler2D sprite;
         uniform float earthquakeOutline;
+        varying float separation;
         varying vec3 tint;
         varying float opacity,kind,strength,linked,phase,scaleFactor;
         void main(){
@@ -718,6 +723,11 @@ export class Earth {
             color=mix(color,glass,sphere);
             alpha=max(max(sphere,light),max(0.76*outline,(0.21+0.86*strength)*halo));
             alpha*=0.78+0.22*smoothstep(0.0,0.33,strength);
+            // A crowded ring can recede, but its epicenter remains at the
+            // catalog coordinates. Keep linked and arriving events prominent.
+            float clarity=max(smoothstep(0.0,1.0,separation),strength*0.75);
+            float preserve=max(sphere,step(0.0,phase)*(1.0-step(1.0,phase)));
+            alpha*=mix(0.13,1.0,max(clarity,preserve));
           }else if(earthquakeOutline>0.5){
             // Keep the diamond silhouette readable against clouds and snow.
             float band=abs(r-0.33);
@@ -750,6 +760,7 @@ export class Earth {
       transparent:true,blending:THREE.NormalBlending,depthTest,depthWrite:false
     });
     material.uniforms.showSources={value:0};
+    geometry.setAttribute('emphasis',new THREE.BufferAttribute(new Float32Array(events.length).fill(1),1).setUsage(THREE.DynamicDrawUsage));
     geometry.setAttribute('arrival',new THREE.BufferAttribute(new Float32Array(events.length).fill(-2),1));
     geometry.setAttribute('watchSource',new THREE.BufferAttribute(new Float32Array(events.length),1));
     const points=new THREE.Points(geometry,material);
@@ -1287,6 +1298,7 @@ export class Earth {
     this.advanceRouteHighlights();this.advanceDeepFocus();this.updateWatchDisplay(time);
     this.geology?.advanceSlabFade();this.stressLayer?.sync();this.relief?.sync();this.slabSurfaces?.sync();
     this.volcanoActivity?.sync();this.weeklyVolcanoes?.sync();
+    this.surfaceMarkers?.update();
     if(spatial){this.spatialView.render(time,frame);return;}
     this.renderer.render(this.scene,this.camera);
     this.focusAnnotation?.update();this.onRecordingFrame?.(performance.now());this.updateGlobeLabels();

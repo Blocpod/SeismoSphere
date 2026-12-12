@@ -397,6 +397,12 @@ dialog .dialog-heading{background:linear-gradient(135deg,#17344afa,#0b1e30fa);ba
 .focus-annotation .probe-guide path:nth-child(2) {stroke:#b7ecff;stroke-width:1.5}
 .focus-annotation .probe-guide circle {fill:#71dbff;stroke:#061426;stroke-width:1.5}
 .focus-annotation .probe-guide text {text-anchor:middle;fill:#caf1ff;stroke:#051425;stroke-width:3;paint-order:stroke;font:600 11px system-ui}
+.magnitude-labels {position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.magnitude-labels button {position:absolute;top:0;left:0;width:54px;height:44px;padding:0;border:none;border-radius:14px;background:none;box-shadow:none;pointer-events:auto;display:grid;place-items:center;transition:none;color:var(--tone);font:650 12px/1.1 system-ui;font-variant-numeric:tabular-nums}
+.magnitude-labels button[hidden] {display:none}
+.magnitude-labels i {position:absolute;left:50%;top:50%;height:1px;background:var(--tone);transform-origin:left;box-shadow:0 0 3px #02101c;pointer-events:none}
+.magnitude-labels span {position:relative;padding:5px 7px;border-radius:9px;border:1px solid color-mix(in srgb,var(--tone) 70%,transparent);background:linear-gradient(165deg,#19364aee,#02101ff5 75%);box-shadow:inset 0 1px 1px #fff3,0 3px 10px #0007;white-space:nowrap}
+.magnitude-labels button:is(:hover,:focus-visible) span {color:white;border-color:var(--tone);box-shadow:0 0 12px color-mix(in srgb,var(--tone) 45%,transparent)}
 .section-plot [data-neighbor] {cursor:pointer}
 .section-plot [data-neighbor]:hover {stroke:white;stroke-width:2}
 .catalog-event select {min-width:0;width:100%;height:40px;border:1px solid #91cef44f;border-radius:10px;padding:0 6px;background:#102539;color:#ddf3ff;font-size:12px}

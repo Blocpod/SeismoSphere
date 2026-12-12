@@ -1,4 +1,5 @@
 import {eventKeys,markerMode} from './event-colors.js';
+import {SurfaceMarkers} from './surface-markers.js';
 export function setupWorkbench(earth){
   const toolbar=document.querySelector('.globe-toolbar');if(!earth){toolbar.querySelectorAll('button').forEach(b=>b.disabled=true);return;}
   const groups={layers:[['Earth & observations',['event-depth-toggle','sunlight-toggle','clouds-toggle','relief-open','plates-toggle','plate-labels-toggle','slabs-toggle','slab-surfaces-open','lithosphere-open','section-toggle','faults-open','cratons-open','gnss-open','instruments-open','mechanisms-open','volcanoes-open','volcano-activity-open','weekly-volcanoes-open']],['Calculated stress',['stress-open']],['Experimental hypotheses',['paths-toggle','field-toggle','watches-toggle']]],tools:[['Explore',['routes-open','pacific-view','orbit-toggle','sound-toggle','sound-settings','flight-open','spatial-view-open']],['Inspect & export',['section-tools','figure-open','recording-open']]]};
@@ -21,11 +22,19 @@ export function setupWorkbench(earth){
     earth.syncPresentation();
   };
   toolbar.append(depth);
+  const markers=earth.surfaceMarkers=new SurfaceMarkers(earth);
+  const magnitudes=document.createElement('button');
+  magnitudes.id='magnitude-labels-toggle';
+  magnitudes.innerHTML='M <span>Magnitude labels</span>';
+  magnitudes.onclick=()=>{markers.toggle();sync();};
+  descriptions[magnitudes.id]='Select the strongest visible M4+ earthquakes by label. Labels yield to inspections and scientific views.';
+  groups.layers[0][1].splice(1,0,magnitudes.id);
+  toolbar.append(magnitudes);
   const controls=new Map([...toolbar.querySelectorAll('button')].map(b=>[b.id,b])),panels={};
   for(const [name,sections]of Object.entries(groups)){
     const button=document.createElement('button');button.id=name+'-open';button.setAttribute('popovertarget',name+'-panel');button.setAttribute('aria-label',name==='layers'?'Earth layers':'Earth tools');button.innerHTML=`<svg class="orbit-icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-${name}"/></svg> <span>${name==='layers'?'Layers':'Tools'}</span>`;
     const panel=document.createElement('section');panel.id=name+'-panel';panel.className='workbench-panel';panel.setAttribute('popover','auto');panel.setAttribute('aria-labelledby',name+'-heading');panel.innerHTML=`<header class="workbench-heading"><div><span class="eyebrow">YOUR EARTH WORKSPACE</span><h2 id="${name}-heading">${name==='layers'?'Layers & sources':'Explore & export'}</h2></div><button class="icon-btn" aria-label="Close ${name}" popovertarget="${name}-panel" popovertargetaction="hide">×</button></header><div class="workbench-body"></div>`;
-    const body=panel.querySelector('.workbench-body');for(const [title,ids]of sections){const section=document.createElement('section');section.className='workbench-section';const heading=document.createElement('h3');heading.textContent=title;section.append(heading);const grid=document.createElement('div');grid.className='workbench-grid';section.append(grid);for(const id of ids){const control=controls.get(id);if(!control)continue;const row=document.createElement('div');row.className='workbench-control';const note=document.createElement('small');note.id=id+'-description';note.textContent=descriptions[id];control.setAttribute('aria-describedby',note.id);control.classList.add('workbench-action');if(!['event-depth-toggle','sunlight-toggle','clouds-toggle','plates-toggle','plate-labels-toggle','slabs-toggle','section-toggle','paths-toggle','field-toggle','watches-toggle','orbit-toggle','sound-toggle'].includes(id))control.dataset.workbenchClose='true';row.append(control,note);grid.append(row);}body.append(section);}
+    const body=panel.querySelector('.workbench-body');for(const [title,ids]of sections){const section=document.createElement('section');section.className='workbench-section';const heading=document.createElement('h3');heading.textContent=title;section.append(heading);const grid=document.createElement('div');grid.className='workbench-grid';section.append(grid);for(const id of ids){const control=controls.get(id);if(!control)continue;const row=document.createElement('div');row.className='workbench-control';const note=document.createElement('small');note.id=id+'-description';note.textContent=descriptions[id];control.setAttribute('aria-describedby',note.id);control.classList.add('workbench-action');if(!['event-depth-toggle','magnitude-labels-toggle','sunlight-toggle','clouds-toggle','plates-toggle','plate-labels-toggle','slabs-toggle','section-toggle','paths-toggle','field-toggle','watches-toggle','orbit-toggle','sound-toggle'].includes(id))control.dataset.workbenchClose='true';row.append(control,note);grid.append(row);}body.append(section);}
     // Give a modal opened from this panel a visible return target, including Safari's mouse-focus behavior.
     panel.addEventListener('click',e=>{if(e.target.closest('[data-workbench-close]')&&panel.matches(':popover-open')){panel.hidePopover();button.focus({preventScroll:true});}},true);
     panel.addEventListener('beforetoggle',e=>{if(e.newState==='open'){sync();position(panel,button);}});panel.addEventListener('toggle',()=>button.classList.toggle('active',panel.matches(':popover-open')));
@@ -70,6 +79,10 @@ export function setupWorkbench(earth){
   function position(panel,button){const viewport=window.visualViewport,width=viewport?.width??innerWidth,height=viewport?.height??innerHeight,left=viewport?.offsetLeft??0,top=viewport?.offsetTop??0,rect=button.getBoundingClientRect(),w=Math.min(480,width-24),above=rect.top-top-20,below=top+height-rect.bottom-20,useAbove=above>=below;panel.style.width=w+'px';panel.style.maxHeight=Math.max(120,useAbove?above:below)+'px';panel.style.left=Math.max(left+12,Math.min(left+width-w-12,rect.left+rect.width/2-w/2))+'px';panel.style.top=useAbove?'auto':rect.bottom+10+'px';panel.style.bottom=useAbove?innerHeight-rect.top+10+'px':'auto';}
   function state(){return [['lithosphere-open',!!earth.lithosphere?.group.children.some(mesh=>mesh.visible)],['stress-open',!!earth.stressLayer?.group.visible],['weekly-volcanoes-open',!!earth.weeklyVolcanoes?.group.visible],['volcano-activity-open',!!earth.volcanoActivity?.group.visible],['slab-surfaces-open',!!earth.slabSurfaces?.group.visible],['relief-open',!!earth.relief?.enabled],['plates-toggle',earth.plates.visible],['slabs-toggle',!!earth.geology?.slabsEnabled],['section-toggle',!!earth.geology?.section],['faults-open',!!earth.faults?.enabled],['cratons-open',!!earth.cratons?.group.visible],['gnss-open',!!earth.geodesy?.group.visible],['instruments-open',!!earth.instruments?.group.visible],['mechanisms-open',!!earth.mechanisms?.group.visible],['volcanoes-open',!!earth.volcanoes?.group.visible],['paths-toggle',earth.pathGroup.visible],['field-toggle',earth.field.visible],['watches-toggle',earth.forecastGroup.visible]];}
   function sync(){
+    if(magnitudes.getAttribute('aria-pressed')!==String(markers.enabled)){
+      magnitudes.setAttribute('aria-pressed',String(markers.enabled));
+      magnitudes.classList.toggle('active',markers.enabled);
+    }
     if(sunlight.disabled!==earth.scientific)sunlight.disabled=earth.scientific;
     const hideClouds=earth.scientific||earth.xray||!!earth.geology?.section;
     if(clouds.disabled!==hideClouds)clouds.disabled=hideClouds;
