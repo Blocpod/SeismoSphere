@@ -35,12 +35,58 @@ for(const phone of [false,true]){
   for(const [view,lat,lon] of [['pacific',4,151],['americas',12,-95]]){
    await page.evaluate(({lat,lon})=>{
     const e=window.globeCheck;
-    e.setSunlight(null,false,true);
+    e.setSunlight(e.sunTime,false,true);
     e.focus({lat,lon},e.baseDistance);
    },{lat,lon});
    await page.waitForFunction(()=>!window.globeCheck.targetCamera);
    await page.screenshot({path:`artifacts/${name}-${view}.png`,scale:'css'});
   }
+  for(const mode of ['sunrise','sunset']){
+   await page.emulateMedia({reducedMotion:mode==='sunset'?'reduce':'no-preference'});
+   await page.waitForFunction(reduced=>globeCheck.reduced===reduced,mode==='sunset');
+   const before=await page.evaluate(()=>[globeCheck.sunTime,globeCheck.events.length,localStorage.getItem('seismosphere-light')]);
+   assert.ok(Number.isFinite(before[0]));
+   await page.selectOption('#camera-destination',mode);
+   if(mode==='sunrise'){
+    await page.waitForFunction(()=>globeCheck.cameraMove?.duration===3400,null,{timeout:6000});
+    await page.waitForFunction(()=>!globeCheck.targetCamera);
+   }
+   await page.waitForFunction(()=>globeCheck.followTime&&!globeCheck.needsFrame);
+   const check=await page.evaluate(()=>{
+     const e=globeCheck;
+     const p=e.camera.position.clone().cross(e.localSun.value);
+     return {time:e.sunTime,events:e.events.length,pref:localStorage.getItem('seismosphere-light'),
+       night:e.camera.position.dot(e.localSun.value)<0,impact:p.length(),moving:!!e.targetCamera,
+       layer:document.querySelector('#sunlight-toggle').getAttribute('aria-pressed')};
+   });
+   assert.deepEqual([check.time,check.events,check.pref],before);
+   assert.ok(check.night&&!check.moving&&check.layer==='true'&&Math.abs(check.impact-(mode==='sunrise'?1.014:.999))<1e-6,JSON.stringify(check));
+   await page.screenshot({path:'artifacts/'+name+'-'+mode+'.png',scale:'css'});
+   console.log(name,mode,check.impact);
+  }
+  const disc=await page.evaluate(async()=>{
+    const T=await import('/vendor/three.module.js'),e=globeCheck,r=e.renderer;
+    const camera=new T.PerspectiveCamera(36,1,.01,100),scene=new T.Scene();
+    const sky=e.sunDisc.clone(),sun=e.localSun.value;
+    scene.add(sky);
+    const target=new T.WebGLRenderTarget(320,320),prior=r.getRenderTarget();
+    const pixels=new Uint8Array(320*320*4);
+    function sample(clearance){
+      const side=new T.Vector3(-sun.z,0,sun.x).normalize();
+      camera.position.copy(sun).multiplyScalar(-Math.sqrt(16-clearance**2)).addScaledVector(side,clearance);
+      camera.lookAt(0,0,0);
+      r.render(scene,camera);
+      r.readRenderTargetPixels(target,0,0,320,320,pixels);
+      return pixels.filter((n,i)=>i%4===0&&n>140).length;
+    }
+    try{
+      r.setRenderTarget(target);
+      return [sample(.92),sample(1.045)];
+    }finally{r.setRenderTarget(prior);target.dispose();}
+  });
+  assert.ok(disc[0]===0&&disc[1]>8,JSON.stringify(disc));
+  console.log(name,'solar disc coverage behind Earth and above horizon',disc);
+  await page.emulateMedia({reducedMotion:'no-preference'});
   const result=await page.evaluate(async()=>{
    const T=await import('/vendor/three.module.js'),e=window.globeCheck,r=e.renderer;
    const checks=[];
@@ -51,6 +97,7 @@ for(const phone of [false,true]){
    e.setSunlight(Date.now(),true,false);draw();
    e.cloudsEnabled=false;e.syncPresentation();draw();
    e.setScientific(true);draw();
+   if(e.sunDisc.visible)throw Error('Solar disc remained in scientific mode');
    e.relief.enabled=true;e.relief.colors=true;e.relief.sync();draw();
    e.setScientific(false);draw();
    e.relief.colors=false;e.relief.sync();draw();

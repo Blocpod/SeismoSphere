@@ -1546,7 +1546,12 @@ if(earth)earth.deepSourceTour=()=>{
  if(!sources.length)return toast('No earthquake deeper than 300 km has a visible model target in this view.');
  inspectSource(sources[0],true);
 };
-setupWorkbench(earth);
+setupWorkbench(earth,{toast,prepareSolar(){
+ setTimelinePlaying(false);
+ clearSelection();
+ if(earth.xray||earth.geology?.section||earth.geology?.curvedPath)earth.setXray(false);
+ if(earth.mobile)$('[data-mobile="earth"]').click();
+}});
 if(earth)setupQuakeTour(earth,{
  rows:()=>{
    if(inView){earth.surfaceMarkers.update();updateEventList();}

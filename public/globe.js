@@ -93,6 +93,16 @@ export function subsolarPoint(time){
   const lon=(720-(time-start)%86400000/60000-minutes)/4;
   return {lat,lon:(lon+540)%360-180};
 }
+// The camera sits on the night side. Its ray towards the Sun passes the
+// center at exactly the requested radius, independent of the fitted zoom.
+export function solarView(sun,distance,sunrise,radius){
+  const s=position(sun);
+  const east=new THREE.Vector3(s.z,0,-s.x).normalize();
+  const tangent=new THREE.Vector3().crossVectors(s,east).multiplyScalar(-.55)
+    .addScaledVector(east,sunrise?-.84:.84).normalize();
+  const eye=tangent.multiplyScalar(radius).addScaledVector(s,-Math.sqrt(distance*distance-radius*radius));
+  return {lat:Math.asin(eye.y/distance)/RAD,lon:Math.atan2(-eye.z,eye.x)/RAD};
+}
 // A lifted marker on the far side can clear the depth buffer at the limb.
 // Match the picker's tangent plane in view space, including transformed XR views.
 function surfaceHorizon(shader){
@@ -233,7 +243,11 @@ export class Earth {
               float glitter=(0.018*pow(alignment,9.0)+0.035*pow(alignment,72.0))*(1.0+4.5*grazing);
               vec3 sunlight=mix(vec3(1.0,0.48,0.17),vec3(0.85,0.92,1.0),smoothstep(0.0,0.42,solar));
               totalEmissiveRadiance+=sunlight*glitter*specularStrength*smoothstep(0.0,0.22,solar)*(1.0-0.96*shade);
-              totalEmissiveRadiance+=diffuseColor.rgb*vec3(0.22,0.27,0.34)*nightSide*(1.0-specularStrength);
+              // Keep city light separate from the blue night-side terrain
+              // fill. A pale desert should not reflect daylight at midnight.
+              float dark=smoothstep(.0,.48,-solar)*orbital;
+              vec3 fill=mix(vec3(.14,.21,.32),vec3(.009,.025,.068),dark);
+              totalEmissiveRadiance+=diffuseColor.rgb*fill*nightSide*(1.0-specularStrength);
               vec4 topo=texture2D(depthGrid,vMapUv);
               float depth=topo.r;
               // Sample in the geographic tangent frame. Keep a faint
@@ -261,6 +275,7 @@ export class Earth {
               sea+=vec3(.001,.028,.061)*max(0.,ridges+.35*prominence);
               diffuseColor.rgb=mix(diffuseColor.rgb,sea,water*.965);
               diffuseColor.rgb*=1.0+.88*ridges*(1.0-specularStrength);
+              diffuseColor.rgb*=mix(vec3(1.),vec3(.075,.15,.36),dark*(1.-specularStrength));
               totalEmissiveRadiance+=sea*(.12+.25*nightSide)*water;
               totalEmissiveRadiance+=vec3(.008,.019,.019)*max(0.0,ridges)*nightSide*(1.0-specularStrength);
               specularStrength*=0.35*(1.0-0.95*shade);
@@ -419,6 +434,10 @@ export class Earth {
           float dawn=exp(-abs(solar+.022)*27.-altitude*51.);
           air=mix(air,air*vec3(.24,.7,1.28),smoothstep(.004,.044,altitude));
           air+=vec3(1.,.44,.06)*dawn;
+          // A broad arc of warm backlight at each end of the day/night
+          // boundary. Use the unshifted solar angle for the tangent ray.
+          float gold=exp(-abs(solar+.022)*14.-altitude*24.);
+          float shafts=1.;
           if(cloudShadow>0.&&altitude<.082){
             vec3 ray=normalize(localRay);
             vec3 tangent=localPoint-ray*dot(localPoint,ray);
@@ -426,6 +445,7 @@ export class Earth {
             float fade=1.-smoothstep(.05,.082,altitude);
             float bank=cloudAt(tangent,mip)*fade;
             float veil=cloudAt(tangent,mip+2.)*fade;
+            shafts=clamp(1.+1.2*veil-1.75*bank,.14,1.85);
             float edge=exp(-altitude*85.);
             float light=smoothstep(-.22,.14,solar);
             air*=1.-edge*(.27*bank+.14*veil);
@@ -442,11 +462,54 @@ export class Earth {
               air+=vec3(1.,.49,.16)*beam*(1.9*transmission-.65);
             }
           }
-          gl_FragColor=vec4(air,density*mix(.48,.95,smoothstep(-.35,.32,solar)));
+          float strength=density*mix(.48,.95,smoothstep(-.35,.32,solar));
+          float sunset=gold*(.28+.48*shafts)*(1.-smoothstep(.05,.108,altitude));
+          float opacity=min(1.,strength+sunset);
+          gl_FragColor=vec4((air*strength+vec3(1.,.55,.19)*sunset)/max(.001,opacity),opacity);
         }`,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending
     });
     this.halo=new THREE.Mesh(new THREE.SphereGeometry(1.115,128,80),haloMaterial);
     this.scene.add(this.atmosphere,this.halo);
+    // Render the solar disc at infinity, before the surface and observation
+    // layers. Each fragment tests its own ray against Earth and the limb.
+    const sunDisc=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({
+      uniforms:skyUniforms,transparent:true,depthWrite:false,depthTest:false,blending:THREE.AdditiveBlending,
+      vertexShader:`
+        uniform vec3 sunDirection;
+        varying vec3 ray,sunView,center;
+        void main(){
+          sunView=normalize(mat3(modelViewMatrix)*sunDirection);
+          center=modelViewMatrix[3].xyz/length(modelViewMatrix[0].xyz);
+          ray=sunView+vec3(position.xy*.175,0.);
+          if(sunView.z>-.6){gl_Position=vec4(2.,2.,2.,1.);return;}
+          gl_Position=projectionMatrix*vec4(ray,1.);
+        }`,
+      fragmentShader:`
+        varying vec3 ray,sunView,center;
+        void main(){
+          vec3 view=normalize(ray);
+          float distanceToSun=length(view-sunView);
+          float height=length(cross(center,view))-1.;
+          float aa=max(.0001,fwidth(distanceToSun));
+          if(height<0.||distanceToSun>.155)discard;
+          float clearance=length(cross(center,sunView))-1.;
+          float radius=.0047;
+          float penumbra=radius*length(center);
+          float exposed=smoothstep(-penumbra,penumbra,clearance);
+          float disc=1.-smoothstep(radius-aa,radius+aa,distanceToSun);
+          float d=distanceToSun/radius;
+          float bloom=exposed*(1.25*exp(-d*.56)+.62*exp(-d*.127));
+          float streak=exp(-abs(view.y-sunView.y)*660.-d*.11)*.51*exposed;
+          float veil=exp(-max(0.,clearance)*27.);
+          vec3 tint=mix(vec3(.76,.87,1.),vec3(1.,.52,.16),veil);
+          vec3 color=vec3(1.,.98,.86)*disc+tint*(bloom+streak);
+          color*=1.-vec3(.06,.36,.68)*exp(-height*115.);
+          float alpha=min(1.,disc+bloom+streak);
+          gl_FragColor=vec4(color/max(alpha,.001),alpha*(1.-smoothstep(.092,.155,distanceToSun)));
+        }`
+    }));
+    sunDisc.renderOrder=-.5;sunDisc.frustumCulled=false;sunDisc.raycast=()=>{};
+    this.sunDisc=sunDisc;this.scene.add(sunDisc);
     const stars=[],colors=[];
     let seed=71;
     const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
@@ -2121,6 +2184,17 @@ export class Earth {
     this.depthFrame=depthFrame;
     if(this.reduced||this.scientific)this.advanceCamera();
   }
+  solarFlyby(sunrise){
+    this.setSunlight(this.sunTime,true);
+    const view=r=>solarView(this.sunPoint,this.baseDistance,sunrise,r);
+    const end=view(sunrise?1.014:.999);
+    if(this.reduced){
+      this.focus(end,this.baseDistance);
+      return;
+    }
+    this.focus(view(sunrise?.965:1.092),this.baseDistance);
+    this.solarApproach={target:this.targetCamera,end:position(end,this.baseDistance)};
+  }
   showTravelPath(points,offsets){
     if(!this.travelGroup){this.travelGroup=new THREE.Group();this.scene.add(this.travelGroup);}
     this.clear(this.travelGroup);this.travelPoints=points;
@@ -2154,7 +2228,13 @@ export class Earth {
     this.needsFrame=true;
   }
   advanceCamera(now=performance.now()){
+    if(!this.targetCamera||this.solarApproach?.target!==this.targetCamera)this.solarApproach=null;
     if(!this.targetCamera){this.cameraMove=null;return;}
+    if(this.solarApproach&&(!this.followTime||this.scientific||this.xray))this.solarApproach=null;
+    if(this.reduced&&this.solarApproach){
+      this.targetCamera=this.solarApproach.end;
+      this.solarApproach=null;
+    }
     if(this.reduced||this.scientific){
       this.camera.position.copy(this.targetCamera);this.targetCamera=null;this.cameraMove=null;
       this.applyDepthFrame(1);
@@ -2179,7 +2259,16 @@ export class Earth {
     const radius=Math.min(this.controls.maxDistance,direct+Math.max(0,move.overview-direct)*move.lift*Math.sin(Math.PI*t)**2);
     this.camera.position.copy(move.from).normalize().applyQuaternion(rotation).multiplyScalar(radius);
     this.applyDepthFrame(eased,move.offset);
-    if(t===1){this.camera.position.copy(move.target);this.targetCamera=null;this.cameraMove=null;}
+    if(t===1){
+      this.camera.position.copy(move.target);this.targetCamera=null;this.cameraMove=null;
+      if(this.solarApproach){
+        this.targetCamera=this.solarApproach.end;
+        this.solarApproach=null;
+        const from=move.target,target=this.targetCamera;
+        const rotation=new THREE.Quaternion().setFromUnitVectors(from.clone().normalize(),target.clone().normalize());
+        this.cameraMove={target,from,rotation,start:now,lift:0,overview:this.baseDistance,duration:3400};
+      }
+    }
   }
   nearestEarthquake(pointer,rect){
     const point=new THREE.Vector3();
@@ -2547,6 +2636,7 @@ export class Earth {
     this.clouds.visible=cinematic&&!this.xray&&!section&&this.cloudsEnabled!==false;
     this.cloudShadow.value=Number(this.clouds.visible);
     this.atmosphere.visible=cinematic&&!section;this.halo.visible=cinematic&&!section;this.stars.visible=cinematic;
+    if(this.sunDisc)this.sunDisc.visible=cinematic&&!section&&!this.xray;
     this.syncField();
     this.scene.traverse(child=>{for(const material of child.material?(Array.isArray(child.material)?child.material:[child.material]):[]){
       this.syncEventColors(child,mode);
@@ -2689,17 +2779,23 @@ export class Earth {
   }
   updateGlobeLabels(){
     const camera=this.camera,show=this.labelsEnabled!==false&&this.plates.visible&&!this.xray&&!this.geology?.section;
-    if(this.labelView?.equals(camera.matrixWorld)&&this.labelProjection.equals(camera.projectionMatrix)&&this.showPlateLabels===show)return;
+    const sun=show&&this.sunDisc?.visible?this.localSun.value:null;
+    if(this.labelView?.equals(camera.matrixWorld)&&this.labelProjection.equals(camera.projectionMatrix)&&
+      this.showPlateLabels===show&&(sun?this.labelSun?.equals(sun):!this.labelSun))return;
+    this.labelSun=sun?(this.labelSun??new THREE.Vector3()).copy(sun):null;
     (this.labelView??=new THREE.Matrix4()).copy(camera.matrixWorld);
     (this.labelProjection??=new THREE.Matrix4()).copy(camera.projectionMatrix);
     this.showPlateLabels=show;
     const width=this.container.clientWidth,height=this.container.clientHeight;
+    const solar=sun&&sun.dot(camera.position)<0&&camera.position.clone().cross(sun).length()>.96
+      ?camera.position.clone().add(sun).project(camera):null;
     for(const {el,p} of this.labelPoints){
       const v=p.clone().project(camera);
       const x=(v.x*.5+.5)*width,y=(-v.y*.5+.5)*height;
       const bounds=this.labelBounds??{left:0,right:width,top:0,bottom:height};
       const margin=this.mobile?52:67;
-      const visible=show&&p.dot(camera.position)>1.32&&x>bounds.left+margin&&x<bounds.right-margin&&y>bounds.top+20&&y<bounds.bottom-20;
+      const glare=solar&&Math.abs(solar.x-v.x)*width<2*margin&&Math.abs(solar.y-v.y)*height<40;
+      const visible=show&&!glare&&p.dot(camera.position)>1.32&&x>bounds.left+margin&&x<bounds.right-margin&&y>bounds.top+20&&y<bounds.bottom-20;
       if(el.hidden===visible)el.hidden=!visible;
       if(visible)el.style.transform=`translate3d(${x}px,${y}px,0) translate(-50%,-50%)`;
     }

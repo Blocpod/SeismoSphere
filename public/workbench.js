@@ -1,7 +1,7 @@
 import {eventKeys,markerMode} from './event-colors.js';
 import {setupEventPreview} from './event-preview.js';
 import {SurfaceMarkers,eventDestinations} from './surface-markers.js';
-export function setupWorkbench(earth){
+export function setupWorkbench(earth,{prepareSolar,toast}){
   const toolbar=document.querySelector('.globe-toolbar');if(!earth){toolbar.querySelectorAll('button').forEach(b=>b.disabled=true);return;}
   const groups={layers:[['Earth & observations',['event-depth-toggle','twilight-toggle','sunlight-toggle','clouds-toggle','adaptive-toggle','relief-open','plates-toggle','plate-labels-toggle','slabs-toggle','slab-surfaces-open','lithosphere-open','mantle-open','section-toggle','faults-open','cratons-open','gnss-open','instruments-open','mechanisms-open','volcanoes-open','volcano-activity-open','weekly-volcanoes-open','nasa-volcanoes-open']],['Calculated stress',['stress-open']],['Experimental hypotheses',['paths-toggle','field-toggle','watches-toggle','field-inspect']]],tools:[['Explore',['routes-open','pacific-view','orbit-toggle','sound-toggle','sound-settings','flight-open','spatial-view-open']],['Inspect & export',['section-tools','figure-open','recording-open']]]};
   const descriptions={'event-depth-toggle':'Switch from magnitude to depth colors. Scientific, X-ray and sections always use depth.','twilight-toggle':'Keep day and night in view as you orbit. Illustrative lighting. Turn both lights off for fixed studio lighting.','sunlight-toggle':'Estimate the Sun’s position at the displayed UTC time. Replaces twilight.','clouds-toggle':'Illustrative cloud cover and shadows. Hidden in X-ray and sections.','lithosphere-open':'LITHO1.0 mantle lid and asthenosphere boundaries','stress-open':'Source-verified static stress samples; explicit receiver assumptions, not forecasts','routes-open':'Edit explicit directed paths, provenance and immutable revisions','plate-labels-toggle':'Names on visible plate surfaces, independent of boundary traces','spatial-view-open':'Live Earth in a WebXR headset or placed in AR','nasa-volcanoes-open':'NASA EONET open event tracker. Violet marks dated locations.','weekly-volcanoes-open':'Dated Smithsonian global reports with original source receipts','volcano-activity-open':'USGS ground alerts and aviation codes, refreshed every 15 minutes','slab-surfaces-open':'Published depth grids, uncertainty and overturned nodes','relief-open':'NOAA land elevation and submerged relief','plates-toggle':'Pink for tagged subduction, blue for other PB2002 traces','slabs-toggle':'Published Slab2 depth contours','section-toggle':'Open the Earth at true depth','faults-open':'GEM mapped surface traces','cratons-open':'Archean basement and reworked region boundaries','gnss-open':'Published frame-dependent station velocities','instruments-open':'Station epochs and archived recordings','mechanisms-open':'Published tensors and nodal planes','volcanoes-open':'Smithsonian Holocene reference','paths-toggle':'Show model paths and enable saved corridors.','field-inspect':'Sample draft intensity, compare contributors and change the 3D display.','field-toggle':'Unitless field weighted by watch scores. Scientific view marks intensity 0.25, 0.50 and 0.75 from outer to inner around an isolated peak.','watches-toggle':'Experimental watch envelopes','pacific-view':'Focus the Pacific basin','orbit-toggle':'Automatic camera rotation','sound-toggle':'Camera-relative, age-weighted catalog tones','sound-settings':'Volume, spatial audio and catalog sequences','flight-open':'Follow a watch path or scrub by distance. Use Inspect routes for saved corridors.','section-tools':'Configure, inspect and export a section','figure-open':'PNG, SVG and matching evidence','recording-open':'Camera clips with source evidence'};
@@ -208,7 +208,7 @@ export function setupWorkbench(earth){
     const states=state(),count=states.filter(([,on])=>on).length+(earth.geology?.curvedPath?1:0)+(earth.spatialLayer?.active?1:0),hypotheses=earth.field.visible||earth.pathGroup.visible||earth.forecastGroup.visible||!!earth.spatialLayer?.active;for(const [id,on]of states){const b=controls.get(id);if(!b)continue;const value=String(on);if(b.getAttribute('aria-pressed')!==value)b.setAttribute('aria-pressed',value);b.classList.toggle('active',on);}const disabled=!!earth.geology?.section||!!earth.geology?.curvedPath||!!earth.spatialLayer?.active;if(watches.disabled!==disabled)watches.disabled=disabled;watches.title=disabled?'Watch volumes are hidden in this section or statistical view':'';summary.textContent=`Layers & key · ${count} · ${earth.corridors?.group.visible?earth.corridors.label:hypotheses?'hypotheses shown':'observations & reference'}`;summary.classList.toggle('hypotheses',hypotheses);summary.setAttribute('aria-label',`${count} displayed layers. ${hypotheses?'Experimental hypotheses are shown. ':''}Inspect the map symbol key, layers and sources.`);notes.hidden=!captions.some(c=>!c.hidden);}
   let scheduled=false;const schedule=()=>{if(scheduled)return;scheduled=true;requestAnimationFrame(()=>{scheduled=false;sync();});};const observer=new MutationObserver(schedule);for(const control of controls.values())observer.observe(control,{attributes:true,attributeFilter:['class','aria-pressed','disabled']});for(const caption of [...captions,...inspector.children])observer.observe(caption,{attributes:true,attributeFilter:['hidden'],childList:true,subtree:true});
   document.addEventListener('click',schedule);document.addEventListener('change',schedule);const reposition=()=>{for(const {panel,button}of Object.values(panels))if(panel.matches(':popover-open'))position(panel,button);};window.addEventListener('resize',reposition);window.visualViewport?.addEventListener('resize',reposition);window.visualViewport?.addEventListener('scroll',reposition);sync();
-  // Camera presets only move the viewpoint. Keep the active cutoff, filters and overlays.
+  // All camera presets retain the catalog cutoff and event filters.
   const camera=document.createElement('select');
   camera.id='camera-destination';
   camera.setAttribute('aria-label','Fly to a region, tectonic plate or earthquake');
@@ -245,6 +245,10 @@ export function setupWorkbench(earth){
   const quakes=document.createElement('optgroup');
   quakes.label='Inspect filtered earthquakes';
   camera.insertBefore(quakes,camera.querySelector('optgroup'));
+  const sun=document.createElement('optgroup');
+  sun.label='Orbit · timeline sunlight';
+  sun.append(new Option('Sunrise','sunrise'),new Option('Sunset','sunset'));
+  quakes.after(sun);
   quakes.append(new Option('Earthquake tour','tour'));
   quakes.append(new Option('Deep source tour','deep-source'));
   for(const field of ['strongest','deepest','newest'])quakes.append(new Option(field,field));
@@ -265,6 +269,16 @@ export function setupWorkbench(earth){
   earth.updateDestinations();
   camera.addEventListener('focus',earth.updateDestinations);
   camera.onchange=()=>{
+    if(camera.selectedOptions[0]?.parentElement===sun){
+      const sunrise=camera.value==='sunrise';
+      camera.value='';
+      if(earth.scientific)return toast('Turn off Scientific view to see sunlight on Earth.');
+      if(!Number.isFinite(earth.sunTime))return toast('Waiting for the catalog time.');
+      prepareSolar();
+      earth.solarFlyby(sunrise);
+      sync();
+      return;
+    }
     if(camera.selectedOptions[0]?.parentElement===quakes){
       if(camera.value==='deep-source'){
         camera.value='';earth.deepSourceTour();return;

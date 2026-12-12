@@ -158,6 +158,14 @@ Under **Layers**, turn on **Timeline sunlight** to follow day and night at the d
 
 On supported desktops, **Layers → 8K Earth** switches the night lights and clouds between 4096 and 8192 pixels wide. The day map stays at 8192 pixels. The app remembers the setting. The optional [Solar System Scope textures](https://www.solarsystemscope.com/textures/) install with `npm run setup`. For an existing installation, `node scripts/setup-orbital.mjs` downloads just these two maps and checks their SHA-256 digests.
 
+### Watch sunrise or sunset from orbit
+
+Choose **Fly to… → Sunrise** or **Sunset**, or type **Show sunrise** in the Copilot bar. The camera crosses the edge of Earth's shadow at the displayed UTC time. To see the same lighting over a historical catalog, set the replay time first. The flyby pauses playback and keeps the current earthquake filters. Drag to interrupt it, or enable reduced motion to go straight to the final view.
+
+![A low Sun emerging over Earth's edge, with lights across Asia and the earthquake catalog still visible](docs/images/orbital-sunrise.png)
+
+The camera moves while the timeline stays put. The disc follows the approximate solar direction. Haze, glare and the light filtering through the static cloud map are illustrative. **Layers → Orbital twilight** returns to camera-relative lighting. **Scientific** hides the cinematic effects.
+
 ### Follow an earthquake to its model targets
 
 Choose an earthquake with a gold rim and open **Linked model targets**. **Trace top path** frames the earthquake, modeled route and target together. Choose another target to compare branches while keeping the earthquake selected. **Inspect target** opens the watch with its retained evidence, rule scores and objections.

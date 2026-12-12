@@ -15,7 +15,42 @@ const source=readFileSync(new URL('../public/globe.js',import.meta.url),'utf8')
   .replace("'./event-colors.js'",JSON.stringify(new URL('../public/event-colors.js',import.meta.url).href))
   .replace("'./forecast-pulse.js'",JSON.stringify(new URL('../public/forecast-pulse.js',import.meta.url).href))
   .replace("import {OrbitControls} from '/vendor/OrbitControls.js';",'');
-const {Earth,fieldSample,fieldDifference,subsolarPoint,starClouds,globeGrid}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
+const {Earth,fieldSample,fieldDifference,subsolarPoint,solarView,starClouds,globeGrid}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
+test('solar passes frame opposite sides of the terminator at both solstices and across the dateline',()=>{
+ const direction=({lat,lon})=>new THREE.Vector3().setFromSphericalCoords(1,(90-lat)*Math.PI/180,(90+lon)*Math.PI/180);
+ for(const month of [2,5,11])for(const distance of [2.3,4.5,8])for(const sunrise of [true,false]){
+   const t=Date.UTC(2026,month,21),sun=subsolarPoint(t),axis=direction(sun);
+   const eye=direction(solarView(sun,distance,sunrise,1)).multiplyScalar(distance);
+   assert.ok(eye.dot(axis)<0);
+   const tangent=eye.clone().addScaledVector(axis,-eye.dot(axis));
+   assert.ok(Math.abs(tangent.length()-1)<1e-10);
+   assert.equal(tangent.dot(direction(subsolarPoint(t+60000)))>0,sunrise);
+ }
+});
+test('sunrise clears the limb smoothly and a camera retarget cancels the second leg',()=>{
+ const camera=new THREE.PerspectiveCamera();
+ const earth=Object.assign(Object.create(Earth.prototype),{camera,baseDistance:4,controls:{maxDistance:6},
+   sunTime:Date.UTC(2026,5,21),sun:new THREE.DirectionalLight(),localSun:{value:new THREE.Vector3()},
+   worldSun:{value:new THREE.Vector3()},focus(p,r){this.targetCamera=new THREE.Vector3().setFromSphericalCoords(r,(90-p.lat)*Math.PI/180,(90+p.lon)*Math.PI/180);}});
+ camera.position.set(0,0,4);
+ earth.solarFlyby(true);
+ earth.advanceCamera(0);earth.advanceCamera(1500);
+ const clearance=()=>camera.position.clone().cross(earth.localSun.value).length();
+ assert.ok(Math.abs(clearance()-.965)<1e-8);
+ let previous=clearance();
+ for(let step=1;step<=20;step++){
+   earth.advanceCamera(1500+step*170);
+   assert.ok(clearance()>previous&&Math.abs(camera.position.length()-4)<1e-9);
+   previous=clearance();
+ }
+ assert.ok(Math.abs(previous-1.014)<1e-8);
+ earth.solarFlyby(false);
+ earth.advanceCamera(5000);
+ const next=earth.targetCamera=new THREE.Vector3(2,0,0);
+ earth.advanceCamera(5100);earth.advanceCamera(7000);
+ assert.equal(earth.targetCamera,null);
+ assert.ok(camera.position.distanceTo(next)<1e-10);
+});
 test('field probe reports additive draft contributions, saturated display and short dateline distances',()=>{
  const p={lat:0,lon:180},targets=[new THREE.Vector4(-1,0,0,.7),new THREE.Vector4(-1,0,0,.92)];
  const result=fieldSample(targets,p);

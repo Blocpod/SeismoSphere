@@ -6,6 +6,12 @@ The goal remains active. Do not describe this research build as the complete six
 
 ## Verified implementation
 
+### Orbital sunrise and sunset
+
+The two Fly to presets pause playback and use UTC sunlight for the session without changing the saved lighting preference. The camera approaches the night side, then crosses the edge of the shadow. A drag or a new destination interrupts the approach. Reduced motion places the camera directly at the final viewpoint. The solar disc follows the existing approximate solar direction. The atmosphere and cloud-filtered rays are illustrative.
+
+All 453 Node tests passed, including the direction of sunrise at both solstices, antimeridian geometry, different camera distances and interrupted flights. In `node scripts/globe-lighting-check.mjs`, desktop Edge and emulated mobile WebKit each measured zero bright pixels from the isolated solar shader behind Earth and 165 above the limb at 320 × 320. Both browsers also passed the ring picking, scientific view, cloud toggle and figure capture checks. Physical phone and headset acceptance remain open.
+
 ### Deep source tour and live notices
 
 **Fly to… → Deep source tour** opens the newest filtered earthquake deeper than 300 km with a visible non-control target. The camera fades through the surface and descends to the hypocenter before following the paths. A single target supports the tour without a comparison request. Reduced motion uses manual stops.
