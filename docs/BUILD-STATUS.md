@@ -6,6 +6,12 @@ The goal remains active. Do not describe this research build as the complete six
 
 ## Verified implementation
 
+### Replay questions and 3D measurements
+
+The main Copilot and the volcano replay panel resolve the selected archived record on the server. They use the receipt cutoff, catalog, lookback, search and depth or magnitude filters. The panel can open a measured cutaway for the largest matching earthquake. The globe starts loading the regional grid during the camera flight. Cinematic contours are spaced at 500 m in the original elevation grid.
+
+The Kīlauea NASA receipt at 2026-12-12 10:17:46.686 UTC returned 329 matching USGS earthquakes in the 30-day view. Local AI, Astra 6.3 via ChatGPT and recorded facts all identified hv75075652 at M3.27. USGS status and Smithsonian weekly records also passed direct archive queries. Both desktop Edge and emulated mobile WebKit at 320 × 690 passed `node scripts/volcano-history-check.mjs --kilauea`, including the 32.5 km horizontal offset, 30.8 km catalog depth, rewind to an earlier USGS record and return to live data. The main question bar used recorded facts in the desktop smoke test. The phone test used the replay panel.
+
 ### Volcano replay and terrain at receipt time
 
 The directory opens saved activity history directly. NASA locations join USGS and Smithsonian reports by exact GVP number. An unlinked NASA event has its own history by event ID. The replay slider follows receipt order and the 104 km terrain outline uses the same local projection as the depth viewer.

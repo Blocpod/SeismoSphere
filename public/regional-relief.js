@@ -6,6 +6,7 @@ const fragment=`
   uniform vec2 regionalOrigin;
   uniform float regionalMix;
   uniform bool regionalLit,regionalColors;
+  uniform float replayDetail;
   varying vec2 terrainUV;
   float heightM(vec2 uv){
     return dot(texture2D(regionalGrid,uv).rg,vec2(255.0,65280.0))-12000.0;
@@ -39,7 +40,17 @@ const fragment=`
     vec2 slope=vec2(dx/max(.12,cos(radians(degrees.y))),dy)/3706.5;
     vec3 n=normalize(vec3(-slope*4.2,1.0));
     float shade=dot(n,vec3(-.54,.54,.645));
-    return color*mix(1.0,clamp(1.0+1.42*(shade-.645),.32,1.62),mixIn);
+    color*=mix(1.0,clamp(1.0+1.42*(shade-.645),.32,1.62),mixIn);
+    if(replayDetail>0.0){
+      // 500 m isolines use the original ETOPO heights, before relief exaggeration.
+      float density=max(.001,fwidth(z));
+      float line=abs(fract(z/500.0+0.5)-0.5)*500.0;
+      float fade=mixIn*replayDetail*(1.0-smoothstep(68.0,165.0,density));
+      float contour=1.0-smoothstep(.18,1.1,line/density);
+      float shore=1.0-smoothstep(.25,1.6,abs(z)/density);
+      color+=fade*(vec3(.04,.16,.22)*contour*mix(.105,.38,coast)+vec3(.05,.36,.49)*shore);
+    }
+    return color;
   }`;
 
 export class RegionalRelief{
@@ -51,7 +62,7 @@ export class RegionalRelief{
    this.checkbox.onchange=()=>{this.failed=false;earth.needsFrame=true;this.sync();};
    this.cache=new Map();
    this.uniforms={regionalGrid:{value:null},regionalOrigin:{value:new THREE.Vector2()},
-     regionalMix:{value:0},regionalColors:{value:false}};
+     regionalMix:{value:0},regionalColors:{value:false},replayDetail:{value:0}};
    for(const material of [earth.cinematicMaterial,earth.scientificMaterial]){
      const compile=material.onBeforeCompile;
      material.onBeforeCompile=shader=>{
@@ -94,7 +105,9 @@ export class RegionalRelief{
  }
  sync(){
    const e=this.earth,u=this.uniforms,now=performance.now();
-   const camera=e.camera.position,distance=camera.length();
+   // A receipt has a fixed destination. Decode its grid during the flight.
+   const receipt=e.depthFrame?.receipt;
+   const camera=receipt&&e.targetCamera?e.targetCamera:e.camera.position,distance=camera.length();
    const allowed=this.checkbox.checked&&!e.xray&&!e.geology?.section&&!e.geology?.curvedPath&&!e.spatialView?.active;
    if(e.onRecordingFrame&&allowed){this.report('Regional terrain is fixed during recording.');return;}
    const focal=e.renderHeight*e.renderer.getPixelRatio()/(2*Math.tan(e.camera.fov*Math.PI/360));
@@ -106,9 +119,11 @@ export class RegionalRelief{
      return;
    }
    u.regionalColors.value=e.relief.enabled&&e.relief.colors;
-   u.regionalMix.value=this.current?detail*
+   u.replayDetail.value=receipt?THREE.MathUtils.smoothstep(1.65-e.camera.position.length(),0,.4):0;
+   const displayDetail=camera===e.camera.position?detail:regionalDetail(e.camera.position.length(),false,focal,e.baseDistance);
+   u.regionalMix.value=this.current?displayDetail*
      (e.reduced||e.scientific?1:Math.min(1,(now-this.loadedAt)/420)):0;
-   if(e.targetCamera||e.controls.autoRotate){this.report('Regional detail loads when the camera settles.');return;}
+   if((e.targetCamera&&!receipt)||e.controls.autoRotate){this.report('Regional detail loads when the camera settles.');return;}
    const lat=Math.asin(camera.y/distance)*180/Math.PI,lon=Math.atan2(-camera.z,camera.x)*180/Math.PI;
    const region=regionAt(lat,lon);
    if(region.key!==this.target?.key){
@@ -121,7 +136,7 @@ export class RegionalRelief{
        e.relief.enabled?'1′ shading active. Zoom closer for local displacement.':'1′ shading active. Enable sourced surface relief for local displacement.');
      return;
    }
-   if(this.pending||now-this.since<200)return;
+   if(this.pending||(!receipt&&now-this.since<200))return;
    if(e.renderer.capabilities.maxTextureSize<2700||!globalThis.DecompressionStream){this.failed=true;return;}
    const controller=this.pending=new AbortController();
    this.report('Loading local 1′ terrain…');

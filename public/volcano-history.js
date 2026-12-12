@@ -1,3 +1,4 @@
+import {requestForReceipt,sameReceipt} from './volcano-question.js';
 import {terrainFrame,volcanoTerrainCenter} from './terrain-profile.js';
 import {SECTION_EARTH_KM} from './section-geometry.js';
 import {activeReceipt,aviationColors,volcanoSequence} from './volcano-animation-state.js';
@@ -87,12 +88,65 @@ function frameReceipt(earth,marker){
  }
  const span=Math.max(64,Math.min(214,(right-left)*.6,(bottom-top)*.72));
  const focal=earth.renderHeight/(2*Math.tan(earth.camera.fov*Math.PI/360));
- const distance=Math.max(earth.controls.minDistance,1.35,1.022+2*focal*1.022*110/(SECTION_EARTH_KM*span));
+ const distance=Math.max(earth.controls.minDistance,1.21,1.022+2*focal*1.022*110/(SECTION_EARTH_KM*span));
  return {distance,frame:{guide:true,receipt:marker,shiftX:(bounds.left+bounds.right-left-right)/2,
    shiftY:(bounds.top+bounds.bottom-top-bottom)/2}};
 }
 
-export function setupVolcanoHistory(earth,{api,getState,pause,showEarth,showSelection,showTerrain,toast}){
+function replayCopilot(api,earth,brain,inspect){
+ const root=node('details','','branch-copilot receipt-copilot');
+ root.innerHTML=`<summary>Ask about this replay</summary><form>
+   <select aria-label="Replay answer source"><option value="local">Local AI</option><option value="astra">Astra · ChatGPT</option><option value="rules">Recorded facts</option></select>
+   <div><button type="button">Source timing</button><button type="button">Nearby quakes</button></div>
+   <textarea aria-label="Question about the replay" placeholder="Ask about this observation…" rows="2" required maxlength="6000"></textarea>
+   <button type="submit">Ask Copilot</button></form>
+   <p class="branch-scope muted"></p><section hidden aria-live="polite"></section>`;
+ const form=root.querySelector('form'),[select,timing,nearby,question,submit]=form.elements;
+ const scope=root.querySelector('.branch-scope'),out=root.querySelector('section');
+ select.value=({codex:'astra',deterministic:'rules'})[brain]??'local';
+ select.onchange=()=>{
+   submit.textContent=select.value==='rules'?'Show recorded facts':'Ask Copilot';
+   question.hidden=question.disabled=select.value==='rules';
+   timing.parentElement.hidden=question.hidden;
+   scope.textContent='Only this observation and the filtered 104 km square at receipt.'+
+    (select.value==='astra'?' Sends your question and evidence to ChatGPT.':'');
+ };
+ select.onchange();
+ timing.onclick=()=>{question.value='How does the source date differ from the receipt time? What did the source actually report?';question.focus();};
+ nearby.onclick=()=>{question.value='Which earthquakes were strongest and closest to this volcano? What can we infer from that?';question.focus();};
+ let shown;
+ earth.checkVolcanoReply=()=>{
+   if(!root.isConnected){earth.checkVolcanoReply=null;return;}
+   if(shown&&!sameReceipt(shown,earth.volcanoRequest(false)))out.hidden=true;
+ };
+ form.onsubmit=async event=>{
+   event.preventDefault();
+   const request=earth.volcanoRequest();
+   if(!request||submit.disabled)return;
+   shown=null;submit.disabled=true;out.hidden=false;out.textContent='Checking the archive…';
+   try{
+     const message=select.value==='rules'?'Show recorded facts':question.value;
+     const result=await api('chat',{...request,message,brain:select.value});
+     if(!root.isConnected)return;
+     if(!sameReceipt(request,result.volcanoReference)||!sameReceipt(request,earth.volcanoRequest()))throw Error('The replay or filters changed. Ask again for this view.');
+     shown=request;
+     out.replaceChildren(node('strong',result.model),node('p',result.answer));
+     if(result.strongestId&&earth.relief){
+       const focus=node('button','View strongest in 3D ↗');
+       focus.onclick=()=>{if(sameReceipt(shown,earth.volcanoRequest()))inspect(result.strongestId);};
+       out.append(focus);
+     }
+     if(result.receiptSummary)out.append(node('p',result.receiptSummary));
+   }catch(error){out.textContent=error.message;}
+   finally{
+     submit.disabled=false;
+     if(root.isConnected&&root.open)out.scrollIntoView({block:'nearest'});
+   }
+ };
+ return root;
+}
+
+export function setupVolcanoHistory(earth,{api,getState,viewer,pause,showEarth,showSelection,showTerrain,toast}){
  const dialog=document.createElement('dialog');
  dialog.id='volcano-history';
  dialog.className='wide-dialog';
@@ -122,6 +176,14 @@ export function setupVolcanoHistory(earth,{api,getState,pause,showEarth,showSele
    if(play&&play.textContent==='Pause')play.textContent='Play';
  }
  halt.onclick=stop;
+ earth.volcanoRequest=(pauseReplay=true)=>{
+   if(!document.querySelector('#selection:not([hidden]) #volcano-replay'))return null;
+   const entry=earth.selectionGroup.children.find(c=>c.visible&&c.userData.volcanoObservation)?.userData.volcanoObservation;
+   const state=getState();
+   if(!entry||!activeReceipt(entry,state))return null;
+   if(pauseReplay)stop();
+   return requestForReceipt(entry,state);
+ };
  document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();});
  document.addEventListener('pointerdown',event=>{
    if(playing&&event.target!==halt&&!event.target.closest('#volcano-replay [data-play]'))stop();
@@ -237,19 +299,21 @@ export function setupVolcanoHistory(earth,{api,getState,pause,showEarth,showSele
          }
          const key=entry.source==='NASA'?'Violet marks a NASA location.':entry.source==='USGS'?'Triangle color shows the aviation code.':'Teal marks a weekly report.';
          panel.append(band,node('p','Received '+utc(entry.at),'receipt-time'));
+         const inspectDepth=selectedId=>{
+           stop();
+           if(!activeReceipt(entry,getState())||marker.parent!==earth.selectionGroup)return;
+           showTerrain({volcano:true,place:entry.name,id:entry.eventId??entry.number??entry.code,
+             lat:entry.lat,lon:entry.lon,blockWidth:plan.width,interpolate:true,
+             summary:entry.source+' · '+summary(entry),date:'Received '+utc(entry.at)},selectedId);
+         };
          if(earth.relief){
            const terrain=node('button','3D depths ↗','secondary receipt-depth');
            terrain.setAttribute('aria-label','Inspect 3D depths at this observation time');
-           terrain.onclick=()=>{
-             stop();
-             if(!activeReceipt(entry,getState())||marker.parent!==earth.selectionGroup)return;
-             showTerrain({volcano:true,place:entry.name,id:entry.eventId??entry.number??entry.code,
-               lat:entry.lat,lon:entry.lon,blockWidth:plan.width,interpolate:true,
-               summary:entry.source+' · '+summary(entry),date:'Received '+utc(entry.at)});
-           };
+           terrain.onclick=()=>inspectDepth();
            inspector.querySelector('.close-selection').before(terrain);
          }
-         panel.append(node('p',key+' The square outlines the 104 km terrain view. Nearby earthquakes alone do not establish a volcanic cause.','muted'),card);
+         if(!viewer())panel.append(replayCopilot(api,earth,getState().status.config.aiProvider,inspectDepth));
+         panel.append(node('p',key+' The square outlines the 104 km terrain view. Cinematic terrain uses 500 m contours where regional detail is available. Nearby earthquakes alone do not establish a volcanic cause.','muted'),card);
          const close=inspector.querySelector('.close-selection');
          const release=()=>{
            stop();

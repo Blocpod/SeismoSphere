@@ -160,7 +160,7 @@ export function openTerrain(earth,event,events,cutoff,context){
    const received=Date.parse(manifest.receivedAt)>cutoff?' This terrain reference was received after the displayed catalog cutoff.':'';
    find('footer > details p').textContent=`NOAA ETOPO 2022 · 1′ cells${plan.interpolate?", bilinearly interpolated":""}, rounded to metres relative to EGM2008. Local azimuthal equidistant projection, ${plan.spacing.toFixed(2)} km between mesh vertices. The exposed surface includes seafloor. Zero is a shared visual reference. Catalog depth may use a different datum. Crust displays static one-degree CRUST1.0 averages. Each column stops at the visible terrain. Gaps above the model retain the depth grid. Terrain exaggeration moves only the top, so compare layers at 1×. ${(context?.overlap||context?.activity)?(context.overlap??context.activity).method+' Dots are sized by magnitude. The chart follows the cut. The dashed line connects the selection to zero depth. Catalog cutoff':event.cluster?'All cluster members from the retained 2° bin are included before list filters. Dots are sized by magnitude. A dashed line joins a selected origin to zero depth. The chart uses actual UTC spacing and follows the cut. Counts and means describe the whole window. Diamonds compare equal-duration halves, not a tracked rupture. Analysis cutoff':'Nearby points follow the active filters at'} ${new Date(cutoff).toISOString()}.${received}`;
    if(!earth.scientific)find('footer > details p').textContent+=' Studio light is illustrative. Azimuth runs clockwise from local north. Shadows approximate relief within the visible cut at the displayed terrain height, including exposed seafloor. Contours follow the original elevations at 100 m and 500 m intervals and fade where crowded.';
-   if(event.volcano)find('footer > details p').textContent+=' Dots are sized by magnitude. The dashed line joins the selected earthquake to zero depth.';
+   if(event.volcano)find('footer > details p').textContent+=' Dots are sized by magnitude. Amber measures depth to zero. Cyan measures horizontal separation from the volcano at zero depth. These guides do not indicate a physical connection.';
    if(event.volcano)find('footer > details p').textContent+=' The triangle marks the source coordinates on the sampled terrain. The grid may smooth the summit. Replay adds earthquakes by catalog time within the cut. Equal time steps on screen can span different real intervals. The volcano report stays fixed. Nearby earthquakes do not establish a volcanic cause.';
    if(context?.pair)find('footer > details p').textContent+=' Amber and cyan mark the original EMSC and USGS locations in this local projection. The line compares reported positions. It does not represent a route or establish event identity.';
    if(fault)find('footer > details p').textContent+=' Projection adapted from GEM, Styron & Pagani (2020), 2021-06-24 revision, CC BY-SA 4.0. The white trace is assumed at datum. Each segment dips independently toward the indicated side between the preferred seismicity limits. Bends may leave gaps or overlaps. Distances use the full model, including hidden panels. Proximity cannot identify a causative fault.'+(fault.omitted?' Segments without a clear dip side omitted: '+fault.omitted+'.':'');
@@ -398,6 +398,36 @@ function drawBlock({view,find,event,nearby,heights,plan,signal,context,cutoff,sl
  const picker=find('.terrain-picker'),readout=find('.terrain-picked');
  const ring=new THREE.Mesh(new THREE.RingGeometry(7,9,40),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,depthTest:false,depthWrite:false,side:THREE.DoubleSide}));
  ring.renderOrder=7;ring.visible=false;scene.add(ring);
+ // Measure at zero depth so exaggerated relief cannot stretch the horizontal leg.
+ let ruler,offsetTag,depthTag;
+ if(volcano){
+   const geometry=new THREE.BufferGeometry().setFromPoints([source,new THREE.Vector3(),new THREE.Vector3()]);
+   ruler=new THREE.Line(geometry,new THREE.LineDashedMaterial({color:0x69edff,transparent:true,depthTest:false,depthWrite:false}));
+   ruler.visible=false;ruler.renderOrder=4;scene.add(ruler);
+   offsetTag=document.createElement('div');offsetTag.className='origin-delta site-offset';
+   depthTag=document.createElement('div');depthTag.className='origin-delta site-depth';
+   offsetTag.hidden=depthTag.hidden=true;view.append(offsetTag,depthTag);
+ }
+ function projectRuler(w,h){
+   ruler.visible=ring.visible&&marker.visible;
+   offsetTag.hidden=depthTag.hidden=true;
+   if(!ring.visible)return;
+   const screen=v=>{
+     const p=v.project(camera);
+     return new THREE.Vector2((p.x+1)*w/2,(1-p.y)*h/2);
+   };
+   const zero=screen(new THREE.Vector3()),end=screen(ring.position.clone());
+   const elbow=screen(new THREE.Vector3(ring.position.x,0,ring.position.z));
+   function place(tag,a,b,dx,dy){
+     const x=(a.x+b.x)/2+dx,y=(a.y+b.y)/2+dy;
+     if(a.distanceTo(b)<54||x<55||x>w-55||y<32||y>h-28)return;
+     tag.style.left=x+'px';tag.style.top=y+'px';tag.hidden=false;
+     return {x,y};
+   }
+   const offset=ruler.visible&&place(offsetTag,zero,elbow,0,-21);
+   const depth=place(depthTag,elbow,end,elbow.x>w/2?-53:53,0);
+   if(offset&&depth&&Math.abs(offset.x-depth.x)<104&&Math.abs(offset.y-depth.y)<32)depthTag.hidden=true;
+ }
  function render(){
    const w=view.clientWidth,h=view.clientHeight;if(!w||!h)return;
    halo.quaternion.copy(camera.quaternion);
@@ -434,6 +464,7 @@ function drawBlock({view,find,event,nearby,heights,plan,signal,context,cutoff,sl
      const point=ring.position.clone().project(camera);
      readout.classList.toggle('outside',Math.max(Math.abs(point.x),Math.abs(point.y))>1);
    }
+   if(ruler)projectRuler(w,h);
    renderer.render(scene,camera);
    presentDisplay(renderer);
    const p=source.clone().project(camera);
@@ -598,6 +629,14 @@ function drawBlock({view,find,event,nearby,heights,plan,signal,context,cutoff,sl
    if(hit){
      const {x,z,row}=hit;
      ring.position.set(x,-row.depth,z);
+     if(ruler){
+       const km=Math.hypot(x,z),attr=ruler.geometry.attributes.position;
+       attr.setXYZ(0,0,source.y,0);attr.setXYZ(2,x,0,z);attr.needsUpdate=true;
+       ruler.geometry.computeBoundingSphere();ruler.computeLineDistances();
+       ruler.material.dashSize=ruler.material.gapSize=Math.max(.05,km/36);
+       offsetTag.textContent=km.toFixed(1)+' km offset';
+       depthTag.textContent=row.depth.toFixed(1)+' km depth';
+     }
      const title=document.createElement('strong');
      title.textContent=format(row)+' · '+(projection?projection.distance(ring.position).toFixed(1)+' km to full model':Math.hypot(x,z).toFixed(1)+(volcano?' km from site':' km from center'));
      title.style.color=dotColor(row);
@@ -760,18 +799,24 @@ function drawBlock({view,find,event,nearby,heights,plan,signal,context,cutoff,sl
  let flight=0;
  function cancelFlight(){cancelAnimationFrame(flight);flight=0;}
  controls.addEventListener('start',cancelFlight);
- function faceOrigin(hit){
+ function faceOrigin(hit,showSite=false){
    facing=true;
    const start=performance.now(),from=controls.target.clone(),zoom=camera.zoom;
    const offset=new THREE.Spherical().setFromVector3(camera.position.clone().sub(from));
    const target=new THREE.Vector3(hit.x,-hit.row.depth*.5,hit.z);
-   const span=Math.max(width*.24,Math.abs(hit.row.depth)*.8+width*.1);
+   let theta=0,span=Math.max(width*.24,Math.abs(hit.row.depth)*.8+width*.1);
+   if(showSite){
+     target.set(hit.x/2,(source.y-hit.row.depth)/2,hit.z/2);
+     const angle=Math.atan2(-hit.z,hit.x);
+     theta=Math.abs(angle)>Math.PI/2?angle-Math.sign(angle)*Math.PI:angle;
+     span=Math.max(span,Math.hypot(hit.x,hit.z)*.7+width*.08,Math.abs(source.y+hit.row.depth)*.8);
+   }
    const endZoom=THREE.MathUtils.clamp(Math.min(camera.top,camera.right)/span,.7,3);
    function move(now){
      const t=reduced||scientific?1:THREE.MathUtils.smootherstep(now-start,0,740);
      controls.target.lerpVectors(from,target,t);
      camera.position.setFromSphericalCoords(offset.radius,THREE.MathUtils.lerp(offset.phi,1.32,t),
-       offset.theta*(1-t)).add(controls.target);
+       THREE.MathUtils.lerp(offset.theta,theta,t)).add(controls.target);
      camera.zoom=THREE.MathUtils.lerp(zoom,endZoom,t);
      camera.updateProjectionMatrix();controls.update();
      flight=t<1?requestAnimationFrame(move):0;
@@ -850,7 +895,14 @@ function drawBlock({view,find,event,nearby,heights,plan,signal,context,cutoff,sl
    if(index>=0)showTime(index);
  }
  if(context?.selectedId){
-   pick(points.findIndex(p=>p.row.id===context.selectedId));render();
+   const index=points.findIndex(p=>p.row.id===context.selectedId);
+   pick(index);
+   if(volcano&&context.cutToSite&&index>=0){
+     const hit=points[index];
+     slider.value=Math.max(mid+1,terrainCutRow(plan,hit.z));
+     slice();
+     faceOrigin(hit,true);
+   }else render();
  }
  return ()=>{
    stop();observer.disconnect();controls.dispose();crust.dispose();

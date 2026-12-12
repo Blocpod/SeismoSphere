@@ -361,6 +361,12 @@ Open **Live events → Volcanoes**, choose a site and select **Activity history*
 
 Choose **3D depths** to open the 104 km square outlined on Earth. The local terrain view keeps the earthquake cutoff at the selected receipt. An older NASA location can appear in a later receipt. The two dates are shown separately.
 
+**Ask about this replay** lets you question the selected record with local AI or Astra through ChatGPT. Choose **Recorded facts** to inspect the archive without running a model. SeismoSphere applies the same time window, search and magnitude or depth filters as the globe. Each answer includes the source date, receipt time and matching earthquake count where available.
+
+Choose **View strongest in 3D** to fly to the largest matching earthquake. The cyan guide measures horizontal separation from the volcano. Amber shows catalog depth. The terrain height control leaves both measurements unchanged. Nearby earthquakes alone cannot establish a volcanic cause.
+
+![Kīlauea replay in the terrain inspector with separate horizontal and depth measurements](docs/images/kilauea-replay-depth.png)
+
 | Archived NASA location | Terrain at the same earthquake cutoff |
 | --- | --- |
 | ![Karangtang volcano on the replay timeline with a violet NASA marker and the terrain outline](docs/images/nasa-volcano-replay.png) | ![Karangtang in the 104 km terrain viewer with the point date and receipt time](docs/images/nasa-volcano-terrain.png) |

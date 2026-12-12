@@ -39,7 +39,10 @@ for(const phone of [false,true]){
    };
   });
   await page.waitForFunction(()=>window.earth?.points&&earth.nasaVolcanoes.eligible()&&!document.querySelector('#refresh').disabled,null,{timeout:90000});
-  const site=await page.evaluate(()=>earth.nasaVolcanoes.displayed.find(v=>v.number));
+  if(process.argv.includes('--kilauea'))await page.evaluate(()=>{
+   const select=earth.nasaVolcanoes.period;select.value='0';select.dispatchEvent(new Event('change'));
+  });
+  const site=await page.evaluate(kilauea=>earth.nasaVolcanoes.displayed.find(v=>kilauea?v.number==='332010':v.number),process.argv.includes('--kilauea'));
   assert.ok(site);
   const history=await api('volcano-history?number='+site.number);
   const item=history.entries.find(e=>e.source==='NASA'&&e.eventId===site.id);
@@ -54,7 +57,7 @@ for(const phone of [false,true]){
   await directory.locator('[data-kind=nasa]').first().click();
   await directory.locator('[data-history]').click();
   const d=page.locator('#volcano-history'),card=d.locator('[data-kind=point]').filter({hasText:site.id}).first();
-  await card.waitFor();
+  await card.waitFor({timeout:45000});
   await d.locator('[data-filter=point]').click();
   assert.equal(await d.locator('[data-kind=report]').count(),0);
   await d.locator('[data-filter=all]').click();
@@ -64,6 +67,8 @@ for(const phone of [false,true]){
   const panel=page.locator('#volcano-replay');
   await panel.waitFor({timeout:60000});
   await page.waitForFunction(()=>!earth.targetCamera);
+  await page.waitForFunction(()=>earth.relief.regional.uniforms.regionalMix.value>.95||earth.relief.regional.failed);
+  assert.ok(await page.evaluate(()=>!earth.relief.regional.failed));
   const observation=()=>page.evaluate(()=>earth.selectionGroup.children.find(c=>c.userData.volcanoObservation)?.userData.volcanoObservation);
   assert.deepEqual(await observation(),item);
   assert.equal(await page.evaluate(()=>earth.asOf),item.at);
@@ -89,10 +94,39 @@ for(const phone of [false,true]){
   });
   assert.ok(fit.extent<.001&&(!phone||fit.bottom<fit.sheet),JSON.stringify(fit));
   await page.screenshot({path:'artifacts/volcano-history-'+name+'.png',scale:'css'});
-  await page.locator('#selection .receipt-depth').click();
+  if(!phone){
+   // Exercise the global question bar without invoking either paid or local inference.
+   await page.route('**/api/chat',async route=>{
+    const body=route.request().postDataJSON();
+    await route.continue({postData:JSON.stringify({...body,brain:'rules'})});
+   },{times:1});
+   await page.fill('#command-input','Which observation is selected here?');
+   await page.press('#command-input','Enter');
+   await page.locator('#chat-messages .chat-message').last().filter({hasText:item.name}).waitFor();
+   await page.click('#chat-close');
+  }
+  const copilot=panel.locator('.receipt-copilot');
+  await copilot.locator('summary').click();
+  await copilot.locator('select').selectOption('rules');
+  const response=page.waitForResponse(r=>r.url().endsWith('/api/chat'));
+  await copilot.locator('button[type=submit]').click();
+  const facts=await (await response).json();
+  assert.equal(facts.volcanoReference?.asOf,item.at,JSON.stringify(facts));
+  assert.deepEqual(facts.actions,[]);
+  if(process.argv.includes('--kilauea'))assert.ok(facts.strongestId);
+  await copilot.locator('section strong').waitFor();
+  assert.ok(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+  if(facts.strongestId)await copilot.locator('section button').click();
+  else await page.locator('#selection .receipt-depth').click();
   const terrain=page.locator('#terrain-inspector');
   await terrain.locator('.terrain-loading[hidden]').waitFor({state:'attached',timeout:30000});
   assert.match(await terrain.locator('.terrain-report').textContent(),/NASA/);
+  if(facts.strongestId){
+   assert.ok((await terrain.locator('.terrain-picked').textContent()).includes(facts.strongestId));
+   await terrain.locator('.site-offset').waitFor();
+   await page.waitForTimeout(800);
+   console.log(name,facts.strongestId,'3D offset',await terrain.locator('.site-offset').textContent());
+  }
   await page.screenshot({path:'artifacts/volcano-receipt-terrain-'+name+'.png',scale:'css'});
   assert.ok((await terrain.locator('.terrain-summary').textContent()).includes(new Date(item.at).toISOString().slice(0,16).replace('T',' ')));
   await page.keyboard.press('Escape');
@@ -107,6 +141,10 @@ for(const phone of [false,true]){
   await page.waitForFunction(()=>!document.body.classList.contains('replaying')&&earth.nasaVolcanoes.eligible()&&!earth.selectionGroup.children.some(c=>c.userData.volcanoObservation));
   assert.deepEqual(errors,[]);
   console.log(name,item.eventId,'verified download, replay, terrain and rewind to',previous.source,previous.at);
- }catch(error){console.log(name,error.message);throw error;}
+ }catch(error){
+  const page=browser.contexts()[0]?.pages()[0];
+  if(page)await page.screenshot({path:'artifacts/volcano-check-error-'+name+'.png',scale:'css'});
+  console.log(name,error.message);throw error;
+ }
  finally{await browser.close();}
 }
