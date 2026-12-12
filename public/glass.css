@@ -1618,3 +1618,18 @@ html[data-render-style=scientific] #workspace:has(#section-configure) .section-l
  .activity-legend .terrain-key:not([hidden]){font-size:11px;gap:3px 8px}
  #terrain-inspector.activity-terrain .terrain-view{height:34dvh;min-height:210px}
 }
+
+.terrain-sun:not([hidden]){position:absolute;right:14px;top:65px;display:grid;place-items:center;width:44px;height:44px;border:1px solid #ffc47775;border-radius:50%;padding:0;background:linear-gradient(145deg,#463428dd,#07192fee 73%);color:#ffd593;box-shadow:inset 0 1px 4px #ffedbe29,0 4px 15px #0004}
+.terrain-sun:is(:hover,[aria-expanded=true]){background:#473523;color:#fff3ca;border-color:#ffd590;box-shadow:0 0 14px #ffae4e38}
+.terrain-light:not([hidden]){display:grid;align-items:center;grid-template-columns:auto 1fr 1fr auto;gap:0 22px;padding:4px 12px;margin:0 0 9px;border:1px solid #ffcf8338;border-radius:14px;background:linear-gradient(115deg,#ffb65b13,#19385845)}
+.terrain-light strong,.terrain-light output{color:#ffd290;font-variant-numeric:tabular-nums}
+.terrain-light label{display:grid;align-items:center;grid-template-columns:55px 1fr 35px;gap:6px;margin:0;color:#d7edff;font-size:13px}
+.terrain-light input{height:44px;min-width:0;width:100%;margin:0;accent-color:#ffbd6b}
+.terrain-light output{text-align:right}
+.terrain-light .secondary{min-height:44px;min-width:72px;color:#ffdc9e;border-color:#ffcf8352}
+@media(max-width:780px){
+ .terrain-light:not([hidden]){grid-template-columns:1fr auto;padding:4px 10px;gap:0 8px}
+ .terrain-light label{grid-column:1/-1}
+ .terrain-light button{grid-area:1/2}
+ .terrain-light:has(button[hidden]) strong{grid-column:1/-1}
+}

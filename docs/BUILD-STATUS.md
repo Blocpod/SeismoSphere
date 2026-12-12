@@ -6,6 +6,12 @@ The goal remains active. Do not describe this research build as the complete six
 
 ## Verified implementation
 
+### Local terrain lighting
+
+The cinematic local terrain shader samples the same ETOPO grid as the mesh. It approximates directional shadows with 28 samples out to about 67 mesh intervals and adds local shading from eight directions. Both respect the current cut and height multiplier. The half-precision elevation texture serves lighting only. The 100 m and 500 m contours follow unscaled elevations. Shadows are illustrative, including on exposed seafloor. Scientific mode keeps the unlit elevation colors and reduced motion leaves manual lighting controls available.
+
+`node scripts/terrain-light-check.mjs` compares a flat receiver under a ridge shadow, after cutting the ridge away, and after reversing the light. It also compares composite screenshots of Mount Rainier, confirms the retained elevation label and checks orbit, pause, reset, reduced motion and scientific mode on desktop Edge and 320 px WebKit.
+
 ### Live activity monitoring
 
 The Live events pulse control compares all 2° USGS cells at the current catalog cutoff. The default 24-hour interval, five-event minimum and doubling criterion are descriptive product choices. They are independent of the retained 20 analysis bins, the Dutchsinse model and the live deep-source preference. Counts use origin times in consecutive windows open on the left and closed on the right. Time and depth coloring, the timeline, the picker and the downloaded activity record use the same selected cell.

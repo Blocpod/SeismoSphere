@@ -16,6 +16,12 @@ Use **Fly to…** to center the Americas, a region or a tectonic plate while kee
 
 You can also type **Fly to the Americas** or **Focus on the Pacific Plate** in the command bar. Use **Show the deepest earthquake**, **Show the strongest earthquake** or **Show the latest earthquake** to inspect a matching observation in the filtered catalog. These controls run locally without an AI request.
 
+### Explore local relief under moving light
+
+Open **Explore 3D terrain** and select the sun below the compass. Lower **Altitude** to bring out shallow ridges, then choose **Orbit** to see how shadows change as the light circles the terrain. Use **Cutaway** to remove part of the block and its shadows. The light is illustrative. Elevations come from NOAA ETOPO 2022 and earthquake depths stay at true scale.
+
+![Mount Rainier and the Cascades with adjustable lighting and 5× terrain height](docs/images/terrain-light.png)
+
 ### Compare a deep earthquake with a subducting plate
 
 Select an earthquake, open **Explore 3D terrain** and switch on **Slab2**. Rotate the block or use **Sweep** to follow the gold edge where the cut crosses the modeled plate. Pick another earthquake to compare depths at its location. Where regional grids overlap, use the menu beneath the cut slider to choose a model.

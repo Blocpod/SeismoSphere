@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {terrainSlab} from './terrain-slab.js';
-import {clusterSurface,clusterMeans,clusterMaterial,clusterPlot} from './swarm-view.js';
+import {terrainLight} from './terrain-light.js';
+import {clusterMeans,clusterMaterial,clusterPlot} from './swarm-view.js';
 import {resizeDisplay,presentDisplay} from './webgl-display.js';
 import {OrbitControls} from '/vendor/OrbitControls.js';
 import {regionalManifest,loadTiles} from './regional-grid.js';
@@ -27,11 +28,22 @@ const html=`
    <div class="terrain-loading" role="status"></div>
    <div class="terrain-source"><b></b><span></span></div>
    <span class="terrain-north">N</span>
+   <button class="terrain-sun" type="button" data-light aria-label="Terrain lighting" title="Terrain lighting" aria-controls="terrain-light" aria-expanded="false" hidden>
+    <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" aria-hidden="true">
+     <circle cx="12" cy="12" r="5"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/>
+    </svg>
+   </button>
    <div class="terrain-scale"></div>
    <div class="terrain-help">Drag to rotate · pinch or scroll to zoom</div>
    <select class="terrain-picker" aria-label="Inspect a nearby earthquake" hidden></select>
  </div>
  <footer>
+ <section class="terrain-light" id="terrain-light" aria-label="Illustrative terrain lighting" hidden>
+  <strong>Studio light</strong>
+  <label>Azimuth<input data-bearing type="range" min="0" max="359" aria-label="Light azimuth clockwise from north"><output></output></label>
+  <label>Altitude<input data-angle type="range" min="4" max="85" aria-label="Light angle above horizon"><output></output></label>
+  <button type="button" class="secondary" data-orbit-light aria-pressed="false">Orbit</button>
+ </section>
  <section class="origin-panel" hidden>
    <div><button class="secondary" data-origin disabled>Location errors</button>
    <button class="secondary" data-origin-zoom hidden>Zoom to source</button>
@@ -143,7 +155,8 @@ export function openTerrain(earth,event,events,cutoff,context){
    signal.throwIfAborted();
    if(plan.interpolate)for(let i=0;i<heights.length;i++)heights[i]=Math.round(heights[i]);
    const received=Date.parse(manifest.receivedAt)>cutoff?' This terrain reference was received after the displayed catalog cutoff.':'';
-   find('footer > details p').textContent=`NOAA ETOPO 2022 · 1′ cells${plan.interpolate?", bilinearly interpolated":""}, rounded to metres relative to EGM2008. Local azimuthal equidistant projection, ${plan.spacing.toFixed(2)} km between mesh vertices. The exposed surface includes seafloor. Zero is a shared visual reference. Catalog depth may use a different datum. Crust displays static one-degree CRUST1.0 averages. Each column stops at the visible terrain. Gaps above the model retain the depth grid. Terrain exaggeration moves only the top, so compare layers at 1×. ${(context?.overlap||context?.activity)?(context.overlap??context.activity).method+' Dots are sized by magnitude. The chart follows the cut. The dashed line connects the selection to zero depth. Catalog cutoff':event.cluster?'All cluster members from the retained 2° bin are included before list filters. Dots are sized by magnitude. A dashed line joins a selected origin to zero depth. Cinematic contours use 100 m and 500 m elevation intervals, fading where crowded. The chart uses actual UTC spacing and follows the cut. Counts and means describe the whole window. Diamonds compare equal-duration halves, not a tracked rupture. Analysis cutoff':'Nearby points follow the active filters at'} ${new Date(cutoff).toISOString()}.${received}`;
+   find('footer > details p').textContent=`NOAA ETOPO 2022 · 1′ cells${plan.interpolate?", bilinearly interpolated":""}, rounded to metres relative to EGM2008. Local azimuthal equidistant projection, ${plan.spacing.toFixed(2)} km between mesh vertices. The exposed surface includes seafloor. Zero is a shared visual reference. Catalog depth may use a different datum. Crust displays static one-degree CRUST1.0 averages. Each column stops at the visible terrain. Gaps above the model retain the depth grid. Terrain exaggeration moves only the top, so compare layers at 1×. ${(context?.overlap||context?.activity)?(context.overlap??context.activity).method+' Dots are sized by magnitude. The chart follows the cut. The dashed line connects the selection to zero depth. Catalog cutoff':event.cluster?'All cluster members from the retained 2° bin are included before list filters. Dots are sized by magnitude. A dashed line joins a selected origin to zero depth. The chart uses actual UTC spacing and follows the cut. Counts and means describe the whole window. Diamonds compare equal-duration halves, not a tracked rupture. Analysis cutoff':'Nearby points follow the active filters at'} ${new Date(cutoff).toISOString()}.${received}`;
+   if(!earth.scientific)find('footer > details p').textContent+=' Studio light is illustrative. Azimuth runs clockwise from local north. Shadows approximate relief within the visible cut at the displayed terrain height, including exposed seafloor. Contours follow the original elevations at 100 m and 500 m intervals and fade where crowded.';
    if(event.volcano)find('footer > details p').textContent+=' The triangle marks the source coordinates on the sampled terrain. The grid may smooth the summit. Replay adds earthquakes by catalog time within the cut. Equal time steps on screen can span different real intervals. The volcano report stays fixed. Nearby earthquakes do not establish a volcanic cause.';
    if(context?.pair)find('footer > details p').textContent+=' Amber and cyan mark the original EMSC and USGS locations in this local projection. The line compares reported positions. It does not represent a route or establish event identity.';
    if(fault)find('footer > details p').textContent+=' Projection adapted from GEM, Styron & Pagani (2020), 2021-06-24 revision, CC BY-SA 4.0. The white trace is assumed at datum. Each segment dips independently toward the indicated side between the preferred seismicity limits. Bends may leave gaps or overlaps. Distances use the full model, including hidden panels. Proximity cannot identify a causative fault.'+(fault.omitted?' Segments without a clear dip side omitted: '+fault.omitted+'.':'');
@@ -276,9 +289,6 @@ function drawBlock({view,find,event,nearby,heights,plan,signal,context,cutoff,sl
    camera.zoom=1;camera.updateProjectionMatrix();controls.update();
  }
  home();
- const light=new THREE.DirectionalLight(0xffefd6,2.75);
- light.position.set(-1,.82,-.64);
- scene.add(light,new THREE.HemisphereLight(0xbbddff,0x7684a4,1.45));
  const terrain=new THREE.BufferGeometry(),positions=new THREE.BufferAttribute(new Float32Array(heights.length*3),3);
  const colors=new THREE.BufferAttribute(new Float32Array(heights.length*3),3),indices=[];
  const stops=[[-11000,0x071729],[-4800,0x13466a],[-1500,0x167b9b],[-1,0x50d9db],[0,0x358771],[800,0x8eb88c],[2300,0xd8ac74],[4400,0xab8779],[6000,0xe3eaff],[8900,0xffffff]].map(([h,c])=>[h,new THREE.Color(c)]);
@@ -296,8 +306,8 @@ function drawBlock({view,find,event,nearby,heights,plan,signal,context,cutoff,sl
    if(col<steps&&row<steps)indices.push(i,i+stride,i+1,i+1,i+stride,i+stride+1);
  }
  terrain.setIndex(indices);terrain.setAttribute('position',positions);terrain.setAttribute('color',colors);
- const top=new THREE.Mesh(terrain,cluster&&!scientific?clusterSurface(terrain,heights):scientific?new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide}):
-   new THREE.MeshStandardMaterial({vertexColors:true,roughness:.93,side:THREE.DoubleSide}));
+ const lighting=scientific?null:terrainLight({terrain,plan,heights,cluster,find,render,reduced,signal});
+ const top=new THREE.Mesh(terrain,lighting?.material??new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide}));
  scene.add(top);
  const sides=new THREE.Group();scene.add(sides);
  const wallMaterial=cutFaceMaterial(plan.frame,bottom);
@@ -659,6 +669,7 @@ function drawBlock({view,find,event,nearby,heights,plan,signal,context,cutoff,sl
    distance.textContent=position;
    slider.setAttribute('aria-valuetext',position);
    cut.setAttribute('aria-pressed',String(rows!==steps));
+   lighting?.cut(rows,Number(scale.value));
    terrain.setDrawRange(0,rows*steps*6);
    front(rows*stride,1,steps);west(0,stride,rows);east(steps,stride,rows);
    crust.move(z,rows);slab?.move(z);
@@ -803,7 +814,7 @@ function drawBlock({view,find,event,nearby,heights,plan,signal,context,cutoff,sl
    camera.zoom=THREE.MathUtils.clamp(span*.95/Math.max(delta.length(),.05),1,controls.maxZoom);
    camera.updateProjectionMatrix();controls.update();slice();
  };
- find('[data-home]').onclick=()=>{stop();pick(-1);crust.reset();slab?.reset();slider.value=initialRow;scale.value=initialGain;home();rebuild();};
+ find('[data-home]').onclick=()=>{stop();pick(-1);crust.reset();slab?.reset();lighting?.reset();slider.value=initialRow;scale.value=initialGain;home();rebuild();};
  canvas.onkeydown=e=>{
    if(e.key==='Home'){e.preventDefault();home();render();return;}
    if(!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','+','=','-'].includes(e.key))return;
