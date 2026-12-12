@@ -59,6 +59,36 @@ test('indexed grid preserves all independent parallels and meridians',()=>{
    assert.ok(a.angleTo(b)<=2*Math.PI/180+1e-6);
  }
 });
+test('adaptive shadows respond to sustained motion and restore after a pause or opt-out',()=>{
+ const transitions=[];
+ const earth=Object.assign(Object.create(Earth.prototype),{
+   adaptiveMotion:true,container:{ownerDocument:{body:{classList:{toggle:(...args)=>transitions.push(args)}}}}
+ });
+ for(let i=0;i<10;i++)earth.updateMotion(i*250,false);
+ for(let i=0;i<10;i++)earth.updateMotion(3000+i*16,true);
+ assert.deepEqual(transitions,[]);
+ for(let i=0;i<8;i++)earth.updateMotion(3200+i*50,true);
+ earth.updateMotion(3700,false);
+ assert.deepEqual(transitions,[['orbit-glass',true]]);
+ earth.updateMotion(3750,false);
+ for(let i=0;i<8;i++)earth.updateMotion(4000+i*50,true);
+ earth.adaptiveMotion=false;
+ earth.updateMotion(4400,true);
+ assert.deepEqual(transitions.map(t=>t[1]),[true,false,true,false]);
+});
+test('camera inertia decays equally over one second at different display rates',()=>{
+ for(const hz of [15,30,60,120]){
+   let pending=1;
+   const controls={enableDamping:true,dampingFactor:.055,update(){pending*=1-this.dampingFactor;return true;}};
+   const earth=Object.assign(Object.create(Earth.prototype),{
+     controls,lastOrbitTick:0,renderer:{render(){}},updateGlobeLabels(){},updateWatchDisplay(){},
+     pathGroup:new THREE.Group(),forecastGroup:new THREE.Group()
+   });
+   for(let i=1;i<=hz;i++)earth.animate(i*1000/hz);
+   assert.ok(Math.abs(pending-.945**60)<1e-10);
+   assert.equal(controls.dampingFactor,.055);
+ }
+});
 test('idle drawing follows elapsed time while gestures, recording and XR stay responsive',()=>{
  let draws=0,updates=0,captures=0,xr=0,delta;
  const earth=Object.assign(Object.create(Earth.prototype),{
@@ -1006,12 +1036,12 @@ test('plate labels follow camera, projection and layer changes while idle frames
  const el={hidden:true,style:{}},coordinates={textContent:''};
  const earth=Object.assign(Object.create(Earth.prototype),{camera,container:{clientWidth:400,clientHeight:400},plates:{visible:true},labelPoints:[{el,p:new THREE.Vector3(0,0,1.014)}],coordinates});
  earth.updateGlobeLabels();
- assert.equal(el.hidden,false);assert.equal(el.style.left,'200px');
+ assert.equal(el.hidden,false);assert.equal(el.style.transform,'translate3d(200px,200px,0) translate(-50%,-50%)');
  assert.match(coordinates.textContent,/-90.0° LON/);
  let writes=0;el.style=new Proxy(el.style,{set(target,key,value){writes++;return Reflect.set(target,key,value);}});
  earth.updateGlobeLabels();assert.equal(writes,0);
  camera.setViewOffset(400,400,20,0,400,400);
- earth.updateGlobeLabels();assert.ok(writes>0);assert.notEqual(el.style.left,'200px');
+ earth.updateGlobeLabels();assert.ok(writes>0);assert.ok(Math.abs(parseFloat(el.style.transform.split('(')[1])-180)<1e-9);
  earth.xray=true;earth.updateGlobeLabels();assert.equal(el.hidden,true);
  earth.xray=false;earth.updateGlobeLabels();assert.equal(el.hidden,false);
  camera.position.set(4,0,0);camera.lookAt(0,0,0);camera.updateMatrixWorld();

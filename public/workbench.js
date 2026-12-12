@@ -3,7 +3,7 @@ import {setupEventPreview} from './event-preview.js';
 import {SurfaceMarkers,eventDestinations} from './surface-markers.js';
 export function setupWorkbench(earth){
   const toolbar=document.querySelector('.globe-toolbar');if(!earth){toolbar.querySelectorAll('button').forEach(b=>b.disabled=true);return;}
-  const groups={layers:[['Earth & observations',['event-depth-toggle','twilight-toggle','sunlight-toggle','clouds-toggle','relief-open','plates-toggle','plate-labels-toggle','slabs-toggle','slab-surfaces-open','lithosphere-open','mantle-open','section-toggle','faults-open','cratons-open','gnss-open','instruments-open','mechanisms-open','volcanoes-open','volcano-activity-open','weekly-volcanoes-open','nasa-volcanoes-open']],['Calculated stress',['stress-open']],['Experimental hypotheses',['paths-toggle','field-toggle','watches-toggle','field-inspect']]],tools:[['Explore',['routes-open','pacific-view','orbit-toggle','sound-toggle','sound-settings','flight-open','spatial-view-open']],['Inspect & export',['section-tools','figure-open','recording-open']]]};
+  const groups={layers:[['Earth & observations',['event-depth-toggle','twilight-toggle','sunlight-toggle','clouds-toggle','adaptive-toggle','relief-open','plates-toggle','plate-labels-toggle','slabs-toggle','slab-surfaces-open','lithosphere-open','mantle-open','section-toggle','faults-open','cratons-open','gnss-open','instruments-open','mechanisms-open','volcanoes-open','volcano-activity-open','weekly-volcanoes-open','nasa-volcanoes-open']],['Calculated stress',['stress-open']],['Experimental hypotheses',['paths-toggle','field-toggle','watches-toggle','field-inspect']]],tools:[['Explore',['routes-open','pacific-view','orbit-toggle','sound-toggle','sound-settings','flight-open','spatial-view-open']],['Inspect & export',['section-tools','figure-open','recording-open']]]};
   const descriptions={'event-depth-toggle':'Switch from magnitude to depth colors. Scientific, X-ray and sections always use depth.','twilight-toggle':'Keep day and night in view as you orbit. Illustrative lighting. Turn both lights off for fixed studio lighting.','sunlight-toggle':'Estimate the Sun’s position at the displayed UTC time. Replaces twilight.','clouds-toggle':'Illustrative cloud cover and shadows. Hidden in X-ray and sections.','lithosphere-open':'LITHO1.0 mantle lid and asthenosphere boundaries','stress-open':'Source-verified static stress samples; explicit receiver assumptions, not forecasts','routes-open':'Edit explicit directed paths, provenance and immutable revisions','plate-labels-toggle':'Names on visible plate surfaces, independent of boundary traces','spatial-view-open':'Live Earth in a WebXR headset or placed in AR','nasa-volcanoes-open':'NASA EONET open event tracker. Violet marks dated locations.','weekly-volcanoes-open':'Dated Smithsonian global reports with original source receipts','volcano-activity-open':'USGS ground alerts and aviation codes, refreshed every 15 minutes','slab-surfaces-open':'Published depth grids, uncertainty and overturned nodes','relief-open':'NOAA land elevation and submerged relief','plates-toggle':'Pink for tagged subduction, blue for other PB2002 traces','slabs-toggle':'Published Slab2 depth contours','section-toggle':'Open the Earth at true depth','faults-open':'GEM mapped surface traces','cratons-open':'Archean basement and reworked region boundaries','gnss-open':'Published frame-dependent station velocities','instruments-open':'Station epochs and archived recordings','mechanisms-open':'Published tensors and nodal planes','volcanoes-open':'Smithsonian Holocene reference','paths-toggle':'Illustrative model corridors','field-inspect':'Sample draft intensity, compare contributors and change the 3D display.','field-toggle':'Unitless field weighted by watch scores. Scientific view marks intensity 0.25, 0.50 and 0.75 from outer to inner around an isolated peak.','watches-toggle':'Experimental watch envelopes','pacific-view':'Focus the Pacific basin','orbit-toggle':'Automatic camera rotation','sound-toggle':'Camera-relative, age-weighted catalog tones','sound-settings':'Volume, spatial audio and catalog sequences','flight-open':'Step through a selected model path','section-tools':'Configure, inspect and export a section','figure-open':'PNG, SVG and matching evidence','recording-open':'Camera clips with source evidence'};
   const watches=document.createElement('button');watches.id='watches-toggle';watches.innerHTML='◇ <span>Watch volumes</span>';watches.setAttribute('aria-pressed',String(earth.forecastGroup.visible));watches.onclick=()=>{earth.forecastGroup.visible=!earth.forecastGroup.visible;sync();};toolbar.append(watches);
   descriptions['mantle-open']='Fly between LITHO1.0 boundaries at true depth. Start above the selected event or under the center of the globe.';
@@ -45,6 +45,22 @@ export function setupWorkbench(earth){
     };
     refresh();
   }
+  const adaptive=document.createElement('button');
+  adaptive.id='adaptive-toggle';
+  adaptive.innerHTML='◈ <span>Adaptive motion</span>';
+  descriptions[adaptive.id]='Lighten panel shadows during slow camera moves. Earth stays at full resolution.';
+  const syncAdaptive=()=>{
+    adaptive.classList.toggle('active',earth.adaptiveMotion);
+    adaptive.setAttribute('aria-pressed',String(earth.adaptiveMotion));
+  };
+  adaptive.onclick=()=>{
+    earth.adaptiveMotion=!earth.adaptiveMotion;
+    try{localStorage.setItem('seismosphere-adaptive',earth.adaptiveMotion?'on':'off');}catch{}
+    syncAdaptive();
+    earth.needsFrame=true;
+  };
+  syncAdaptive();
+  toolbar.append(adaptive);
   const depth=document.createElement('button');
   depth.id='event-depth-toggle';
   depth.innerHTML='◉ <span>Color by depth</span>';
@@ -82,11 +98,32 @@ export function setupWorkbench(earth){
   for(const [name,sections]of Object.entries(groups)){
     const button=document.createElement('button');button.id=name+'-open';button.setAttribute('popovertarget',name+'-panel');button.setAttribute('aria-label',name==='layers'?'Earth layers':'Earth tools');button.innerHTML=`<svg class="orbit-icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-${name}"/></svg> <span>${name==='layers'?'Layers':'Tools'}</span>`;
     const panel=document.createElement('section');panel.id=name+'-panel';panel.className='workbench-panel';panel.setAttribute('popover','auto');panel.setAttribute('aria-labelledby',name+'-heading');panel.innerHTML=`<header class="workbench-heading"><div><span class="eyebrow">YOUR EARTH WORKSPACE</span><h2 id="${name}-heading">${name==='layers'?'Layers & sources':'Explore & export'}</h2></div><button class="icon-btn" aria-label="Close ${name}" popovertarget="${name}-panel" popovertargetaction="hide">×</button></header><div class="workbench-body"></div>`;
-    const body=panel.querySelector('.workbench-body');for(const [title,ids]of sections){const section=document.createElement('section');section.className='workbench-section';const heading=document.createElement('h3');heading.textContent=title;section.append(heading);const grid=document.createElement('div');grid.className='workbench-grid';section.append(grid);for(const id of ids){const control=controls.get(id);if(!control)continue;const row=document.createElement('div');row.className='workbench-control';const note=document.createElement('small');note.id=id+'-description';note.textContent=descriptions[id];control.setAttribute('aria-describedby',note.id);control.classList.add('workbench-action');if(!['event-depth-toggle','magnitude-labels-toggle','twilight-toggle','sunlight-toggle','clouds-toggle','ultra-toggle','plates-toggle','plate-labels-toggle','slabs-toggle','section-toggle','paths-toggle','path-network-toggle','field-toggle','watches-toggle','orbit-toggle','sound-toggle'].includes(id))control.dataset.workbenchClose='true';row.append(control,note);grid.append(row);}body.append(section);}
+    const body=panel.querySelector('.workbench-body');for(const [title,ids]of sections){const section=document.createElement('section');section.className='workbench-section';const heading=document.createElement('h3');heading.textContent=title;section.append(heading);const grid=document.createElement('div');grid.className='workbench-grid';section.append(grid);for(const id of ids){const control=controls.get(id);if(!control)continue;const row=document.createElement('div');row.className='workbench-control';const note=document.createElement('small');note.id=id+'-description';note.textContent=descriptions[id];control.setAttribute('aria-describedby',note.id);control.classList.add('workbench-action');if(!['event-depth-toggle','magnitude-labels-toggle','twilight-toggle','sunlight-toggle','clouds-toggle','adaptive-toggle','ultra-toggle','plates-toggle','plate-labels-toggle','slabs-toggle','section-toggle','paths-toggle','path-network-toggle','field-toggle','watches-toggle','orbit-toggle','sound-toggle'].includes(id))control.dataset.workbenchClose='true';row.append(control,note);grid.append(row);}body.append(section);}
     // Give a modal opened from this panel a visible return target, including Safari's mouse-focus behavior.
     panel.addEventListener('click',e=>{if(e.target.closest('[data-workbench-close]')&&panel.matches(':popover-open')){panel.hidePopover();button.focus({preventScroll:true});}},true);
     panel.addEventListener('beforetoggle',e=>{if(e.newState==='open'){sync();position(panel,button);}});panel.addEventListener('toggle',()=>button.classList.toggle('active',panel.matches(':popover-open')));
     document.body.append(panel);toolbar.append(button);panels[name]={panel,button};
+    if(name==='layers'){
+      const stats=document.createElement('small');
+      adaptive.parentElement.append(stats);
+      panel.addEventListener('toggle',()=>{
+        let start=performance.now(),draws=0;
+        const report=fps=>{
+          const {renderer:r}=earth;
+          stats.textContent=[fps,r.domElement.width+' × '+r.domElement.height,
+            r.info.render.triangles.toLocaleString()+' triangles',r.info.render.calls+' draws'].filter(Boolean).join(' · ');
+        };
+        earth.reportDisplay=null;
+        if(!panel.matches(':popover-open'))return;
+        report();
+        earth.reportDisplay=time=>{
+          draws++;
+          if(time-start<1000)return;
+          report(Math.round(1000*draws/(time-start))+' fps');
+          draws=0;start=time;
+        };
+      });
+    }
   }
   toolbar.querySelectorAll('.divider').forEach(e=>e.remove());for(const id of ['global-view','xray-toggle','scientific-toggle','layers-open','tools-open'])toolbar.append(document.getElementById(id));toolbar.classList.add('compact-toolbar');
   const summary=document.createElement('button');summary.id='scene-layer-summary';summary.className='scene-layer-summary';summary.setAttribute('popovertarget','layers-panel');summary.setAttribute('aria-label','Inspect displayed layers and their sources');document.querySelector('#workspace').append(summary);

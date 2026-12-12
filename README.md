@@ -42,6 +42,8 @@ Select the expand icon beside Settings to give the globe the full workspace. The
 
 Under **Layers**, turn on **Timeline sunlight** to follow day and night at the displayed UTC time using [NOAA’s approximate solar position equations](https://gml.noaa.gov/grad/solcalc/solareqns.PDF). **Orbital twilight** is the default. It moves the light with the camera so the day–night boundary stays in view as you rotate. For fixed studio lighting, turn both options off. The app remembers your lighting choice on this device. Cloud shadows, city lights, atmospheric glow and ocean reflections share the selected light direction. The terrain shading follows mountain ridges and seafloor slopes. Clouds gain depth as you orbit. Clouds and city lights use static imagery. The star field is illustrative. Toggle **Clouds** to reveal the surface, or choose **Scientific** for an unlit view.
 
+**Layers → Adaptive motion** keeps Earth at full resolution and temporarily lightens panel shadows when rotation or zoom falls behind. Turn it off to hold the same glass styling throughout a move. The app remembers your choice. While Layers is open, the readout shows rendered frames per second, buffer size, triangles and draw calls. Idle views intentionally redraw less often.
+
 On supported desktops, **Layers → 8K Earth** switches the night lights and clouds between 4096 and 8192 pixels wide. The day map stays at 8192 pixels. The app remembers the setting. The optional [Solar System Scope textures](https://www.solarsystemscope.com/textures/) install with `npm run setup`. For an existing installation, `node scripts/setup-orbital.mjs` downloads just these two maps and checks their SHA-256 digests.
 
 ### Follow an earthquake to its model targets

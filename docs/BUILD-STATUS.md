@@ -6,6 +6,12 @@ The goal remains active. Do not describe this research build as the complete six
 
 ## Verified implementation
 
+### 2026-12-12 Globe motion and rendering diagnostics
+
+Camera inertia now follows elapsed time. Plate labels move with the compositor. Four consecutive slow camera frames trigger lighter glass shadows until motion settles for 200 ms. Layers includes an opt-out and live renderer counters. Resolution, textures, marker positions and layer selection stay unchanged.
+
+Run `node scripts/orbit-performance-check.mjs` with the local server running. In a paired run with 809 events, desktop Edge held a median 16.8 ms per frame in both modes at 1440 × 860. Windows WebKit with a 390 × 844 touch viewport improved from 81 ms to 62 ms at 585 × 1266. Both kept 191,278 triangles and 98 draws. The check also covers shadow restoration, the saved preference and WebGL errors. Physical phone performance remains unverified.
+
 ### 2026-12-12 Event-level catalog comparison
 
 Earthquake inspection now opens a comparison from either provider, including reports reached through current provider aliases. An optional three-minute regional import uses the existing historical queue and receipts. The north-up horizontal plot uses the same EMSC-centered projection as the 3D terrain comparison. A separate reference axis displays source depths. Signed differences always use USGS minus EMSC. Saved decisions remain bound to both archived revisions.

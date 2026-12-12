@@ -465,6 +465,15 @@ dialog .dialog-heading{background:linear-gradient(135deg,#17344afa,#0b1e30fa);ba
 .focus-annotation .probe-guide circle {fill:#71dbff;stroke:#061426;stroke-width:1.5}
 .focus-annotation .probe-guide line {stroke:#c8f5ff;stroke-width:1.5;filter:drop-shadow(0 1px 1px #041b35)}
 .focus-annotation .probe-guide text {text-anchor:middle;fill:#caf1ff;stroke:#051425;stroke-width:3;paint-order:stroke;font:600 11px system-ui}
+.plate-labels span {left:0;top:0;width:max-content}
+/* Avoid spreading repaints beneath the moving scene. Keep glass gradients,
+   thin rim highlights, focus indicators and deep-event stripes intact. */
+.orbit-glass :is(.topbar,.globe-toolbar,#command-form,.timeline,.scene-layer-summary,#camera-destination):not(:focus-visible) {
+ box-shadow:inset 0 1px 0 #d9f5ff30,inset 0 -1px 0 #3ab5fa14 !important;
+}
+.orbit-glass .magnitude-labels button:not(:hover,:focus-visible) span,
+.orbit-glass .magnitude-labels i {box-shadow:none}
+.orbit-glass .magnitude-labels button[data-deep]:not(:hover,:focus-visible) span {box-shadow:inset 0 -3px 0 #ba99ff}
 .magnitude-labels {position:absolute;inset:0;overflow:hidden;pointer-events:none}
 .event-preview,.preview-pin {position:absolute;top:0;left:0;pointer-events:none;z-index:4}
 .event-preview[hidden],.preview-pin[hidden] {display:none}

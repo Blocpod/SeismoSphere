@@ -125,6 +125,8 @@ export class Earth {
     this.onSelectForecast=onSelectForecast;
     this.container=container;this.onSelect=onSelect;this.depthScale=1;this.labelsEnabled=true;this.xray=false;this.scientific=false;this.events=[];this.forecasts=[];this.selected=null;this.motionPreference=matchMedia('(prefers-reduced-motion: reduce)');this.reduced=this.motionPreference.matches;
     this.renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,powerPreference:'high-performance'});this.renderer.setPixelRatio(Math.min(devicePixelRatio,innerWidth<820?1.5:2));this.renderer.setClearColor(0x050a10,0);this.renderer.outputColorSpace=THREE.SRGBColorSpace;this.renderer.toneMapping=THREE.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.15;container.appendChild(this.renderer.domElement);
+    this.adaptiveMotion=true;
+    try{this.adaptiveMotion=localStorage.getItem('seismosphere-adaptive')!=='off';}catch{}
     this.renderer.domElement.tabIndex=0;this.renderer.domElement.setAttribute('role','group');this.renderer.domElement.setAttribute('aria-label','Interactive Earth. Arrow keys rotate; plus and minus zoom; Home resets the view. Hold Shift for larger rotation steps.');this.renderer.domElement.addEventListener('keydown',event=>this.navigateKeyboard(event));
     this.scene=new THREE.Scene();this.camera=new THREE.PerspectiveCamera(35,1,.01,100);this.camera.position.copy(position(homeView,3.35));
     this.controls=new OrbitControls(this.camera,this.renderer.domElement);this.controls.enableDamping=!this.reduced;this.controls.dampingFactor=.055;this.controls.enablePan=false;this.controls.minDistance=1.2;this.controls.maxDistance=6;this.controls.rotateSpeed=.45;this.controls.zoomSpeed=.6;this.controls.autoRotateSpeed=.18;
@@ -527,6 +529,7 @@ export class Earth {
     });
     const wake=()=>{this.needsFrame=true;};
     this.controls.addEventListener('change',()=>{
+      this.cameraChanged=true;
       if(this.twilight)this.alignTwilight();
       wake();
     });
@@ -2131,6 +2134,17 @@ export class Earth {
     this.mechanisms?.update();this.setEvents(this.events,this.asOf);
     this.geology?.drawSlabs();this.geology?.updateCaption();
   }
+  updateMotion(time,moving){
+    // Only sample moving frames. Intentional 4/30 Hz idle draws are free
+    // to keep the full glass treatment, even on a slow device.
+    const elapsed=time-(this.lastMotion??-Infinity);
+    if(moving)this.lastMotion=time;
+    this.slowMoves=moving&&elapsed>26&&elapsed<500?(this.slowMoves??0)+1:0;
+    const light=!!(this.adaptiveMotion&&(this.slowMoves>=4||this.lightGlass&&(moving||elapsed<200)));
+    if(light===!!this.lightGlass)return;
+    this.lightGlass=light;
+    this.container.ownerDocument.body.classList.toggle('orbit-glass',light);
+  }
   frameInterval(now){
     // Navigation, inspection and capture follow the display. Low-frequency
     // glows use wall time, so reducing their redraw rate never slows playback.
@@ -2157,7 +2171,15 @@ export class Earth {
       this.advanceCamera();
       // OrbitControls also integrates drag inertia. Run it before deciding
       // whether to skip a draw so a gesture never waits for an idle tick.
+      // Preserve the original inertia at 60 Hz and the same decay per
+      // second on slower and high-refresh displays. Pointer events call
+      // update independently, so leave their input sensitivity unchanged.
+      const damping=this.controls.dampingFactor;
+      if(this.controls.enableDamping&&dt>0)this.controls.dampingFactor=1-(1-damping)**(60*dt);
       const moved=this.controls.update(dt);
+      this.controls.dampingFactor=damping;
+      this.updateMotion(time,moved||this.cameraChanged||this.targetCamera||this.controls.autoRotate);
+      this.cameraChanged=false;
       if(!this.targetCamera&&this.depthFrame&&this.depthOffset&&Math.abs(this.camera.position.length()-this.depthOffset.distance)>1e-6)
         this.applyDepthFrame(1);
       const interval=this.frameInterval(time);
@@ -2191,6 +2213,7 @@ export class Earth {
     presentDisplay(this.renderer);
     this.updateFieldPin?.();
     this.focusAnnotation?.update();this.onRecordingFrame?.(performance.now());this.updateGlobeLabels();
+    this.reportDisplay?.(time);
   }
   updateGlobeLabels(){
     const camera=this.camera,show=this.labelsEnabled!==false&&this.plates.visible&&!this.xray&&!this.geology?.section;
@@ -2206,7 +2229,7 @@ export class Earth {
       const margin=this.mobile?52:67;
       const visible=show&&p.dot(camera.position)>1.32&&x>bounds.left+margin&&x<bounds.right-margin&&y>bounds.top+20&&y<bounds.bottom-20;
       if(el.hidden===visible)el.hidden=!visible;
-      if(visible){el.style.left=x+'px';el.style.top=y+'px';}
+      if(visible)el.style.transform=`translate3d(${x}px,${y}px,0) translate(-50%,-50%)`;
     }
     if(this.coordinates){
       const p=camera.position.clone().normalize();
