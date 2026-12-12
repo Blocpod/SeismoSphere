@@ -1,7 +1,15 @@
 import {createRequire} from 'node:module';
 import assert from 'node:assert/strict';
-const {chromium}=createRequire(import.meta.url)('C:/Users/blocp/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
-const root='http://127.0.0.1:4318',browser=await chromium.launch({channel:'chrome',headless:true});
+import {homedir} from 'node:os';
+import {join} from 'node:path';
+import {existsSync} from 'node:fs';
+const require=createRequire(import.meta.url);
+const {chromium}=require(require.resolve('playwright',{paths:[
+ process.cwd(),join(homedir(),'.cache/codex-runtimes/codex-primary-runtime/dependencies/node')
+]}));
+const edge=process.env['ProgramFiles(x86)'];
+const channel=edge&&existsSync(join(edge,'Microsoft/Edge/Application/msedge.exe'))?'msedge':'chrome';
+const root='http://127.0.0.1:4318',browser=await chromium.launch({channel,headless:true});
 try {
  const page=await browser.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
  let calculations=0;
@@ -32,5 +40,5 @@ try {
  assert.ok(await page.locator('#activity-open').isVisible());
  assert.equal(await page.locator('#activity-open span').textContent(),'');
  assert.deepEqual(errors,[]);
- console.log(JSON.stringify({launchRefresh:true,fetchedAt:new Date(feed.fetchedAt),events:feed.count,offlineSavedCatalog:true,reconnectRefresh:true,overlappingRequests:requests,errors}));
+ console.log(JSON.stringify({channel,launchRefresh:true,fetchedAt:new Date(feed.fetchedAt),events:feed.count,offlineSavedCatalog:true,reconnectRefresh:true,overlappingRequests:requests,errors}));
 } finally {await browser.close();}
