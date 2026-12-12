@@ -56,10 +56,13 @@ export class SlabSurfaces{
   await this.manifest();
   if(!this.region)await this.loadRegion('ker');
  }
+ readGrid(region){
+  return this.region?.id===region.id?this.cells:this.bytes(region.gridFile,region.sha256,region.bytes);
+ }
  linkEvent(root,event){
   const button=root.querySelector('button'),note=root.querySelector('p'),select=root.querySelector('select');
   const current=()=>root.isConnected&&!root.closest('[hidden]')&&this.getState().selectedEvent===event;
-  const read=region=>this.region?.id===region.id?this.cells:this.bytes(region.gridFile,region.sha256,region.bytes);
+
   button.onclick=async()=>{
    button.disabled=true;note.hidden=false;note.textContent='Checking regional depth grids…';
    try{
@@ -70,7 +73,7 @@ export class SlabSurfaces{
     const candidates=metadata.regions.filter(region=>slabGridPoint(region,event)&&
       (select.hidden||select.value===region.id));
     for(const region of candidates){
-     const cells=await read(region);
+     const cells=await this.readGrid(region);
      if(!current())return;
      const result=compareSlabDepth(region,cells,event);
      if(result){matches.push({region,result});retained=cells;}

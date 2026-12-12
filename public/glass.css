@@ -1408,3 +1408,30 @@ html[data-render-style=scientific] #workspace:has(#section-configure) .section-l
  #terrain-inspector.swarm-terrain header small{font-size:10px;letter-spacing:.04em}
  #terrain-inspector.swarm-terrain header{padding-block:6px}
 }
+
+.local-slab:not([hidden]){display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;padding:9px 12px;margin:6px 0;background:linear-gradient(115deg,#143c53ae,#24194477);border:1px solid #66ddff4a;border-radius:12px}
+.local-slab select{max-width:100%;min-height:44px;color:#d2f7ff;background:#082336;border:1px solid #82cde966;border-radius:10px;padding:5px}
+.local-slab div{flex:1 1 340px}
+.local-slab output{font-size:14px;font-weight:600;color:#ffdfa3}
+.local-slab small{display:block;color:#acd0e5;font-size:12px}
+#terrain-inspector:has(.local-slab:not([hidden])) .terrain-view{height:clamp(245px,96dvh - 455px,530px)}
+@media(max-width:580px){
+ #terrain-inspector:has([data-slab]:not([hidden])) .terrain-controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:6px 10px}
+ #terrain-inspector.swarm-terrain:has([data-slab]:not([hidden])) .terrain-controls{grid-template-columns:repeat(4,minmax(0,1fr))}
+ #terrain-inspector.swarm-terrain:has([data-slab]:not([hidden])) [data-home]{grid-column:span 2}
+ #terrain-inspector:has(.local-slab:not([hidden])) .terrain-view{min-height:208px;height:34dvh}
+}
+
+.local-slab select{width:auto;max-width:min(100%,240px);flex:0 1 auto}
+.local-slab button{min-height:44px;padding-inline:12px}
+.local-slab button[aria-pressed=true]{border-color:#7be6ff;color:white;background:#156487}
+@media(max-width:640px){
+ #terrain-inspector .terrain-view:has(.terrain-picker:not([hidden])) .terrain-source{left:12px!important;top:32px!important;transform:none;padding:3px 7px;line-height:1.25}
+ #terrain-inspector .terrain-view:has(.terrain-picker:not([hidden])) .terrain-source:before,
+ #terrain-inspector .terrain-view:has(.terrain-source:not([hidden])) .terrain-help{display:none}
+ #terrain-inspector .terrain-view:has(.terrain-picker:not([hidden])) .terrain-source span{font-size:11px}
+ .local-slab select{flex:1 1 120px;min-width:0}
+ .local-slab:not([hidden]){padding:6px 8px;gap:5px}
+ .local-slab output{font-size:13px}
+ .local-slab small{font-size:11px}
+}

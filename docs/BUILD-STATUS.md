@@ -6,6 +6,12 @@ The goal remains active. Do not describe this research build as the complete six
 
 ## Verified implementation
 
+### Local Slab2 cutaways and earthquake clusters
+
+The terrain inspector can overlay the USGS regular grid and its two modeled depth bounds for an earthquake, volcano or cluster. It keeps the globe's selected region unchanged. The moving cut clips all three surfaces together. Comparisons use the grid's original triangle order, with uncertainty required at all four source nodes. A 2° cluster still represents a geographic bin, and a changing mean location does not establish propagation.
+
+Run `node scripts/terrain-slab-check.mjs` with a matching earthquake deeper than 60 km in the visible catalog. Desktop Edge and touch WebKit at 320 × 690 both displayed the Kermadec comparison for USGS us7000u5im, 601.7 km catalog depth and 523.9 km model depth with 36.4 km standard deviation. The checks cover moving and resetting the cut, model bounds, marker selection when available and cancellation during loading. `node scripts/swarm-check.mjs` checks the separate retained-cluster workflow and JSON export.
+
 ### Continuous route flights
 
 A watch path or saved corridor now supports continuous surface travel, a distance slider and manual stops. Publication metadata and recording frames identify the active path and cursor position. The route guide preserves the stored order through midpoint and reflection cases. The Aleutians check placed the cursor at 58.846° N, 150.690° W after 2,369 km in both desktop Edge and 320 px WebKit. The phone cursor was 81 CSS pixels above the sheet. Both browsers completed a watch flight, restarted it and reopened the selected watch. The 392-test suite passed, including dateline, polar, repeated waypoint, reflected leg and camera radius checks.

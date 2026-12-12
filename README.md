@@ -16,6 +16,14 @@ Use **Fly to…** to center the Americas, a region or a tectonic plate while kee
 
 You can also type **Fly to the Americas** or **Focus on the Pacific Plate** in the command bar. Use **Show the deepest earthquake**, **Show the strongest earthquake** or **Show the latest earthquake** to inspect a matching observation in the filtered catalog. These controls run locally without an AI request.
 
+### Compare a deep earthquake with a subducting plate
+
+Select an earthquake, open **Explore 3D terrain** and switch on **Slab2**. Rotate the block or use **Sweep** to follow the gold edge where the cut crosses the modeled plate. Pick another earthquake to compare depths at its location. Where regional grids overlap, use the menu beneath the cut slider to choose a model.
+
+![Kermadec Slab2 surface with uncertainty bounds and a deep earthquake south of Fiji](docs/images/terrain-slab.png)
+
+**±1 SD** draws the upper and lower modeled depth bounds in ice blue. The readout compares depths vertically at the same coordinates. This is a model comparison, not evidence that the slab caused the earthquake. Missing grid cells remain open. Use **Slab surfaces** for overturned branches.
+
 ### Explore earthquake clusters in 3D
 
 Open **Events → 3D clusters** and choose a group. Sort by event count, change in daily rate or maximum magnitude. **Focus** brings the central group closer. Select an earthquake to see its depth relative to zero, or use **Cutaway** to inspect a section. Drag across the magnitude chart to jump to the nearest origin time. **Replay** steps through distinct times at equal intervals. The chart preserves actual UTC spacing.

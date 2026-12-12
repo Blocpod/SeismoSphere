@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {terrainSlab} from './terrain-slab.js';
 import {clusterSurface,clusterMeans,clusterMaterial,clusterPlot} from './swarm-view.js';
 import {resizeDisplay,presentDisplay} from './webgl-display.js';
 import {OrbitControls} from '/vendor/OrbitControls.js';
@@ -17,6 +18,7 @@ const html=`
    <label>Terrain <select aria-label="Terrain height"><option value="1">1× true</option><option value="5">5× raised</option><option value="10">10× raised</option></select></label>
    <button class="secondary" data-near aria-pressed="true">Nearby</button>
    <button class="secondary" data-crust aria-pressed="false" title="Show CRUST1.0 layers on the cut faces">Crust</button>
+   <button class="secondary" data-slab aria-pressed="false" aria-controls="local-slab" title="Compare the USGS Slab2 model" hidden>Slab2</button>
    <button class="secondary" data-home>Reset</button>
  </div>
  <div class="terrain-view">
@@ -42,6 +44,11 @@ const html=`
    <input type="range" min="1" aria-label="Cut face from north to south" disabled>
    <output></output>
  </div>
+ <section class="local-slab" id="local-slab" hidden>
+   <select aria-label="Local Slab2 model" hidden></select>
+   <button class="secondary" data-slab-bounds aria-pressed="false" hidden>±1 SD</button>
+   <div><output role="status"></output><small></small></div>
+ </section>
  <div class="terrain-sequence" hidden>
   <button class="secondary" data-play>Replay</button>
   <input type="range" min="0" aria-label="Nearby earthquake time">
@@ -135,7 +142,8 @@ export function openTerrain(earth,event,events,cutoff,context){
    if(event.volcano)find('footer > details p').textContent+=' The triangle marks the source coordinates on the sampled terrain. The grid may smooth the summit. Replay adds earthquakes by catalog time within the cut. Equal time steps on screen can span different real intervals. The volcano report stays fixed. Nearby earthquakes do not establish a volcanic cause.';
    if(context?.pair)find('footer > details p').textContent+=' Amber and cyan mark the original EMSC and USGS locations in this local projection. The line compares reported positions. It does not represent a route or establish event identity.';
    if(fault)find('footer > details p').textContent+=' Projection adapted from GEM, Styron & Pagani (2020), 2021-06-24 revision, CC BY-SA 4.0. The white trace is assumed at datum. Each segment dips independently toward the indicated side between the preferred seismicity limits. Bends may leave gaps or overlaps. Distances use the full model, including hidden panels. Proximity cannot identify a causative fault.'+(fault.omitted?' Segments without a clear dip side omitted: '+fault.omitted+'.':'');
-   dispose=drawBlock({view,find,event,nearby,heights,plan,signal,context,cutoff,scientific:earth.scientific,reduced:earth.reduced});
+   if(earth.slabSurfaces&&!fault)find('footer > details p').textContent+=' Slab2 overlays the USGS regular depth model through terrain, with cut faces in gold. Surface color runs from turquoise to violet with increasing depth in this block. The diamond marks modeled depth at the selected location. Comparisons use vertical separation and one PDF standard deviation, not distance normal to the slab or physical thickness. Use ±1 SD to show both depth bounds in ice blue, clipped at the block floor. These surfaces show model uncertainty, not a confidence interval. Grid gaps stay open. Overturned supplements are separate in Slab surfaces. Model proximity does not establish a cause.';
+   dispose=drawBlock({view,find,event,nearby,heights,plan,signal,context,cutoff,slabSource:earth.slabSurfaces,scientific:earth.scientific,reduced:earth.reduced});
    for(const control of dialog.querySelectorAll('.terrain-controls :is(button,select)'))control.disabled=false;
    status.hidden=true;
  }
@@ -235,7 +243,7 @@ function errorVolume(shape,source,scientific){
  return group;
 }
 
-function drawBlock({view,find,event,nearby,heights,plan,signal,context,cutoff,scientific,reduced}){
+function drawBlock({view,find,event,nearby,heights,plan,signal,context,cutoff,slabSource,scientific,reduced}){
  const {steps,stride,width,spacing}=plan,mid=steps/2,volcano=event.volcano,fault=event.fault;
  const deepest=heights.reduce((min,h)=>Math.min(min,h),0);
  const pair=context?.pair,cluster=context?.swarm?.swarm;
@@ -315,6 +323,7 @@ function drawBlock({view,find,event,nearby,heights,plan,signal,context,cutoff,sc
  }
  const back=wall(),front=wall(),west=wall(),east=wall();
  const crust=crustControls({find,material:wallMaterial,plan,signal,render,scene,positions});
+ const slab=terrainSlab({scene,source:slabSource,center:event,plan,bottom,signal,find,render,cutoff});
  const dot=document.createElement('canvas');
  dot.width=dot.height=48;
  const ctx=dot.getContext('2d'),gradient=ctx.createRadialGradient(24,24,0,24,24,24);
@@ -397,6 +406,7 @@ function drawBlock({view,find,event,nearby,heights,plan,signal,context,cutoff,sc
    halo.quaternion.copy(camera.quaternion);
    if(volcano)marker.quaternion.copy(camera.quaternion);
    const pixels=w*camera.zoom/(camera.right-camera.left);
+   slab?.scale(pixels);
    if(means)for(const obj of means.children)if(obj.isMesh)obj.scale.setScalar(8/pixels);
    if(partner){
      partner.scale.setScalar(5/pixels);
@@ -550,6 +560,7 @@ function drawBlock({view,find,event,nearby,heights,plan,signal,context,cutoff,sc
  picker.add(new Option('Inspect quake…',''));
  function pick(index){
    const hit=points[index];
+   slab?.pick(hit);
    ring.visible=!!hit;
    if(cluster){
      stem.visible=!!hit;
@@ -614,7 +625,7 @@ function drawBlock({view,find,event,nearby,heights,plan,signal,context,cutoff,sc
    cut.setAttribute('aria-pressed',String(rows!==steps));
    terrain.setDrawRange(0,rows*steps*6);
    front(rows*stride,1,steps);west(0,stride,rows);east(steps,stride,rows);
-   crust.move(z,rows);
+   crust.move(z,rows);slab?.move(z);
    let count=0;
    while(count<points.length&&points[count].z<=z+1e-7)count++;
    clouds.geometry.setDrawRange(0,count);
@@ -756,7 +767,7 @@ function drawBlock({view,find,event,nearby,heights,plan,signal,context,cutoff,sc
    camera.zoom=THREE.MathUtils.clamp(span*.95/Math.max(delta.length(),.05),1,controls.maxZoom);
    camera.updateProjectionMatrix();controls.update();slice();
  };
- find('[data-home]').onclick=()=>{stop();pick(-1);crust.reset();slider.value=initialRow;scale.value=initialGain;home();rebuild();};
+ find('[data-home]').onclick=()=>{stop();pick(-1);crust.reset();slab?.reset();slider.value=initialRow;scale.value=initialGain;home();rebuild();};
  canvas.onkeydown=e=>{
    if(e.key==='Home'){e.preventDefault();home();render();return;}
    if(!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','+','=','-'].includes(e.key))return;
