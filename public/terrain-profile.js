@@ -36,10 +36,13 @@ export function swarmTerrainCenter({swarm,center=swarm.center,events},place){
  return {...center,place,cluster:true,depth,blockWidth:Math.max(12,Math.ceil(extent*2.45))};
 }
 
+export function terrainWidth(event){
+ return event.blockWidth??event.fault?.width??Math.max(320,Math.ceil((event.depth??0)/100)*200);
+}
 // Smaller fault blocks oversample the 1′ grid. Accumulate bilinear weights
 // by tile, including adjacent cells across tile boundaries and the date line.
 export function terrainPlan(event,steps=180){
- const frame=terrainFrame(event),width=event.blockWidth??event.fault?.width??Math.max(320,Math.ceil((event.depth??0)/100)*200);
+ const frame=terrainFrame(event),width=terrainWidth(event);
  const stride=steps+1,spacing=width/steps,tiles=new Map();
  const interpolate=!!(event.fault||event.cluster||event.interpolate)&&spacing<1.8;
  function sample(index,x,y,weight){
@@ -71,6 +74,19 @@ export function terrainObservations(plan,event,catalog,cutoff){
      points.push({row,...local});
  }
  return points;
+}
+
+// The overview uses the same horizontal footprint and north half as the
+// initial terrain cut. Decimate the global relief, never the catalog.
+export function previewTerrain(event,grid){
+ const frame=terrainFrame(event),width=terrainWidth(event),steps=128,stride=steps+1;
+ const spacing=width/steps,mid=steps/2,heights=new Float32Array(stride*stride);
+ for(let row=0;row<=mid+1;row++)for(let col=0;col<=steps;col++){
+   const p=frame.location((col-mid)*spacing,(row-mid)*spacing);
+   heights[row*stride+col]=grid.heightAt(p.lat,p.lon);
+ }
+ const bottom=Math.max(width*.22,event.depth+width*.09);
+ return {frame,width,steps,stride,spacing,heights,bottom};
 }
 
 // Only the north-to-south prefix through the current cut is visible.

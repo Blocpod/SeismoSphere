@@ -1,9 +1,25 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {terrainFrame,terrainPlan,terrainObservations,fillTerrain,volcanoTerrainCenter} from '../public/terrain-profile.js';
+import {terrainFrame,terrainPlan,terrainObservations,fillTerrain,volcanoTerrainCenter,previewTerrain} from '../public/terrain-profile.js';
 import {tileSize} from '../public/regional-grid.js';
 
 const quake={id:'center',lat:0,lon:0,depth:3,type:'earthquake',time:100};
+
+test('the overview and the terrain viewer share the epicenter cut across the date line',()=>{
+ const event={...quake,lat:-23.8559,lon:179.3795,depth:601.711};
+ const full=terrainPlan(event);
+ const grid={heightAt:(lat,lon)=>lat*100+lon};
+ const {heights,frame,width,steps,stride,spacing,bottom}=previewTerrain(event,grid);
+ assert.equal(width,full.width);
+ assert.ok(bottom>event.depth);
+ const mid=steps/2;
+ for(const [col,row] of [[mid,mid],[steps,mid],[0,0],[steps,0]]){
+   const p=full.frame.location((col-mid)*spacing,(row-mid)*spacing);
+   assert.equal(heights[row*stride+col],Math.fround(grid.heightAt(p.lat,p.lon)));
+   if(col===steps)assert.ok(p.lon<0);
+   assert.ok(Math.abs(frame.project(p).z-(row-mid)*spacing)<1e-6);
+ }
+});
 
 test('terrain coordinates preserve direction, distance and the date line',()=>{
   const frame=terrainFrame({lat:0,lon:179.9});

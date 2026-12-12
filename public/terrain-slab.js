@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import {compareSlabDepth} from './slab-surface-geometry.js';
 import {localSlabMesh,terrainSlabBounds} from './terrain-slab-geometry.js';
 
-function slabSurface(data,width,bottom,interval,sign=0){
+export function slabSurface(data,width,bottom,interval,sign=0){
  const geometry=new THREE.BufferGeometry();
  geometry.setAttribute('position',new THREE.BufferAttribute(data.positions,3));
  geometry.setAttribute('deviation',new THREE.BufferAttribute(data.sd,1));
@@ -50,7 +50,7 @@ function slabSurface(data,width,bottom,interval,sign=0){
  return mesh;
 }
 
-export function terrainSlab({scene,source,center,plan,bottom,signal,find,render,cutoff}){
+export function terrainSlab({scene,source,center,plan,bottom,signal,find,render,cutoff,regionId}){
  const button=find('[data-slab]'),panel=find('.local-slab');
  if(!source||center.fault)return;
  button.hidden=false;
@@ -127,9 +127,9 @@ export function terrainSlab({scene,source,center,plan,bottom,signal,find,render,
        const meta=await source.manifest();
        if(stale())return;
        later=Date.parse(meta.source.receivedAt)>cutoff;
-       options=meta.regions.map(r=>({r,bounds:terrainSlabBounds(r,center,plan.width)}))
-         .filter(o=>o.bounds).sort((a,b)=>Number(b.bounds.central)-Number(a.bounds.central));
+       options=slabOptions(meta,center,plan.width);
        select.replaceChildren(...options.map(({r})=>new Option(r.name,r.id)));
+       if(regionId&&options.some(({r})=>r.id===regionId))select.value=regionId;
        select.hidden=options.length<2;
      }
      if(!options.length){note.textContent='No regional Slab2 grid near this block.';return;}
@@ -169,4 +169,9 @@ export function terrainSlab({scene,source,center,plan,bottom,signal,find,render,
    pick(point){if(hit!==point){hit=point;describe();}},
    reset(){if(active)toggle(false);}
  };
+}
+
+export function slabOptions(meta,center,width){
+ return meta.regions.map(r=>({r,bounds:terrainSlabBounds(r,center,width)}))
+   .filter(o=>o.bounds).sort((a,b)=>Number(b.bounds.central)-Number(a.bounds.central));
 }

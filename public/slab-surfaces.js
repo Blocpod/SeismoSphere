@@ -57,7 +57,12 @@ export class SlabSurfaces{
   if(!this.region)await this.loadRegion('ker');
  }
  readGrid(region){
-  return this.region?.id===region.id?this.cells:this.bytes(region.gridFile,region.sha256,region.bytes);
+  if(this.region?.id===region.id)return this.cells;
+  if(this.lastGrid?.hash===region.sha256)return this.lastGrid.data;
+  const data=this.bytes(region.gridFile,region.sha256,region.bytes);
+  this.lastGrid={hash:region.sha256,data};
+  data.catch(()=>{if(this.lastGrid?.data===data)this.lastGrid=null;});
+  return data;
  }
  linkEvent(root,event){
   const button=root.querySelector('button'),note=root.querySelector('p'),select=root.querySelector('select');
@@ -109,7 +114,7 @@ export class SlabSurfaces{
   };
  }
  async bytes(file,sha256,size){const r=await fetch('/assets/slab-surfaces/'+file);if(!r.ok)throw new Error('Slab2 grid is unavailable.');const b=await r.arrayBuffer();if(b.byteLength!==size||await digest(b)!==sha256)throw new Error('Slab2 grid integrity mismatch.');const view=new DataView(b),values=new Float32Array(b.byteLength/4);for(let i=0;i<values.length;i++){values[i]=view.getFloat32(i*4,true);if(!Number.isFinite(values[i])&&!Number.isNaN(values[i]))throw new Error('Invalid Slab2 grid value.');}return values;}
- async loadRegion(id){if(this.regionBusy)return;const region=this.metadata.regions.find(r=>r.id===id);if(!region)throw new Error('Unknown slab region');this.regionBusy=true;this.dialog.querySelector('#slab-volume-open').disabled=true;this.dialog.querySelector('#slab-surface-region').disabled=true;this.status.textContent='Loading '+region.name+' source grids…';try{const cells=await this.bytes(region.gridFile,region.sha256,region.bytes),supplement=region.supplement?await this.bytes(region.supplement.file,region.supplement.sha256,region.supplement.bytes):null;if(cells.length!==region.width*region.height*5||supplement&&supplement.length!==region.supplement.count*9)throw new Error('Unexpected Slab2 grid dimensions');this.region=region;this.cells=cells;this.supplement=supplement;this.fold=null;this.foldNode=null;
+ async loadRegion(id){if(this.regionBusy)return;const region=this.metadata.regions.find(r=>r.id===id);if(!region)throw new Error('Unknown slab region');this.regionBusy=true;this.dialog.querySelector('#slab-volume-open').disabled=true;this.dialog.querySelector('#slab-surface-region').disabled=true;this.status.textContent='Loading '+region.name+' source grids…';try{const cells=await this.readGrid(region),supplement=region.supplement?await this.bytes(region.supplement.file,region.supplement.sha256,region.supplement.bytes):null;if(cells.length!==region.width*region.height*5||supplement&&supplement.length!==region.supplement.count*9)throw new Error('Unexpected Slab2 grid dimensions');this.region=region;this.cells=cells;this.supplement=supplement;this.fold=null;this.foldNode=null;
   this.dialog.querySelector('#slab-fold-open').hidden=!supplement;
   this.dialog.querySelector('#slab-fold-option').hidden=!supplement;
   this.dialog.querySelector('#slab-surface-supplement').disabled=!supplement;

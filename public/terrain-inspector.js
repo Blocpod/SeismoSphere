@@ -7,7 +7,8 @@ import {OrbitControls} from '/vendor/OrbitControls.js';
 import {regionalManifest,loadTiles} from './regional-grid.js';
 import {terrainPlan,fillTerrain,terrainObservations,terrainSequence} from './terrain-profile.js';
 import {faultSummary} from './fault-surface.js';
-import {crustControls,cutFaceMaterial} from './terrain-crust.js';
+import {terrainMesh,terrainWalls} from './terrain-mesh.js';
+import {crustControls} from './terrain-crust.js';
 import {eventColor,eventKeys} from './event-colors.js';
 import {loadOriginErrors,originAxes} from './origin-errors.js';
 
@@ -163,6 +164,7 @@ export function openTerrain(earth,event,events,cutoff,context){
    if(earth.slabSurfaces&&!fault)find('footer > details p').textContent+=' Slab2 overlays the USGS regular depth model through terrain, with cut faces in gold. Surface color runs from turquoise to violet with increasing depth in this block. The diamond marks modeled depth at the selected location. Comparisons use vertical separation and one PDF standard deviation, not distance normal to the slab or physical thickness. Use ±1 SD to show both depth bounds in ice blue, clipped at the block floor. These surfaces show model uncertainty, not a confidence interval. Grid gaps stay open. Overturned supplements are separate in Slab surfaces. Model proximity does not establish a cause.';
    dispose=drawBlock({view,find,event,nearby,heights,plan,signal,context,cutoff,slabSource:earth.slabSurfaces,scientific:earth.scientific,reduced:earth.reduced});
    for(const control of dialog.querySelectorAll('.terrain-controls :is(button,select)'))control.disabled=false;
+   if(context?.previewSlab)find('[data-slab]').click();
    status.hidden=true;
  }
  build().catch(error=>{
@@ -289,56 +291,13 @@ function drawBlock({view,find,event,nearby,heights,plan,signal,context,cutoff,sl
    camera.zoom=1;camera.updateProjectionMatrix();controls.update();
  }
  home();
- const terrain=new THREE.BufferGeometry(),positions=new THREE.BufferAttribute(new Float32Array(heights.length*3),3);
- const colors=new THREE.BufferAttribute(new Float32Array(heights.length*3),3),indices=[];
- const stops=[[-11000,0x071729],[-4800,0x13466a],[-1500,0x167b9b],[-1,0x50d9db],[0,0x358771],[800,0x8eb88c],[2300,0xd8ac74],[4400,0xab8779],[6000,0xe3eaff],[8900,0xffffff]].map(([h,c])=>[h,new THREE.Color(c)]);
- const tint=new THREE.Color();
- for(let i=0;i<heights.length;i++){
-   const h=heights[i],row=Math.floor(i/stride),col=i%stride;
-   const upper=stops.findIndex(([limit])=>limit>=h);
-   if(upper<=0)tint.copy(stops[upper<0?stops.length-1:0][1]);
-   else{
-     const [a,ca]=stops[upper-1],[b,cb]=stops[upper];
-     tint.copy(ca).lerp(cb,(h-a)/(b-a));
-   }
-   colors.setXYZ(i,tint.r,tint.g,tint.b);
-   positions.setXYZ(i,(col-mid)*spacing,h/1000,(row-mid)*spacing);
-   if(col<steps&&row<steps)indices.push(i,i+stride,i+1,i+1,i+stride,i+stride+1);
- }
- terrain.setIndex(indices);terrain.setAttribute('position',positions);terrain.setAttribute('color',colors);
+ const {terrain,positions}=terrainMesh(plan,heights);
  const lighting=scientific?null:terrainLight({terrain,plan,heights,cluster,find,render,reduced,signal});
  const top=new THREE.Mesh(terrain,lighting?.material??new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide}));
  scene.add(top);
- const sides=new THREE.Group();scene.add(sides);
- const wallMaterial=cutFaceMaterial(plan.frame,bottom);
- const edgeMaterial=new THREE.LineBasicMaterial({color:0x70cbe9,transparent:true,opacity:.7});
- function wall(){
-   const geometry=new THREE.BufferGeometry(),outline=new THREE.BufferGeometry(),indices=[];
-   const vertices=new THREE.BufferAttribute(new Float32Array(stride*6),3);
-   const border=new THREE.BufferAttribute(new Float32Array((stride+3)*3),3);
-   for(let k=2;k<stride*2;k+=2)indices.push(k-2,k-1,k,k,k-1,k+1);
-   geometry.setAttribute('position',vertices);geometry.setIndex(indices);
-   outline.setAttribute('position',border);
-   sides.add(new THREE.Mesh(geometry,wallMaterial));
-   sides.add(new THREE.Line(outline,edgeMaterial));
-   return (start,step,end)=>{
-     for(let j=0;j<=end;j++){
-       const i=start+j*step;
-       vertices.copyAt(j*2,positions,i);
-       vertices.setXYZ(j*2+1,positions.getX(i),-bottom,positions.getZ(i));
-       border.copyAt(j,positions,i);
-     }
-     border.copyAt(end+1,vertices,end*2+1);
-     border.copyAt(end+2,vertices,1);
-     border.copyAt(end+3,vertices,0);
-     vertices.needsUpdate=border.needsUpdate=true;
-     geometry.setDrawRange(0,end*6);outline.setDrawRange(0,end+4);
-     geometry.computeBoundingSphere();outline.computeBoundingSphere();
-   };
- }
- const back=wall(),front=wall(),west=wall(),east=wall();
+ const {back,front,west,east,sides,wallMaterial}=terrainWalls(scene,plan,bottom,positions);
  const crust=crustControls({find,material:wallMaterial,plan,signal,render,scene,positions});
- const slab=terrainSlab({scene,source:slabSource,center:event,plan,bottom,signal,find,render,cutoff});
+ const slab=terrainSlab({scene,source:slabSource,center:event,plan,bottom,signal,find,render,cutoff,regionId:context?.previewSlab});
  const dot=document.createElement('canvas');
  dot.width=dot.height=48;
  const ctx=dot.getContext('2d'),gradient=ctx.createRadialGradient(24,24,0,24,24,24);

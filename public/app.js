@@ -59,6 +59,7 @@ import {Relief} from './relief.js';
 import {setupActivityPanel} from './activity-panel.js';
 import {setupSwarmBrowser} from './swarm-browser.js';
 import {openTerrain} from './terrain-inspector.js';
+import {setupDepthPreview} from './depth-preview.js';
 import {setupFieldExplorer} from './field-explorer.js';
 import {setupWorkbench} from './workbench.js';
 import {setupSpatialView} from './spatial-view.js';
@@ -90,7 +91,13 @@ setupFigure({earth,getState:()=>state,toast});
 const watchMaps=setupWatchMaps(earth,$('#forecast-list'));
 const swarmBrowser=setupSwarmBrowser({earth,api,region:point=>watchMaps.region(point)?.name,toast});
 const scientificButton=document.createElement('button');scientificButton.id='scientific-toggle';scientificButton.innerHTML='<svg class="orbit-icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-scientific"/></svg> <span>Scientific</span>';scientificButton.setAttribute('aria-label','Scientific rendering without cinematic effects');$('.globe-toolbar').prepend(scientificButton);
-function scientificView(value){earth?.setScientific(value);scientificButton.classList.toggle('active',!!value);scientificButton.setAttribute('aria-pressed',String(!!value));document.documentElement.dataset.renderStyle=value?'scientific':'cinematic';}
+function scientificView(value){
+ earth?.setScientific(value);
+ earth?.depthPreview?.(visibleEvents(),state);
+ scientificButton.classList.toggle('active',!!value);
+ scientificButton.setAttribute('aria-pressed',String(!!value));
+ document.documentElement.dataset.renderStyle=value?'scientific':'cinematic';
+}
 try{scientificView(localStorage.getItem('seismosphere-render-style')==='scientific');}catch{scientificView(false);}
 scientificButton.disabled=!earth;scientificButton.onclick=()=>{scientificView(!earth.scientific);try{localStorage.setItem('seismosphere-render-style',earth.scientific?'scientific':'cinematic');}catch{}toast(earth.scientific?'Scientific view · unlit Earth, crisp markers, manual camera motion.':'Cinematic view restored.');};
 function date(t,short=false){return new Date(t).toLocaleString('en-US',{timeZone:'UTC',month:'short',day:'2-digit',...(short?{}:{hour:'2-digit',minute:'2-digit',hour12:false})})+(short?'':' UTC');}
@@ -138,6 +145,7 @@ function renderEvents(reveal=false){
   renderSwarmSummary();
   const events=visibleEvents();
   renderRadialDiscovery(events);
+  earth?.depthPreview?.(events,state);
   $('#event-count').textContent=events.length.toLocaleString();
   $('#observation-source').textContent=(state.status?.config.catalogProvider??'Catalog')+' observations';
   eventRows=events.slice();
@@ -1387,6 +1395,12 @@ setupFlight({earth,getForecast:()=>state.selectedForecast??visibleWatches()[0],t
 sound=setupSonification({earth,getState:()=>state,toast});
 setupRecording({earth,getState:()=>state,toast});
 if(earth)new Relief(earth,{api,getState:()=>state,toast});
+if(earth)setupDepthPreview(earth,selectEvent,(event,previewSlab)=>{
+ setTimelinePlaying(false);
+ openTerrain(earth,event,visibleEvents(),state.asOf,{
+   api,viewer:deviceRole==='viewer',previewSlab,mode:state.live?'live':state.mode
+ });
+});
 if(earth)setupVolcanoDirectory(earth,()=>state,()=>setTimelinePlaying(false));
 setupSpatialView(earth,()=>state,api,()=>deviceRole!=='viewer');
 setupRoutes({earth,api,reload:load,toast,canWrite:()=>deviceRole!=='viewer'});

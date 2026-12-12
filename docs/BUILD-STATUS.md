@@ -6,6 +6,12 @@ The goal remains active. Do not describe this research build as the complete six
 
 ## Verified implementation
 
+### Deep earthquake preview
+
+The Events panel renders a north-half terrain block through the deepest visible earthquake over 300 km. It shares the full terrain viewer’s local projection, footprint, cut geometry and Slab2 triangle mask. The preview samples the global ETOPO grid. The full viewer loads finer 1′ tiles. The orange line locates the earthquake below the terrain and does not represent a rupture or a ray. The card honors the replay cutoff for the reference grids and keeps the catalog links usable when the preview is unavailable.
+
+On December 12, `node scripts/depth-preview-check.mjs` verified USGS us7000u5im (601.7 km), the Kermadec grid, desktop scientific mode, search filtering, the terrain viewer and X-ray selection. Edge ran at 1440×960 and 1366×768. WebKit emulation ran at 320×690 and 844×390. `node scripts/globe-lighting-check.mjs` also verified rendering and outer-ring selection in both engines. These are browser checks. Physical phone testing remains open.
+
 ### Guided 3D path comparison
 
 The tour uses the selected earthquake, its measured depth and the existing watch geometries. For deep sources in X-ray view, the camera tilts to separate the epicenter and hypocenter. The depth ruler projects each tick onto the radial line. Each target stop fits its saved arcs and perimeter, limits picking to the active watch and keeps the ranking available. The stop order follows the comparison list. Playback speed is illustrative and does not represent propagation time.
