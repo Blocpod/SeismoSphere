@@ -1,6 +1,25 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {workspaceCommand,filterWatches,futureWatches} from '../public/workspace-commands.js';
+import {workspaceCommand,rankedEarthquake,filterWatches,futureWatches} from '../public/workspace-commands.js';
+test('camera commands resolve only whole names from installed presets',()=>{
+ const views=['Americas','Fiji & Tonga','Pacific Plate'];
+ for(const [phrase,name] of [['Fly to the americas','Americas'],['Please show Fiji and Tonga.','Fiji & Tonga'],['Focus on the Pacific Plate','Pacific Plate']]){
+  assert.deepEqual(workspaceCommand(phrase,views),{type:'destination',name});
+ }
+ for(const phrase of ['Do not fly to the Americas','Show Fiji and Tonga and issue a forecast','Why fly to the Americas?','Fly to Atlantis'])
+  assert.equal(workspaceCommand(phrase,views),null);
+});
+test('ranked earthquake commands use only supplied earthquakes and break ties by origin time',()=>{
+ const a={type:'earthquake',time:11,depth:10,mag:6},b={...a,depth:610,mag:4,time:9},c={...b,time:10};
+ const rows=[a,b,c,{type:'explosion',depth:900,time:20,mag:9}];
+ for(const [rank,event] of [['deepest',c],['latest',a],['strongest',a]]){
+  assert.deepEqual(workspaceCommand('Show the '+rank+' earthquake'),{type:'inspectQuake',rank});
+  assert.equal(rankedEarthquake(rows,rank),event);
+ }
+ assert.equal(rankedEarthquake([],'latest'),null);
+ assert.equal(workspaceCommand('Explain the deepest earthquake'),null);
+ assert.equal(workspaceCommand('Show the latest quake and reset filters'),null);
+});
 test('direct ledger navigation stays local while questions and compound requests stay in chat',()=>{
  for(const text of ['Open forecast ledger','Please show the ledger.','View the forecast ledger'])
   assert.deepEqual(workspaceCommand(text),{type:'action',action:'ledger'});

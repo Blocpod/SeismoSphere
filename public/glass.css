@@ -544,10 +544,15 @@ dialog .dialog-heading{background:linear-gradient(135deg,#17344afa,#0b1e30fa);ba
 .volume-controls input {flex:1;min-width:0;min-height:44px;padding:0;accent-color:#68d9ff}
 #slab-volume footer {padding:8px 20px 14px;color:#adcad9;font-size:12px;line-height:1.55}
 #slab-volume [data-node] {margin-left:auto;color:#87e2ff}
+.slab-sidebar {display:contents}
+#slab-volume[open] {display:flex;flex-direction:column}
+#slab-volume .terrain-view {order:1}
+#slab-volume :is(.volume-readout,.volume-controls,.terrain-controls,footer) {order:2}
+#slab-volume .slab-sidebar>* {flex-shrink:0}
 @media(max-width:600px){
  #slab-volume header,.volume-controls,#slab-volume .terrain-controls,#slab-volume footer {padding-inline:12px}
  #slab-volume .terrain-controls {gap:4px;display:flex;padding-inline:8px}
- #slab-volume .terrain-controls button {font-size:12px;padding:6px 4px;flex:1 0 auto;width:auto}
+ #slab-volume .terrain-controls button {font-size:12px;padding:6px 4px;flex:1 0 auto;width:auto;min-height:44px}
  #slab-volume .terrain-view {height:42dvh;min-height:216px}
  .volume-key {left:8px;top:9px;font-size:10px;letter-spacing:0}
  .volume-key i {width:55px}
@@ -555,6 +560,34 @@ dialog .dialog-heading{background:linear-gradient(135deg,#17344afa,#0b1e30fa);ba
  .volume-readout {display:grid;grid-template-columns:1fr 1fr;gap:5px 8px;font-size:12px;padding:9px;text-align:center}
  .volume-readout strong {grid-row:1;grid-column:1/-1;font-size:16px}
  .volume-controls {gap:10px}
+}
+@media(min-width:560px) and (max-height:560px) and (orientation:landscape){
+ #slab-volume[open] {display:grid;grid-template-columns:minmax(0,1fr) clamp(290px,40vw,365px);height:94dvh;overflow:hidden}
+ #slab-volume .slab-sidebar {display:block;order:2;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+ #slab-volume .terrain-view,#slab-volume.event-comparison .terrain-view {height:100%;min-height:0;min-width:0}
+ #slab-volume header {position:sticky;top:0;z-index:2;padding:7px 10px;background:#0c2237}
+ #slab-volume header small {font-size:9px}
+ #slab-volume h2 {font-size:15px}
+ #slab-volume .slab-event-id {font-size:10px}
+ #slab-volume .slab-event-reading {padding:6px;gap:5px;grid-template-columns:1fr 1fr 1.2fr}
+ #slab-volume .slab-event-reading :is(span,small) {font-size:11px}
+ #slab-volume .slab-event-reading strong {font-size:13px}
+ #slab-volume .volume-controls {gap:10px;padding:0 10px}
+ #slab-volume .volume-readout {display:grid;grid-template-columns:1fr 1fr;gap:5px;padding:6px;font-size:11px;text-align:center}
+ #slab-volume .volume-readout strong {grid-row:1;grid-column:1/-1;font-size:15px}
+ #slab-volume .volume-readout[hidden] {display:none}
+ #slab-volume .terrain-controls {display:flex;gap:4px;padding:6px}
+ #slab-volume .terrain-controls button {flex:1 0 auto;font-size:12px;padding:4px;min-height:44px}
+ #slab-volume footer {padding:6px 10px;font-size:11px}
+ .volume-key {left:8px;top:8px;font-size:10px;letter-spacing:0}
+}
+@media(min-width:560px) and (max-height:375px) and (orientation:landscape){
+ #slab-volume header {padding-block:3px}
+ #slab-volume header small {display:none}
+ #slab-volume h2 {margin-top:0}
+ #slab-volume .slab-event-reading {padding:3px 6px;gap:3px}
+ #slab-volume .volume-readout {padding:3px;gap:2px}
+ #slab-volume .terrain-controls {padding-block:2px}
 }
 .terrain-view>div,.terrain-north {position:absolute;font-size:12px;line-height:1.5;color:#cdeaff;pointer-events:none;text-shadow:0 1px 4px #000}
 .terrain-summary {left:15px;top:12px}
@@ -954,12 +987,13 @@ html[data-render-style=scientific] #workspace:has(#section-configure) .section-l
 @media(max-width:1024px){
  #timeline-open {padding:0}
  #timeline-open svg {display:none}
- #timeline-mode::after {content:" ▴";color:#91e1ff}
+ #timeline-mode::after {content:"\a0▴";color:#91e1ff}
+ #timeline-mode {letter-spacing:.65px;text-wrap:balance}
  #timeline-open strong {font-size:9px;line-height:1.18}
  #time-panel {inset:auto auto calc(132px + env(safe-area-inset-bottom)) 50%;transform:translateX(-50%);max-height:calc(100dvh - 148px - env(safe-area-inset-bottom))}
 }
 @media(max-height:580px){#time-panel {bottom:10px;max-height:calc(100dvh - 20px)}}
-@media(max-width:360px){#time-panel {padding-inline:10px}#timeline-open strong {font-size:8px}}
+@media(max-width:360px){#time-panel {padding-inline:10px}#timeline-open strong {font-size:8px}#timeline-mode {letter-spacing:.25px}}
 
 /* North-up model watch maps */
 #forecast-list {container-type:inline-size}
@@ -996,3 +1030,11 @@ html[data-render-style=scientific] #workspace:has(#section-configure) .section-l
 .watch-map svg {cursor:crosshair}
 .watch-map text {paint-order:stroke;stroke:#031426;stroke-width:3px;stroke-linejoin:round;fill:#e0f8ff}
 .watch-map [data-source] {cursor:pointer}
+.depth-inspection {display:flex;gap:16px;align-items:center;margin:8px 0 12px}
+#depth-track {flex:1;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;position:relative;color:#bdd9ed;font:11px/1.2 system-ui;font-variant-numeric:tabular-nums}
+#depth-track span:last-child {justify-self:end}
+#depth-track i {grid-column:1/-1;position:relative;height:6px;border-radius:8px;margin:4px 0 7px;background:repeating-linear-gradient(90deg,#8bcee477 0 1px,transparent 1px 10%),#16314a}
+#depth-track i::before,#depth-track i::after {position:absolute;content:""}
+#depth-track i::before {inset:0 auto 0 0;width:var(--depth);border-radius:inherit;transform:scaleX(var(--progress,1));transform-origin:left;background:linear-gradient(90deg,#54dbff,#978bff);box-shadow:0 0 8px #619eff77}
+#depth-track i::after {left:var(--depth);top:50%;width:3px;height:14px;transform:translate(-50%,-50%);background:#f5fbff;border-radius:3px;box-shadow:0 0 6px #c8baff}
+#replay-depth {min-height:44px;white-space:nowrap}

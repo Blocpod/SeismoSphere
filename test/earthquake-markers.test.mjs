@@ -365,6 +365,22 @@ test('deep inspection separates the datum and the hypocenter in the actual scree
   }
  }finally{globalThis.document=previous;}
 });
+test('depth readout and descent start at camera arrival even after a slow flight',()=>{
+ const progress=[],arrival=new THREE.Vector3(1.36,0,0);
+ const earth=Object.assign(Object.create(Earth.prototype),{
+   selectionGroup:new THREE.Group(),xray:true,targetCamera:arrival,onDepthProgress:value=>progress.push(value)
+ });
+ const cursor=new THREE.Sprite(),surface=new THREE.Vector3(1,0,0),hypocenter=new THREE.Vector3(.91,0,0);
+ earth.selectionGroup.add(cursor);cursor.position.copy(surface);
+ earth.deepFocus={cursor,surface,hypocenter,arrival,start:null,progress:0};
+ earth.advanceDeepFocus(4000);
+ assert.equal(earth.deepFocus.start,null);assert.ok(cursor.position.equals(surface));assert.deepEqual(progress,[]);
+ earth.targetCamera=null;earth.advanceDeepFocus(4100);earth.advanceDeepFocus(4800);
+ assert.ok(Math.abs(cursor.position.x-.955)<1e-12);
+ earth.advanceDeepFocus(5500);assert.deepEqual(progress,[0,.5,1]);
+ assert.ok(cursor.position.equals(hypocenter));assert.equal(earth.deepFocus,null);
+});
+
 test('deep inspection cursor descends without moving observations and cancels with selection',()=>{
  const earth=Object.assign(Object.create(Earth.prototype),{selectionGroup:new THREE.Group(),xray:true});
  const cursor=new THREE.Sprite(),surface=new THREE.Vector3(1.02,0,0),hypocenter=new THREE.Vector3(.91,0,0);

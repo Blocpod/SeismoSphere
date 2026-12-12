@@ -226,6 +226,9 @@ export class Geology {
   }
   advanceSlabFade(now=performance.now()){
     const fade=this.slabFade;if(!fade)return;
+    if(this.earth.deepFocus?.arrival&&!this.earth.scientific&&!this.earth.reduced){
+      fade.start=(this.earth.deepFocus.start??now)+420;
+    }
     const t=this.earth.reduced||this.earth.scientific?1:Math.max(0,Math.min(1,(now-fade.start)/700));
     fade.material.opacity=fade.opacity*t*t*(3-2*t);
     if(t===1)this.slabFade=null;

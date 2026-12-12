@@ -174,7 +174,10 @@ export class Earth {
             vec2 shadowUv=vec2(atan(-sampleDir.z,sampleDir.x),asin(clamp(sampleDir.y,-1.0,1.0)))/vec2(6.2831853,3.14159265)+0.5;
             float cover=textureGrad(cloudCover,shadowUv,dFdx(vMapUv),dFdy(vMapUv)).b;
             float shade=orbital*cloudShadow*smoothstep(0.0,0.28,solar)*smoothstep(0.12,0.9,cover);
-            totalEmissiveRadiance+=(urban*vec3(6.25,3.45,1.64)+sqrt(urban)*vec3(0.23,0.097,0.026)+cityGlow*vec3(2.0,0.69,0.12))*nightSide;
+            float overcast=cloudShadow*smoothstep(.17,.91,texture2D(cloudCover,vMapUv).b);
+            vec3 lights=urban*vec3(6.25,3.45,1.64)+sqrt(urban)*vec3(0.23,0.097,0.026);
+            // Opaque clouds soften the pinpoints of light from cities below.
+            totalEmissiveRadiance+=(lights*(1.-.76*overcast)+cityGlow*vec3(2.,.69,.12)*(1.+overcast))*nightSide;
             #ifdef USE_SPECULARMAP
               // A broad solar reflection follows the eye over open water. Use
               // the ocean mask even when the optional depth grid is unavailable.
@@ -199,12 +202,16 @@ export class Earth {
               float ridges=clamp(shadeRelief+terrain.z*1.05,-.72,.95);
               float water=specularStrength*smoothstep(0.0,0.012,depth);
               float shelf=1.0-smoothstep(0.02,0.48,depth);
-              vec3 basin=mix(vec3(.004,.041,.102),vec3(.0008,.006,.022),smoothstep(.24,.62,depth));
-              vec3 sea=mix(basin,vec3(.004,.147,.183),shelf*shelf);
-              sea*=1.0+ridges*1.18;
-              diffuseColor.rgb=mix(diffuseColor.rgb,sea,water*.90);
+              // A coarser mip gives the regional depth along the same ray.
+              // Limit the contrast near coasts to avoid a false shelf on land.
+              float region=texture2D(depthGrid,vMapUv,2.5).r;
+              float prominence=clamp((region-depth)*5.5,-.56,.54)*smoothstep(.1,.31,min(depth,region));
+              vec3 basin=mix(vec3(.002,.046,.101),vec3(.0004,.003,.012),smoothstep(.18,.58,depth));
+              vec3 sea=mix(basin,vec3(.004,.175,.188),shelf*shelf);
+              sea*=clamp(1.+ridges*1.46+prominence,.16,2.35);
+              diffuseColor.rgb=mix(diffuseColor.rgb,sea,water*.965);
               diffuseColor.rgb*=1.0+.88*ridges*(1.0-specularStrength);
-              totalEmissiveRadiance+=sea*(.10+.12*nightSide)*water;
+              totalEmissiveRadiance+=sea*(.12+.25*nightSide)*water;
               totalEmissiveRadiance+=vec3(.008,.019,.019)*max(0.0,ridges)*nightSide*(1.0-specularStrength);
               specularStrength*=0.35*(1.0-0.95*shade);
             #endif
@@ -264,10 +271,13 @@ export class Earth {
           float relief=clamp(mix(body,high,.35)-mix(nearby,farCover,.38),-.65,.65);
           float day=smoothstep(-0.14,0.55,solar);
           float twilight=exp(-abs(solar)*12.0);
-          vec3 color=mix(vec3(.22,.41,.70),vec3(.89,.96,1.),day);
-          color+=vec3(.66,.28,.045)*twilight;
+          // Forward scattering brightens the sun-facing edges of cloud banks.
+          float forward=pow(clamp(.5-.5*dot(V,sun),0.,1.),4.);
+          float backlit=forward*smoothstep(-.16,.16,solar)*smoothstep(.0,.22,relief);
+          vec3 color=mix(vec3(.16,.33,.56),vec3(.89,.96,1.),day);
+          color+=vec3(.74,.32,.075)*twilight+mix(vec3(1.,.54,.25),vec3(.73,.88,1.),day)*backlit;
           color*=.69+.16*density+.6*crown+relief*(.24+.58*day+.68*twilight);
-          float alpha=1.-exp(-density*(.78+.48*day+.9*limb*limb));
+          float alpha=1.-exp(-density*(.61+.66*day+.9*limb*limb+.36*backlit));
           gl_FragColor=vec4(color,alpha*orbital);
         }`,transparent:true,depthWrite:false
     }));
@@ -929,12 +939,16 @@ export class Earth {
             float halo=exp(-9.5*r*r);
             float light=max(rim,echo*0.84);
             vec3 glass=mix(tint*(0.42+0.84*n.z),vec3(1.0),min(1.0,shine+0.50*pow(n.z,5.0)));
-            float outline=1.0-smoothstep(0.0,pixel*2.0,abs(r-0.32));
-            color=mix(tint,vec3(0.001,0.006,0.014),0.88*outline);
+            // Use the pixel footprint so small rings retain a dark keyline
+            // against both sunlit clouds and dense night lights.
+            float outline=1.0-smoothstep(pixel*.5,pixel*1.95,abs(r-0.32));
+            float bezel=1.0-smoothstep(radius,radius+pixel*1.25,r);
+            outline=max(outline,bezel);
+            color=mix(tint,vec3(0.001,0.006,0.014),0.96*outline);
             color=mix(color,tint*1.35,light);
             color=mix(color,glass,sphere);
-            alpha=max(max(sphere,light),max(0.76*outline,(0.21+0.86*strength)*halo));
-            alpha*=0.78+0.22*smoothstep(0.0,0.33,strength);
+            alpha=max(max(sphere,light),max(0.94*outline,(0.21+0.86*strength)*halo));
+            alpha*=0.90+0.10*smoothstep(0.0,0.33,strength);
             // A crowded ring can recede, but its epicenter remains at the
             // catalog coordinates. Keep linked and arriving events prominent.
             float clarity=max(smoothstep(0.0,1.0,separation),strength*0.75);
@@ -1310,6 +1324,11 @@ export class Earth {
   }
   advanceRouteHighlights(now=performance.now()){
     if(!this.routeHighlights?.length)return;
+    // Hold automatic source paths until the inspection cursor is near depth.
+    // A manually selected path owns its own clock.
+    if(this.deepFocus&&!this.sourceTarget&&!this.scientific&&!this.reduced){
+      this.routeHighlightStart=(this.deepFocus.start??now)+900;
+    }
     // Quantize elapsed time to microseconds so subtraction of fractional
     // timestamps cannot push a frame one quad past an exact segment boundary.
     const elapsedUs=Math.round((now-this.routeHighlightStart)*1000);
@@ -1589,6 +1608,7 @@ export class Earth {
     camera.position.normalize().multiplyScalar(3.8);camera.lookAt(0,0,0);camera.updateProjectionMatrix();camera.updateMatrixWorld();
     const regional=this.relief?.regional,mix=regional?.uniforms.regionalMix,previousMix=mix?.value;
     const local=regional?.patch?.mesh.visible;
+    const cursor=this.deepFocus?.cursor,showCursor=cursor?.visible;
     const scales=[],sizes=new Map();
     this.scene.traverse(child=>{
       const m=child.material,uniform=m?.uniforms?.pixelScale;
@@ -1599,6 +1619,7 @@ export class Earth {
       }
     });
     try{
+      if(cursor)cursor.visible=false;
       if(local){regional.showPatch(false);this.relief.drapeOverlays();}
       if(mix)mix.value=0;
       this.capturing=true;
@@ -1616,6 +1637,7 @@ export class Earth {
       const labels=this.labelsEnabled!==false&&this.plates.visible&&!this.xray&&!this.geology?.section?this.labelPoints.flatMap(({el,p})=>{const v=p.clone().project(camera);return p.dot(camera.position)>1.08&&Math.abs(v.x)<.94&&Math.abs(v.y)<.94?[{text:el.textContent,x:(v.x*.5+.5)*width,y:(-v.y*.5+.5)*height}]:[];}):[];
       return {image,labels,focusAnnotation:this.focusAnnotation?.evidence(camera,width,height)??null,camera:{position:camera.position.toArray(),quaternion:camera.quaternion.toArray(),fov:camera.fov,aspect:camera.aspect},width,height};
     }finally{
+      if(cursor)cursor.visible=showCursor;
       if(local){regional.showPatch(true);this.relief.drapeOverlays();}
       if(mix)mix.value=previousMix;
       this.capturing=false;
@@ -1711,21 +1733,35 @@ export class Earth {
   advanceDeepFocus(now=performance.now()){
     const move=this.deepFocus;if(!move)return;
     if(move.cursor.parent!==this.selectionGroup){this.deepFocus=null;return;}
-    const t=this.reduced||this.scientific||!this.xray?1:Math.max(0,Math.min(1,(now-move.start)/1400));
-    move.cursor.position.lerpVectors(move.surface,move.hypocenter,t*t*(3-2*t));
+    const instant=this.reduced||this.scientific||!this.xray;
+    if(move.arrival&&this.targetCamera===move.arrival&&!instant)return;
+    move.start??=now;
+    const t=instant?1:Math.max(0,Math.min(1,(now-move.start)/1400));
+    move.progress=t*t*(3-2*t);
+    move.cursor.position.lerpVectors(move.surface,move.hypocenter,move.progress);
+    this.onDepthProgress?.(move.progress);
     move.cursor.visible=this.xray;
     if(t===1)this.deepFocus=null;
   }
   focusDepth(event){
     // An epicentral view projects the whole radial depth line onto one pixel.
-    // Offset toward local east, limiting the surface offset to 24% of the clear width.
+    // Keep both endpoints inside the unobstructed part of the viewport.
     const {left,right}=this.labelBounds;
     const focal=this.container.clientHeight/(2*Math.tan(this.camera.fov*RAD/2));
-    const distance=Math.max(1.42,1+focal/(Math.max(320,right-left)*1.5));
-    const angle=Math.min(28*RAD,Math.atan(.24*(right-left)*(distance-1)/focal));
+    const distance=event.depth>300?Math.max(1.36,this.controls.minDistance??0):Math.max(1.42,1+focal/(Math.max(320,right-left)*1.5));
+    const angle=Math.min(28*RAD,Math.atan(.29*(right-left)*(distance-1)/focal));
     const east=new THREE.Vector3(-Math.sin(event.lon*RAD),0,-Math.cos(event.lon*RAD));
     const view=position(event,Math.cos(angle)).addScaledVector(east,Math.sin(angle));
     this.focus({lat:Math.asin(view.y)/RAD,lon:Math.atan2(-view.z,view.x)/RAD},distance,false,{regional:true});
+    if(this.targetCamera&&this.camera.position.distanceToSquared(this.targetCamera)<1e-9){
+      this.targetCamera=null;this.cameraMove=null;
+    }
+    if(this.deepFocus&&this.targetCamera){
+      this.deepFocus.arrival=this.targetCamera;
+      this.deepFocus.start=null;
+      this.deepFocus.progress=0;
+      this.deepFocus.cursor.position.copy(this.deepFocus.surface);
+    }
   }
   addDepthProbe(event){
     const surface=position(event),hypocenter=position(event,Math.max(.04,1-event.depth/R*this.depthScale));
@@ -1733,14 +1769,14 @@ export class Earth {
     const line=new THREE.Line(geometry,new THREE.LineBasicMaterial({color:0xe6faff,transparent:true,opacity:.94,depthTest:false,depthWrite:false}));
     line.userData.inspectionDepthLine=true;line.renderOrder=6;
     const marker=new THREE.Sprite(new THREE.SpriteMaterial({map:this.disc,color:0x78e0ff,transparent:true,depthTest:false,depthWrite:false}));
-    marker.userData.depthProbe=true;marker.position.copy(surface);marker.scale.setScalar(.035);marker.renderOrder=7;
+    marker.userData.depthProbe=true;marker.position.copy(surface);marker.scale.setScalar(event.depth>300?.006:.035);marker.renderOrder=7;
     this.selectionGroup.add(line,marker);
     if(event.depth>300){
       const cursor=new THREE.Sprite(new THREE.SpriteMaterial({map:this.glow,color:0xffffff,transparent:true,depthTest:false,depthWrite:false}));
-      cursor.scale.setScalar(.042);cursor.position.copy(surface);cursor.userData.inspectionCursor=true;cursor.renderOrder=8;
+      cursor.scale.setScalar(.024);cursor.position.copy(surface);cursor.userData.inspectionCursor=true;cursor.renderOrder=8;
       this.selectionGroup.add(cursor);
-      this.deepFocus={cursor,surface,hypocenter,start:performance.now()};
-      this.advanceDeepFocus();
+      this.deepFocus={cursor,surface,hypocenter,start:null,progress:0};
+      if(this.reduced||this.scientific)this.advanceDeepFocus();
     }
     this.syncPresentation();
   }
@@ -1881,7 +1917,7 @@ export class Earth {
       this.lastDraw=null;
       this.lastOrbitTick=null;
     }
-    this.advanceRouteHighlights();this.advanceDeepFocus();this.updateWatchDisplay(time);
+    this.advanceDeepFocus();this.advanceRouteHighlights();this.updateWatchDisplay(time);
     this.geology?.advanceSlabFade();this.stressLayer?.sync();this.relief?.sync();this.slabSurfaces?.sync();
     this.volcanoActivity?.sync();this.weeklyVolcanoes?.sync();
     this.surfaceMarkers?.update();

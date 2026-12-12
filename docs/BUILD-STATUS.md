@@ -6,6 +6,8 @@ The goal remains active. Do not describe this research build as the complete six
 
 ## Verified implementation
 
+Edge at 1440 × 960 and Windows WebKit at 320 × 690 opened the Americas from the command bar, rendered earthquake rings, then selected the deepest visible earthquake, USGS us7000u5im at 601.711 km. During replay the depth ruler followed the 3D cursor and reached the fixed catalog tick. The WebGL contexts reported no errors. Landscape checks at 844 × 390 and 640 × 360 kept the slab model and probe controls visible. These were browser checks on Windows. The full suite passed 340 tests.
+
 Earthquake-to-Slab2 comparisons passed desktop and phone-sized browser checks across the date line. An independent calculation from the original hash-checked Kermadec depth and uncertainty XYZ files reproduced the two exported modeled depths, standard deviations and nearest distances within 0.0001 km. The closest distances were 65.290 km for USGS us7000u5kn and 49.602 km for us7000u5im. Checks also covered two qualifying grids near the Dominican Republic, an uncovered California event and a quake within the Alaska depth envelope. The full suite passed 336 tests.
 
 The Slab2 uncertainty viewer supports interactive true-scale latitude cuts, a grid probe, 100 km depth contours and source-linked slice exports. Across all 27 pinned regions, the full-resolution meshes contain 1,020,948 paired nodes, 4,083,672 triangles and 7,595 selectable rows. The topology check verified the full mesh and every cut at both globe strides. Edge and phone-sized WebKit returned matching probe and exported values for Kermadec and South America respectively.

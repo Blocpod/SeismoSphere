@@ -8,7 +8,7 @@ import {forecastSources,forecastRoutes,replaySources,watchLayout,watchDiagram} f
 import {measureWatch,coveringWatches} from './watch-geometry.js';
 import {showDeepContext,sourceWatches,refreshedTarget} from './deep-context.js';
 import {showCrustContext} from './crust-context.js';
-import {depthRuler} from './depth-ruler.js';
+import {depthRuler,inspectionRuler} from './depth-ruler.js';
 import {setupDepthShell} from './depth-shell.js';
 import {setupEventSection} from './event-section.js';
 import {freshCatalog,setupLiveEvents} from './live-events.js';
@@ -17,7 +17,7 @@ import {discoverRadialSpacing} from './radial-geometry.js';
 import {setupCalibration} from './calibration.js';
 import {setupExperimentHistory} from './experiment-history.js';
 import {setupRoutes} from './routes.js';
-import {workspaceCommand,filterWatches,futureWatches,watchFilterText} from './workspace-commands.js';
+import {workspaceCommand,rankedEarthquake,filterWatches,futureWatches,watchFilterText} from './workspace-commands.js';
 import {setupProspective} from './prospective.js';
 import {setupVoiceInput} from './voice-input.js';
 import {setupResolutionHistory} from './resolution-history.js';
@@ -436,6 +436,12 @@ function updateDepthReadout(){
  const note=$('#event-projection');
  if(!earth||!note)return;
  const section=earth.geology?.section||earth.geology?.curvedPath;
+ const replay=$('#replay-depth');
+ if(replay){
+   replay.hidden=!!section||!earth.xray;
+   replay.textContent=earth.reduced||earth.scientific?'Refocus':'Replay depth';
+   earth.onDepthProgress(earth.deepFocus?.progress??1);
+ }
  const clamped=earth.selected?.depth*earth.depthScale>6371.0088*.96;
  note.textContent=section?'Section projection · true depth':earth.xray?
   'X-ray · '+(earth.depthScale===1?'true depth':earth.depthScale+'× exaggerated depth')+(clamped?' · position clamped near core':''):'Surface projection · epicenter';
@@ -449,7 +455,10 @@ function updateDepthReadout(){
    if(band)note.textContent+=' · Depth band '+band.center+' ± '+band.halfWidth+' km';
  }
 }
-if(earth)earth.onDepthChange=updateDepthReadout;
+if(earth){
+ earth.onDepthChange=updateDepthReadout;
+ earth.onDepthProgress=value=>$('#depth-track')?.style.setProperty('--progress',value);
+}
 function refreshEventInspection(){
  const event=state.events.find(row=>row.id===state.selectedEvent.id);
  if(!event){clearSelection();return;}
@@ -490,6 +499,7 @@ function selectEvent(e,pointIds=[]){
  <h2>${esc(e.place)}</h2>
  <div class="event-measures"><b>M${e.mag.toFixed(1)} <small>${esc(e.magType.toUpperCase())}</small></b><b>${e.depth.toFixed(1)} km</b><span>${e.depth>300?'Deep':e.depth>=70?'Intermediate':'Shallow'}</span></div>
  <p class="event-origin">${date(e.time)} · ${e.lat.toFixed(3)}°, ${e.lon.toFixed(3)}°</p>
+ ${earth?inspectionRuler(e.depth):''}
  ${coverageBox}
  ${earth?'<section id="source-paths" hidden><label for="source-target"></label><select id="source-target"></select><p role="status"></p><div><button class="secondary" data-trace>Trace top path</button><button class="secondary" data-target>Inspect target</button></div></section>':''}
  ${pointIds.length>1?'<label id="point-choices"><span></span><select></select></label>':''}
@@ -523,6 +533,12 @@ function selectEvent(e,pointIds=[]){
    finally{terrain.disabled=false;}
  };
  if($('#inspect-depth')){
+   const replayDepth=$('#replay-depth');
+   if(replayDepth)replayDepth.onclick=()=>{
+     earth.selectEvent(e);
+     renderForecasts();
+     updateDepthReadout();
+   };
    $('#inspect-shell').onclick=()=>{
      if(earth.mobile)$('#selection').hidden=true;
      earth.depthShell.open(e);
@@ -804,6 +820,29 @@ function showMagnitudeSettings(){
 $('#settings-form').elements.magnitudeMode.addEventListener('change',showMagnitudeSettings);
 async function openSettings(){try{if(!state.status)updateStatus(await api('status'));}catch(error){toast(error.message,true);return;}openDialog('#settings-dialog');const c=state.status.config,form=$('#settings-form');for(const [k,v] of Object.entries(c)){const el=form.elements.namedItem(k);if(el){if(el.type==='checkbox')el.checked=v;else el.value=v;}}showMagnitudeSettings();$('#rule-toggles').innerHTML=Object.entries(c.rules).map(([k,v])=>`<label class="check"><input type="checkbox" data-rule="${esc(k)}" ${v?'checked':''}> ${esc(k)}</label>`).join('');$('#provider-status').textContent='Checking local model and subscription connections…';try{const p=await api('providers');$('#local-models').innerHTML=p.ollama.models.map(m=>`<option ${m===c.localModel?'selected':''}>${esc(m)}</option>`).join('');$('#provider-status').textContent=`Ollama: ${p.ollama.available?'connected':'unavailable'} · Codex: ${p.codex.status}`;}catch(e){$('#provider-status').textContent=e.message;}}
 async function applyWorkspaceCommand(command,message=''){
+ if(command.type==='destination'||command.type==='inspectQuake'){
+  const event=command.type==='inspectQuake'&&rankedEarthquake(visibleEvents(),command.rank);
+  const camera=$('#camera-destination');
+  const option=command.type==='destination'&&Array.from(camera?.options??[]).find(o=>o.label===command.name);
+  if(!event&&!option){
+   toast(command.type==='inspectQuake'?'No earthquakes match the displayed time and filters.':'This camera view is unavailable.',true);
+   return;
+  }
+  $('#command-input').value='';
+  $('#command-input').blur();
+  $('#chat-panel').hidden=true;
+  if(earth?.mobile)$('[data-mobile="earth"]').click();
+  if(earth?.geology?.section||earth?.geology?.curvedPath||earth?.xray)earth.setXray(false);
+  if(event){
+   selectEvent(event);
+   toast('Selected the '+command.rank+' earthquake in the filtered catalog.');
+  }else{
+   clearSelection();
+   camera.value=option.value;
+   camera.dispatchEvent(new Event('change',{bubbles:true}));
+  }
+  return;
+ }
  let answer;
  if(command.action==='ledger'){
   try{await openForecastLedger();answer='Opened the forecast ledger.';}
@@ -820,7 +859,7 @@ $('#watch-magnitude').onchange=e=>applyWorkspaceCommand(e.target.value?{type:'wa
 $('#watch-filter-reset').onclick=()=>{applyWorkspaceCommand({type:'watches',reset:true});$('#watch-magnitude').value='';};
 async function ask(message){
  if(!message.trim())return;
- const command=workspaceCommand(message);
+ const command=workspaceCommand(message,Array.from($$('#camera-destination optgroup option'),o=>o.label));
  if(command)return applyWorkspaceCommand(command,message);
  const submit=$('#command-submit');
  if(submit.disabled){toast('The copilot is still answering your previous question.');return;}

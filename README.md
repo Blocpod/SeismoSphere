@@ -12,6 +12,8 @@
 
 Use **Fly to…** to center the Americas, a region or a tectonic plate while keeping the current time and filters. A gold rim identifies an earthquake cited by a visible model watch. Select the earthquake to see its linked targets. Overlapping watch areas fade in the cinematic view so their source earthquakes stay visible.
 
+You can also type **Fly to the Americas** or **Focus on the Pacific Plate** in the command bar. Use **Show the deepest earthquake**, **Show the strongest earthquake** or **Show the latest earthquake** to inspect a matching observation in the filtered catalog. These controls run locally without an AI request.
+
 ### Reading the rings
 
 On the cinematic globe, select a magnitude label to open its earthquake. The app gives priority to the strongest visible M4+ events, fitting up to five labels on desktop and three on compact screens. **Layers → Magnitude labels** saves your preference on this device. Labels are interactive controls and stay out of exported figures and videos.
@@ -172,6 +174,10 @@ Open **Layers → Depth shell** to sweep the visible catalog in X-ray. The blue 
 ![True-depth cutaway centered on a 601.7 km deep earthquake south of Fiji](docs/images/earthquake-cutaway.png)
 
 Choose **Deep** in the events list and select an earthquake. The X-ray view connects the epicenter on the surface to the earthquake’s recorded depth. Switch between west–east and south–north profiles to explore nearby events and USGS Slab2 reference contours.
+
+The camera settles before a cursor travels from the surface to the recorded hypocenter. **Replay depth** repeats the inspection. The white tick stays at the catalog depth even when you exaggerate the vertical scale. The cursor illustrates the distance below the surface. Its speed has no physical meaning. Scientific mode and reduced motion show the endpoint immediately.
+
+[View the depth ruler on a phone-sized display](docs/images/deep-descent-mobile.png)
 
 **Open 3D cutaway** projects the same 1,600 km corridor at true depth, including filtered events within 100 km of either side. The illuminated layers are schematic. Their colors carry no temperature measurements. **Scientific** uses flat colors. **Exit cutaway** returns to the selected earthquake and restores your depth scale.
 

@@ -391,6 +391,10 @@ export function openSlabVolume(layer){
   scene.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});
   renderer.dispose();renderer.forceContextLoss();dialog.remove();earth.needsFrame=true;
  },{once:true});
+ const sidebar=document.createElement('div');
+ sidebar.className='slab-sidebar';
+ for(const node of [...dialog.children])if(node!==view)sidebar.append(node);
+ dialog.append(sidebar);
  document.body.append(dialog);dialog.showModal();home();
  controls.addEventListener('change',render);observer.observe(view);
 }

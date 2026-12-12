@@ -1,3 +1,14 @@
+export function inspectionRuler(depth){
+ if(!Number.isFinite(depth)||depth<=300)return '';
+ const max=Math.max(700,Math.ceil(depth/100)*100);
+ return `<div class="depth-inspection">
+  <div id="depth-track" style="--depth:${100*depth/max}%" role="img" aria-label="Catalog depth ${depth.toFixed(1)} km on a linear scale from zero to ${max} km">
+   <i></i><span>0</span><span>${max/2}</span><span>${max} km</span>
+  </div>
+  <button type="button" class="secondary" id="replay-depth">Replay depth</button>
+ </div>`;
+}
+
 export function depthRuler(depth){
  if(!Number.isFinite(depth))return '';
  const min=Math.min(0,Math.floor(depth/100)*100),max=Math.max(700,Math.ceil(depth/100)*100),y=value=>20+(value-min)/(max-min)*140;

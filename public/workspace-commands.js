@@ -1,6 +1,13 @@
 // Explicit local view controls never ask a language model to invent targets or parameters.
-export function workspaceCommand(text){
+export function workspaceCommand(text,destinations=[]){
  const s=String(text).trim().replace(/^please\s+/i,'').replace(/[.!]$/,'');let m;
+ if((m=s.match(/^(?:fly to|take me to|focus on|show) (?:the )?(.+)$/i))){
+  const normalize=name=>name.toLowerCase().replaceAll(' & ',' and ');
+  const name=destinations.find(label=>normalize(label)===normalize(m[1]));
+  if(name)return {type:'destination',name};
+ }
+ if((m=s.match(/^(?:show|inspect|focus on|take me to) (?:the )?(deepest|strongest|latest) (?:visible )?(?:earthquake|quake)$/i)))
+  return {type:'inspectQuake',rank:m[1].toLowerCase()};
  if(/^(?:open|show|view) (?:the )?(?:forecast )?ledger$/i.test(s))return {type:'action',action:'ledger'};
  if(/^replay this configuration through every historical analogue$/i.test(s))return {type:'analogueReplay'};
  if(/^compare (?:the )?(?:yuri|dutchsinse|ds)(?: model)? (?:against|with|to) (?:the )?etas(?: model)?$/i.test(s))return {type:'action',action:'modelComparison'};
@@ -18,6 +25,15 @@ export function workspaceCommand(text){
  if(/^(?:find|show) (?:the )?unresolved fulcrums$/i.test(s))return {type:'watches',kind:'midpoint'};
  if((m=s.match(/^trace (?:the )?(?:model )?paths? from ([\p{L}\p{N}][\p{L}\p{N}\s,'’().-]{0,79})$/iu)))return {type:'watches',origin:m[1].trim()};
  return null;
+}
+export function rankedEarthquake(events,rank){
+ const field={deepest:'depth',strongest:'mag',latest:'time'}[rank];
+ let best=null;
+ for(const event of events){
+  if(event.type!=='earthquake'||!Number.isFinite(event[field]))continue;
+  if(!best||event[field]>best[field]||(event[field]===best[field]&&event.time>best.time))best=event;
+ }
+ return best;
 }
 export function futureWatches(candidates,issued,displayTime,cutoff,provider){
  const active=f=>f.validFrom<=displayTime&&displayTime<f.validUntil;
