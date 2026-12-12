@@ -27,6 +27,12 @@ async function png(svg){
   return new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error('PNG conversion failed')),'image/png'));
 }
 export function reviewEventLegend(review){
+  if(review?.forecastId){
+    const lines=[`FROZEN WATCH · ${review.forecastId} · ${review.status}`];
+    if(review.event)lines.push(`Retained event · ${review.event.id} · M${review.event.mag} · ${review.event.depth} km · ${iso(review.event.time)}`);
+    else lines.push('No event assigned in this assessment');
+    return lines;
+  }
   return review?[`SAVED REVIEW EVENT · ${review.event.id} · M${review.event.mag} · ${review.event.depth} km · ${iso(review.event.time)}`,
     `Review ${review.reviewId.slice(0,12)} · ${review.engine} uncovered · background uses current revised catalog`]:[];
 }
