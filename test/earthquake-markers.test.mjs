@@ -535,6 +535,31 @@ test('section selection follows the real curved projection and ignores hidden or
  earth.selectEvent({...event,lat:40});assert.equal(earth.selectionGroup.children.length,0);geology.curvedPoints=null;assert.deepEqual(earth.pickableEventObjects(),[]);
 });
 
+test('one mesh per corridor maintains great-circle distance, per-leg arrows and a continuous dateline crossing',()=>{
+ const earth=Object.create(Earth.prototype),group=new THREE.Group();
+ const points=[170,175,-170].map(lon=>({lat:0,lon}));
+ const route={id:'pacific',points};
+ earth.drawForecastPath(group,points,0xffffff,.9,null,route);
+ assert.equal(group.children.length,1);
+ const [line]=group.children;
+ const {position,uv,span}=line.geometry.attributes;
+ assert.ok(Math.abs(line.userData.km-6371.0088*Math.PI/9)<1e-6);
+ assert.equal(line.userData.corridor,route);
+ assert.equal(span.getY(0),.25);
+ assert.equal(span.getX(span.count-1),.25);
+ assert.equal(uv.getY(uv.count-1),1);
+ for(let i=0;i<position.count;i++){
+   assert.ok(position.getX(i)<-.98);
+   if(i)assert.ok(uv.getY(i)>=uv.getY(i-1));
+ }
+ const indices=line.geometry.index.array;
+ for(let i=0;i<indices.length;i+=3)assert.equal(span.getX(indices[i]),span.getX(indices[i+2]));
+ const renderer={getCurrentViewport:v=>v.set(0,0,800,600),getPixelRatio:()=>1};
+ earth.flowClock=.35;line.onBeforeRender(renderer);
+ assert.equal(line.material.uniforms.clock.value,.35);
+ earth.reduced=true;line.onBeforeRender(renderer);
+ assert.equal(line.material.uniforms.clock.value,-1);
+});
 test('plate ribbons never connect unrelated traces, and model motion follows the stored path',()=>{
  const earth=Object.create(Earth.prototype);
  const renderer={getCurrentViewport:v=>v.set(0,0,800,600),getPixelRatio:()=>1};
@@ -594,10 +619,18 @@ test('path picks use rendered segments, respect the globe and reveal, and frame 
    raycaster.setFromCamera(new THREE.Vector2(0,-dy/300),camera);
    return earth.pickPath({clientX:320,clientY:360+dy,pointerType},{width:600,height:600,left:20,top:60});
  };
+ let opened=null;
+ const corridors=earth.corridors={group:new THREE.Group(),open:r=>{opened=r;}};
+ earth.drawForecastPath(corridors.group,front.path,0xffffff,1,null,front);
+ assert.equal(pick(),true);assert.equal(opened,front);
+ corridors.group.visible=false;
  const far=add(back);
  assert.equal(pick(),false);
  earth.xray=true;assert.equal(pick(),true);earth.xray=false;
  const near=add(front);
+ corridors.group.visible=true;opened=null;
+ assert.equal(pick(),true);assert.equal(opened,null);picks.pop();
+ corridors.group.visible=false;
  assert.equal(pick(10),false);
  assert.equal(pick(10,'touch'),true);
  near.material.uniforms.reveal.value=.3;

@@ -1312,3 +1312,14 @@ html[data-render-style=scientific] #workspace:has(#section-configure) .section-l
  #withdrawal-review summary span {grid-row:2}
  #withdrawal-review summary::after {grid-area:1/2/3/3}
 }
+
+#corridor-dialog{width:min(420px,94vw);max-height:90dvh;overflow:auto}
+.corridor-content{display:grid;gap:14px;padding:16px 20px 22px;color:#d3ecff;line-height:1.5;overflow-wrap:anywhere}
+.corridor-content strong{white-space:pre-line}
+#corridor-dialog .dialog-heading button{min-width:44px;min-height:44px}
+#corridor-dialog select{background-color:#082134;color:#e5f8ff;border:1px solid #629cc766;width:100%;min-width:0;min-height:44px;text-overflow:ellipsis}
+.corridor-content p{margin:0;white-space:pre-line;font-size:13px}
+.corridor-content p:empty{display:none}
+.corridor-content strong,.corridor-content a{color:#74e8ff}
+.corridor-content small{color:#98bad1}
+.corridor-stats{padding:10px;border-block:1px solid #70c9ff38;background:linear-gradient(105deg,#008fc629,transparent);font-size:14px;font-variant-numeric:tabular-nums}

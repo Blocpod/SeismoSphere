@@ -1,5 +1,17 @@
 # Directed route network
 
+### Inspect a saved route on Earth
+
+![Earthquake rings, volcanic reports and experimental blue corridors in the Americas](images/corridors-americas.png)
+
+In **Layers → Experimental hypotheses**, enable model paths and **Route corridors**. The blue arcs represent the saved network, including routes with no active watch. **Path arrows** controls direction marks and waypoint diamonds. Each light follows the route in its configured direction. Travel time, altitude and brightness have no physical units. Reduced motion keeps the arcs static.
+
+Select an arc or choose **Inspect routes** to read its provenance, direction, length, endpoints and onward links. **Show on Earth** frames the selected route. Earthquakes, volcanoes and individual watch paths take precedence at overlaps. Zoom in to separate touch targets. Inspect routes remains available when the globe is crowded.
+
+<img src="images/corridor-mobile.png" width="320" alt="Mobile inspector showing route provenance, length, direction and revision">
+
+Replay uses the analysis revision. A tracked experiment retains the route network from its starting cutoff. With no matching revision the layer stays empty. A figure records the visible network under `routeCorridors` in its presentation evidence.
+
 Open Tools → Route network. Changes are drafts until Save and use new version. The editor supports ordered latitude/longitude waypoints, surface picking, first-to-last or reversed direction, explicit outgoing route IDs, termination reflection, per-route source records, history and JSON import/export. Preview draws arrows on the globe; amber is illustrative and turquoise is source-traced. Escape returns to the editor. Historical versions can be loaded and saved as a new revision, without rewriting history. Use **Trace corridor on Earth** to append several waypoints. Tap successive positions, drag to rotate, and use **Undo last pick** to correct a point. **Keep trace** returns the new points to the draft. **Cancel trace** or Escape discards picks made during that trace. Enter the source URL and locator before saving a source-traced revision.
 
 A connection must explicitly name another route whose directed start matches the current directed end within 1 km. Nearby faults, slabs, plate boundaries and cratons never generate connections. A termination cannot have outgoing connections. A source-traced claim requires an HTTP(S) URL and a map/page/video locator. It records trace provenance, not independent validation of the hypothesis. Initial routes remain illustrative.

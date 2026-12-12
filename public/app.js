@@ -19,6 +19,7 @@ import {discoverRadialSpacing} from './radial-geometry.js';
 import {setupCalibration} from './calibration.js';
 import {setupExperimentHistory} from './experiment-history.js';
 import {setupRoutes} from './routes.js';
+import {setupCorridors} from './corridors.js';
 import {workspaceCommand,rankedEarthquake,filterWatches,futureWatches,watchFilterText} from './workspace-commands.js';
 import {setupProspective} from './prospective.js';
 import {setupVoiceInput} from './voice-input.js';
@@ -278,6 +279,7 @@ function renderForecasts(sourceTarget=null){
  const fieldDrafts=state.track?filterWatches(a.candidates,state.watchFilter):state.future?filterWatches(a.candidates.filter(f=>f.validFrom<=displayTime&&displayTime<f.validUntil),state.watchFilter):watches;
  const selected=state.selectedForecast,prior=earth?.watchInspection;
  earth?.setForecasts(watches,displayTime,fieldDrafts);
+ earth?.corridors?.load(state.track?state.track.routeVersion:a.routeVersion,state.status?.routes);
  if(selected&&earth){
    earth.highlightForecast(selected,true,state.future?[]:replaySources(selected));
    if(prior?.forecast===selected&&prior.tracing)earth.watchInspection.tracing=true;
@@ -1087,7 +1089,7 @@ $('#track-watches').onclick=()=>{
  const end=candidates[0].validUntil;
  if(end>Date.now())return;
  state.timelineAnchor=asOf;
- state.track={analysisId,asOf,end,hours:(end-asOf)/3600000,
+ state.track={analysisId,asOf,end,routeVersion:state.analysis.routeVersion,hours:(end-asOf)/3600000,
    candidates:candidates.map(f=>({...f,tracked:true,previewAnalysisId:analysisId}))};
  clearSelection();updateTime();setTimelinePlaying(true);
  toast('Following the starting watches. This replay does not write to the ledger.');
@@ -1248,6 +1250,7 @@ if(earth)setupFieldExplorer(earth,{
  }
 });
 if(earth)setupDepthShell(earth,selectEvent);
+if(earth)setupCorridors(earth,api);
 setupWorkbench(earth);
 $('#watches-toggle')?.addEventListener('click',updateCoverage);
 setupRandomizationLab({api,toast});

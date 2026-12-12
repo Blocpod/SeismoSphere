@@ -6,6 +6,12 @@ The goal remains active. Do not describe this research build as the complete six
 
 ## Verified implementation
 
+### Saved corridors on the 3D globe
+
+The live globe and replay show the configured research network independently of generated watch paths. Each corridor uses a single mesh, with indexed segments per leg and direction cues based on cumulative great-circle distance. The layer follows the analysis revision and clears on a missing cutoff. Tracked experiments retain the initial revision. Scientific, X-ray, section and dedicated inspection modes suppress this overlay. The six installed routes remain illustrative.
+
+The 386-test suite includes dateline continuity, leg separation, reduced motion, occlusion and overlapping picks. Run `node scripts/corridor-check.mjs` with the local app running to exercise the desktop and narrow mobile controls and capture both hemispheres.
+
 ### USGS withdrawal verification
 
 The first local pass checked 79 distinct candidate IDs against USGS. All 79 returned explicit deletion evidence. The other 259 retained blank-ID notices had no matching active local candidate. The live database retained the prior observation and a later deletion revision for all 79. The running events API returned the original report in strict replay just before confirmation and omitted it at confirmation and in the revised catalog. Research lab review, ID search, filtering, paging and export access were checked in desktop Edge and touch WebKit. See [withdrawal review](CATALOG-IMPORTS.md#withdrawal-review).

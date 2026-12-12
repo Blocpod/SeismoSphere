@@ -10,6 +10,8 @@
 
 ![SeismoSphere desktop interface showing a cinematic 3D Earth, live earthquake catalog, model watches and replay timeline](docs/images/live-earth-desktop.png)
 
+Select a blue arc or open **Layers → Inspect routes** to see the saved route, its source and the revision used for replay. **Show on Earth** brings the route into view. The [corridor guide](docs/ROUTE-NETWORK.md) explains the arrows and waypoint symbols. These paths are illustrative research hypotheses. The moving lights show waypoint order only.
+
 Use **Fly to…** to center the Americas, a region or a tectonic plate while keeping the current time and filters. A gold rim identifies an earthquake cited by a visible model watch. Select the earthquake to see its linked targets. Overlapping watch areas fade in the cinematic view so their source earthquakes stay visible.
 
 You can also type **Fly to the Americas** or **Focus on the Pacific Plate** in the command bar. Use **Show the deepest earthquake**, **Show the strongest earthquake** or **Show the latest earthquake** to inspect a matching observation in the filtered catalog. These controls run locally without an AI request.
