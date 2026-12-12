@@ -20,7 +20,7 @@
 | **Live catalog and replay** | Filter earthquakes by region, magnitude and depth. Select an event to replay the revised catalog at its origin time or the locally recorded catalog when its revision arrived. Scrub from either point on desktop or mobile. Moving into the future shows active drafts and frozen prospective DS watches within their saved windows. |
 | **Geological inspection** | Examine slab surfaces, mapped faults, cratons, terrain and true-depth hemisphere or radial cutaways. |
 | **Configurable route engine** | Edit directed waypoints and connections, record provenance, preview paths and retain immutable route revisions. |
-| **Auditable model watches** | Inspect supporting and contradictory evidence; freeze hypotheses and compare retained outcomes with controls. |
+| **Auditable model watches** | Replay source earthquakes in order, inspect the target and its counterevidence, then freeze a hypothesis and compare its outcome with controls. |
 | **Local-first AI** | Use local Ollama models or the configured ChatGPT-authenticated Astra integration; common view commands execute without AI calls. |
 | **Static stress research** | Archive published rupture inputs, calculate receiver-specific stress changes, compare saved runs and inspect verified samples on Earth. |
 | **Research and export** | Work with statistical experiments, station recordings and source-linked figure, video and evidence exports. |

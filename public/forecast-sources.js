@@ -1,5 +1,12 @@
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const utc=value=>Number.isFinite(value)?new Date(value).toISOString():'Not retained';
+export function replaySources(forecast){
+ if(['Null','Recent-rate'].includes(forecast.engine)||!Number.isFinite(forecast.asOf))return [];
+ const retained=new Map((forecast.sourceEvents??[]).map(event=>[event.id,event]));
+ return [...new Set(forecast.sources??[])].map(id=>retained.get(id))
+  .filter(event=>event&&Number.isFinite(event.time)&&event.time<=forecast.asOf)
+  .sort((a,b)=>a.time-b.time||a.id.localeCompare(b.id));
+}
 export function forecastSources(forecast){
  const ids=[...new Set(forecast.sources??[])],events=forecast.sourceEvents??[];
  if(!ids.length)return '<p class="muted">No individual source earthquakes are identified for this control.</p>';
