@@ -6,6 +6,14 @@ The goal remains active. Do not describe this research build as the complete six
 
 ## Verified implementation
 
+### Cinematic earthquake rings
+
+The surface renderer uses projected spacing to enlarge isolated rings while keeping epicenters fixed. **Layers → Enhanced rings** controls this setting on each device. Recording metadata stores the display choice per submitted frame. Scientific rendering and still exports keep standard symbols.
+
+In the December 12 check, Edge and emulated mobile WebKit rendered the same isolated M2 test marker at 18 × 18 pixels with enhancement and 8 × 8 without it. The unstyled capture retained 8 × 8 pixels. Both browsers selected a catalog earthquake 42.6 CSS pixels from its center on the outer band. Run `node scripts/globe-lighting-check.mjs` for pixel coverage, horizon clipping, selection and lighting checks. The solar check uses a fixed replay time to avoid live refresh races.
+
+With 765 catalog events, `node scripts/orbit-performance-check.mjs` measured median animation frame intervals of 16.6 ms in Edge and 32 ms in mobile WebKit with adaptive motion enabled. These are short samples on the host PC. Physical phone performance remains unverified.
+
 ### Replay questions and 3D measurements
 
 The main Copilot and the volcano replay panel resolve the selected archived record on the server. They use the receipt cutoff, catalog, lookback, search and depth or magnitude filters. The panel can open a measured cutaway for the largest matching earthquake. The globe starts loading the regional grid during the camera flight. Cinematic contours are spaced at 500 m in the original elevation grid.

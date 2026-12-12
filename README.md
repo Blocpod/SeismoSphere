@@ -120,6 +120,8 @@ Hover over an earthquake on **Live Earth**, or hold a finger on its marker. A sm
 
 The larger rings tilt toward the horizon as Earth turns. Their centers remain at the catalog coordinates. Ring sizes are visual symbols and carry no measurement of shaking distance or rupture area.
 
+**Layers → Enhanced rings** gives isolated earthquakes a brighter double rim. As you rotate or zoom, nearby markers share the available space. Turn it off to restore the compact symbols. The setting is saved on this device. Screen recordings follow the displayed view. Scientific views and exported still figures retain the standard symbols.
+
 On desktop, hover over a live event or focus its row with the keyboard. A north-up globe centers the epicenter and shows its magnitude, depth and UTC time. A matching reticle appears on the main globe when the event is in view. Press **Esc** to dismiss the preview.
 
 On desktop or mobile, open **Fly to…** and choose **Strongest**, **Deepest** or **Newest**. Each shortcut uses the current filters and time cutoff across both hemispheres. Violet brackets mark earthquakes deeper than 300 km in the cinematic surface view.
@@ -138,9 +140,11 @@ When several epicenters project onto the same area, the outer rings of smaller e
 
 ![Earth over the Americas with overlap counts, magnitude labels and volcano markers](docs/images/overlap-americas.png)
 
+[See the Americas view on a phone](docs/images/americas-rings-mobile.png)
+
 The surface view colors events by magnitude. Cyan marks values below M4, yellow starts at M4, orange at M5 and red at M6. The bands use the catalog value before rounding. Choose **Layers → Color by depth** to save a depth palette on this device. Scientific, X-ray and section views always use depth colors.
 
-Newly observed earthquakes pulse once in live view. Replay pulses follow the selected replay clock. These animations mark catalog arrivals. Ring sizes indicate relative magnitude and do not measure shaking distance. Reduced motion and Scientific mode suppress the pulses.
+Newly observed earthquakes pulse once in live view. Replay pulses follow the selected replay clock. These animations mark catalog arrivals. Ring sizes vary with magnitude, zoom and nearby markers. Reduced motion and Scientific mode suppress the pulses.
 
 The event browser opens with the newest observations first. Sort by magnitude, depth or priority and jump to any range of 100 results. Every page shares the same globe. Selecting a marker reveals the matching row.
 

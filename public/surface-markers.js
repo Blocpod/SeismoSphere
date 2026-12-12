@@ -37,8 +37,8 @@ export function eventsInView(visible,events,{left,right,top,bottom}){
 
 // The main point buffer is sorted strongest first. Compare with the leading
 // earthquake in each nearby cell. The size calculation follows eventPoints.
-export function surfaceLayout(points,camera,width,height){
- const {position,eventKind,pointSize,emphasis,compact}=points.geometry.attributes;
+export function surfaceLayout(points,camera,width,height,enhance=true){
+ const {position,eventKind,pointSize,emphasis,compact,ringGain,deepEvent}=points.geometry.attributes;
  const project=camera.projectionMatrix.clone().multiply(camera.matrixWorldInverse).elements;
  const scale=surfaceScale(camera,height),focal=height*camera.projectionMatrix.elements[5]*.5;
  const eye=camera.position,grid=new Map(),visible=[],cell=24,cols=Math.ceil(width/cell)+6;
@@ -46,6 +46,7 @@ export function surfaceLayout(points,camera,width,height){
  const separationLimit=16+32*Math.min(1,Math.max(0,(eye.length()-1.5)/1.5));
  emphasis.array.fill(1);
  compact?.array.fill(1);
+ ringGain?.array.fill(0);
  for(let i=0;i<position.count;i++){
    if(points.groupReplay){
      const rank=points.geometry.attributes.groupRank.getX(i);
@@ -72,18 +73,29 @@ export function surfaceLayout(points,camera,width,height){
    const {index:i,id,x:px,y:py,w}=point;
    const size=pointSize.getX(i);
    const t=Math.max(0,Math.min(1,(size-.029)/.031)),strength=t*t*(3-2*t);
-   const diameter=Math.min(14+270*size+38*strength,Math.max(8+31*strength,size*focal/w*(1+.82*strength)));
+   const deep=deepEvent?.getX(i);
+   const diameter=Math.min(14+270*size+38*strength,Math.max(deep?17:0,8+31*strength,size*focal/w*(1+.82*strength)));
    const lens=Math.min(1,Math.max(0,(size-.037)/.011));
    const amount=eventKind.getX(i)===0?lens*lens*(3-2*lens):0;
    const spread=1+.23*amount;
    const base=diameter*(1+(scale-1)*(.55+.45*strength))*spread*.49;
-   let weight=1,density=0;
+   const enhancePoint=enhance&&ringGain&&eventKind.getX(i)===0&&occupancy.get(id)?.length<40;
+   let weight=1,density=0,nearest=Infinity;
    for(let j=-2;j<=2;j++)for(let k=-2;k<=2;k++){
      const key=id+j*cols+k,p=grid.get(key);
-     if(compact&&amount>0&&density<40){
+     // A dense cell already rules out enlarging nearby small symbols.
+     // Bound work per event even in a month of overlapping aftershocks.
+     const sparse=enhancePoint&&nearest>base*base&&Math.abs(j)<=1&&Math.abs(k)<=1;
+     if(compact&&(amount>0?density<40:sparse)){
        const nearby=occupancy.get(key);
-       if(nearby)for(const q of nearby){
+       if(!amount&&nearby?.length>=40)nearest=0;
+       else if(nearby)for(const q of nearby){
          const d2=(q.x-px)**2+(q.y-py)**2;
+         if(q!==point)nearest=Math.min(nearest,d2);
+         if(!amount){
+           if(nearest<=base*base)break;
+           continue;
+         }
          density+=Math.max(0,1-d2/2304);
          if(density>=40)break;
        }
@@ -98,14 +110,22 @@ export function surfaceLayout(points,camera,width,height){
    const crowd=Math.max(0,Math.min(1,(density-5)/35));
    const factor=1-amount*crowd*(.48+.38*(1-weight));
    compact?.setX(i,factor);
-   const radius=base*factor;
+   // Include weaker neighbors when measuring space for a second ring.
+   let gain=0;
+   if(enhancePoint&&density<10){
+     const room=Math.max(0,Math.min(1,(Math.sqrt(nearest)-base)/(8+8*amount)));
+     gain=room*room*(3-2*room)*Math.min(1,(10-density)/6)*weight;
+     ringGain.setX(i,gain);
+   }
+   const radius=base*factor*(1+gain*(.82-.62*strength));
+   const glass=Math.max(amount,gain*.78);
    point.space=weight;point.r=Math.max(4,radius*(.48+.52*weight));point.other=eventKind.getX(i)!==0;
    if(eventKind.getX(i)===0){
      if(!grid.has(id))grid.set(id,point);
      // Keep the ellipse in CSS pixels alongside the existing label layout.
      // In camera space p = normal * length(position) + origin. Removing
      // the component parallel to p projects that normal into the image.
-     if(amount>.2&&weight>.35&&radius>9){
+     if(glass>.2&&weight>.35&&radius>9){
        const x=position.getX(i),y=position.getY(i),z=position.getZ(i);
        const m=camera.matrixWorldInverse.elements;
        const a=m[0]*x+m[4]*y+m[8]*z,b=m[1]*x+m[5]*y+m[9]*z,c=m[2]*x+m[6]*y+m[10]*z;
@@ -113,7 +133,7 @@ export function surfaceLayout(points,camera,width,height){
        const dot=a*vx+b*vy+c*vz,v2=vx*vx+vy*vy+vz*vz;
        const facing=Math.min(1,Math.max(0,-dot/Math.sqrt((a*a+b*b+c*c)*v2)));
        const ax=a-vx*dot/v2,ay=b-vy*dot/v2;
-       const tilt=amount*(1-facing)*ringTilt;
+       const tilt=glass*(1-facing)*ringTilt;
        const k=Math.sqrt(tilt/(1-tilt))/Math.max(.001*Math.hypot(a,b,c),Math.hypot(ax,ay));
        const u=Math.min(1,Math.max(0,(weight-.08)/.87));
        point.ring={ax:ax*k,ay:-ay*k,diameter:radius/.49*(.65+.35*u*u*(3-2*u))};
@@ -122,6 +142,7 @@ export function surfaceLayout(points,camera,width,height){
  }
  emphasis.needsUpdate=true;
  if(compact)compact.needsUpdate=true;
+ if(ringGain)ringGain.needsUpdate=true;
  return visible;
 }
 
@@ -187,6 +208,8 @@ export class SurfaceMarkers{
    this.earth=earth;
    this.inspector=setupGroupInspector(earth);
    this.groups=true;
+   this.enhance=true;
+   try{this.enhance=localStorage.getItem('seismosphere-ring-detail')!=='off';}catch{}
    try{this.groups=localStorage.getItem('seismosphere-overlap-labels')!=='off';}catch{}
    this.root=document.createElement('div');
    this.root.className='magnitude-labels';
@@ -256,7 +279,7 @@ export class SurfaceMarkers{
    this.layout=points;this.key=key;
    (this.view??=camera.matrixWorld.clone()).copy(camera.matrixWorld);
    (this.projection??=camera.projectionMatrix.clone()).copy(camera.projectionMatrix);
-   const visible=surfaceLayout(points,camera,width,height);
+   const visible=surfaceLayout(points,camera,width,height,this.enhance);
    this.visiblePoints=visible;
    this.onViewChange?.();
    this.rings=visible.filter(p=>p.ring);

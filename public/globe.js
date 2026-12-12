@@ -1233,12 +1233,12 @@ export class Earth {
       vertexShader:`
         attribute vec3 color;
         attribute float pointSize,alpha,eventKind,watchSource,arrival,emphasis,depthFocus,deepEvent,compact;
-        attribute float groupRank;
+        attribute float groupRank,ringGain;
         uniform float groupThrough,groupPhase,groupFirst,groupInterval;
         uniform int groupPick;
         varying float deep;
         uniform float pixelScale,showSources,elapsed,density,adaptRings,orbitSize,sheenTime;
-        varying vec3 lens;
+        varying vec4 lens;
         varying vec2 foreshorten;
         uniform bool surfaceOnly;
         uniform float earthquakeOutline;
@@ -1278,8 +1278,11 @@ export class Earth {
           // A moving reflection stays on the glass. Only actual arrivals
           // get an expanding front. Offset the reflection by globe position.
           float angle=sheenTime+dot(position,vec3(3.,-4.,2.));
-          lens=vec3(cos(angle),sin(angle),adaptRings*(1.-kind)*smoothstep(.037,.048,pointSize));
-          span*=compression*(1.+.23*lens.z);
+          float gain=adaptRings*ringGain;
+          float glass=adaptRings*(1.-kind)*smoothstep(.037,.048,pointSize);
+          lens=vec4(cos(angle),sin(angle),max(glass,.78*gain),gain);
+          span*=compression*(1.+.23*glass)*(1.+gain*(.82-.62*strength));
+          scaleFactor=max(scaleFactor,1.+.35*gain);
           // A tangent circle projects to an ellipse. Its short axis follows
           // the surface normal projected onto the viewer's image plane.
           // Limit flattening so a symbol near the horizon stays readable.
@@ -1300,7 +1303,7 @@ export class Earth {
         uniform sampler2D sprite;
         uniform float earthquakeOutline,contextAlpha;
         uniform bool branchMode;
-        varying vec3 lens;
+        varying vec4 lens;
         varying vec2 foreshorten;
         varying float deep;
         varying float separation;
@@ -1365,7 +1368,7 @@ export class Earth {
               alpha=max(alpha,accent*.72*bloom);
               // A bright glass edge separates observed events from
               // the translucent watch volumes even over bright cloud tops.
-              float fire=accent*smoothstep(.08,.60,strength);
+              float fire=accent*max(.68*lens.w,smoothstep(.08,.60,strength));
               float collar=1.-smoothstep(.012,.018+pixel,abs(r-radius));
               float center=1.-smoothstep(.13,.8,length(uv));
               vec3 saturated=tint*tint*.62+tint*.38;
@@ -1386,6 +1389,12 @@ export class Earth {
               color=mix(color,neon,accent*line);
               color=mix(color,highlight,center*accent);
               alpha=max(alpha,accent*max(.8*backing,line));
+              // Soft falloff beyond the outer edge. A fixed radius separates
+              // this reflection from the expanding arrival cue.
+              float aura=lens.w*exp(-15.*outer)*(1.-backing);
+              color+=saturated*aura*(.65+catchlight);
+              alpha=max(alpha,aura*.64);
+              color=mix(color,highlight,catchlight*line*lens.w*.55);
             }
             float preserve=max(sphere,step(0.0,phase)*(1.0-step(1.0,phase)));
             alpha*=mix(0.09,1.0,max(clarity,preserve));
@@ -1436,6 +1445,7 @@ export class Earth {
     material.uniforms.branchMode={value:false};
     geometry.setAttribute('emphasis',new THREE.BufferAttribute(new Float32Array(events.length).fill(1),1).setUsage(THREE.DynamicDrawUsage));
     geometry.setAttribute('compact',new THREE.BufferAttribute(new Float32Array(events.length).fill(1),1).setUsage(THREE.DynamicDrawUsage));
+    geometry.setAttribute('ringGain',new THREE.BufferAttribute(new Float32Array(events.length),1).setUsage(THREE.DynamicDrawUsage));
     geometry.setAttribute('arrival',new THREE.BufferAttribute(new Float32Array(events.length).fill(-2),1));
     geometry.setAttribute('watchSource',new THREE.BufferAttribute(new Float32Array(events.length),1));
     geometry.setAttribute('groupRank',new THREE.BufferAttribute(new Float32Array(events.length),1));

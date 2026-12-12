@@ -39,8 +39,28 @@ for(const phone of [false,true]){
     e.focus({lat,lon},e.baseDistance);
    },{lat,lon});
    await page.waitForFunction(()=>!window.globeCheck.targetCamera);
+   const detail=await page.evaluate(()=>{
+    const e=globeCheck,m=e.surfaceMarkers,attrs=e.points.geometry.attributes;
+    const samples=m.visiblePoints.filter(p=>attrs.ringGain.getX(p.index)>.5);
+    const toggle=document.getElementById('ring-detail-toggle');
+    const ids=()=>m.visiblePoints.map(p=>p.index).join(',');
+    const before=ids();
+    toggle.click();m.update();
+    const off=!attrs.ringGain.array.some(Boolean)&&toggle.getAttribute('aria-pressed')==='false'&&ids()===before;
+    toggle.click();m.update();
+    return {off,on:toggle.getAttribute('aria-pressed')==='true'&&ids()===before,
+      small:samples.filter(p=>e.points.userData.events[p.index].mag<4).length,
+      enhanced:samples.length,visible:m.visiblePoints.length};
+   });
+   assert.ok(detail.off&&detail.on&&detail.enhanced>0,JSON.stringify(detail));
+   console.log(name,view,detail);
    await page.screenshot({path:`artifacts/${name}-${view}.png`,scale:'css'});
   }
+  // Pin the display clock before testing that the camera alone preserves it.
+  // A real catalog broadcast can advance Live Earth during a 3.4 s flight.
+  const liveTime=await page.evaluate(()=>globeCheck.asOf);
+  await page.locator('#timeline-slider').fill('-1');
+  await page.waitForFunction(time=>globeCheck.asOf<=time-3500000&&globeCheck.sunTime===globeCheck.asOf&&globeCheck.points?.visible,liveTime,{timeout:45000});
   for(const mode of ['sunrise','sunset']){
    await page.emulateMedia({reducedMotion:mode==='sunset'?'reduce':'no-preference'});
    await page.waitForFunction(reduced=>globeCheck.reduced===reduced,mode==='sunset');
@@ -122,10 +142,11 @@ for(const phone of [false,true]){
     r.setRenderTarget(target);
     // Measure the alpha coverage of the actual shader, with the same
     // event under the camera, at the horizon and in an unstyled capture.
-    for(const [angle,adapt] of [[0,1],[64,1],[64,0]]){
+    for(const [angle,adapt,mag=6,gain=0] of [[0,1],[64,1],[64,0],[0,1,2,0],[0,1,2,1],[0,0,2,1]]){
      const a=angle*Math.PI/180,x=1.009*Math.sin(a),z=1.009*Math.cos(a);
      camera.setViewOffset(256,256,128*x/(4-z)/Math.tan(Math.PI*35/360),0,256,256);
-     const marker=e.eventPoints([{time:e.asOf,mag:6,type:'earthquake'}],[x,0,z],true);
+     const marker=e.eventPoints([{time:e.asOf,mag,type:'earthquake'}],[x,0,z],true);
+     marker.geometry.attributes.ringGain.setX(0,gain);
      marker.material.uniforms.adaptRings.value=adapt;
      marker.material.uniforms.pixelScale.value=900;
      marker.onBeforeRender=()=>{marker.material.uniforms.density.value=1;};
@@ -157,8 +178,10 @@ for(const phone of [false,true]){
   assert.ok(result.capture);
   assert.deepEqual(result.samples.map(row=>row.map(Boolean)),[[true,true,true],[false,false,true]]);
   console.log(name,result);
-  const [center,limb,plain]=result.footprints;
-  for(const [w,h,alpha] of result.footprints)assert.ok(w>12&&h>15&&alpha>180);
+  const [center,limb,plain,small,enhanced,captured]=result.footprints;
+  for(const [w,h,alpha] of [center,limb,plain])assert.ok(w>12&&h>15&&alpha>180);
+  assert.ok(enhanced[0]>small[0]*1.4&&enhanced[1]>small[1]*1.4&&enhanced[2]>180);
+  assert.deepEqual(captured,small);
   assert.ok(Math.abs(center[0]-center[1])<=2);
   assert.ok(limb[0]<limb[1]*.86);
   assert.ok(Math.abs(plain[0]-plain[1])<=2);

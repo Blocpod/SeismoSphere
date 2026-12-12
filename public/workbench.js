@@ -87,6 +87,17 @@ export function setupWorkbench(earth,{prepareSolar,toast}){
   descriptions[counts.id]='Zoom to groups of six or more overlapping earthquake markers. Counts follow the current view and filters.';
   groups.layers[0][1].splice(2,0,counts.id);
   toolbar.append(counts);
+  const rings=document.createElement('button');
+  rings.id='ring-detail-toggle';
+  rings.innerHTML='◎ <span>Enhanced rings</span>';
+  descriptions[rings.id]='Enlarge isolated earthquake rings when space allows. Centers stay at catalog locations. Ring size does not show shaking distance.';
+  groups.layers[0][1].splice(1,0,rings.id);
+  toolbar.append(rings);
+  rings.onclick=()=>{
+    markers.enhance=!markers.enhance;
+    try{localStorage.setItem('seismosphere-ring-detail',markers.enhance?'on':'off');}catch{}
+    markers.key=null;earth.needsFrame=true;sync();
+  };
   const network=document.createElement('button');
   network.id='path-network-toggle';
   network.innerHTML='⇢ <span>Path arrows</span>';
@@ -154,7 +165,7 @@ export function setupWorkbench(earth,{prepareSolar,toast}){
       <dt>Model intensity contours</dt><dd>In Contours and Scientific views, lines mark 0.25, 0.50 and 0.75 on the unitless watch field. Nearby watches can overlap.</dd>
       <dt>△ Volcano</dt><dd>Peach marks a reference volcano. USGS status markers use aviation colors. Teal marks a Smithsonian activity report and violet marks a NASA EONET location.</dd>
     </dl>
-    <p>Size shows relative magnitude. A brief pulse marks a new catalog observation or replay arrival. Rings show location, independent of shaking distance. Color uses the reported value before rounding.</p>`;
+    <p>Ring size varies with magnitude, zoom and nearby markers. A pulse marks a new observation or replay arrival. Rings show location only. Color uses the reported value before rounding.</p>`;
   panels.layers.panel.querySelector('.workbench-body').prepend(key);
   const legend=document.querySelector('#event-color-key');
   earth.onEventColors=mode=>{
@@ -200,7 +211,9 @@ export function setupWorkbench(earth,{prepareSolar,toast}){
     }
     const hideClouds=earth.scientific||earth.xray||!!earth.geology?.section;
     if(clouds.disabled!==hideClouds)clouds.disabled=hideClouds;
-    for(const [control,enabled] of [[counts,markers.groups],[twilight,earth.twilight],[sunlight,earth.followTime],[clouds,earth.cloudsEnabled!==false]]){
+    const hideRings=earth.scientific||earth.xray||!!earth.spatialView?.active;
+    if(rings.disabled!==hideRings)rings.disabled=hideRings;
+    for(const [control,enabled] of [[rings,markers.enhance],[counts,markers.groups],[twilight,earth.twilight],[sunlight,earth.followTime],[clouds,earth.cloudsEnabled!==false]]){
       const active=enabled&&!control.disabled;
       if(control.getAttribute('aria-pressed')!==String(active))control.setAttribute('aria-pressed',String(active));
       control.classList.toggle('active',active);

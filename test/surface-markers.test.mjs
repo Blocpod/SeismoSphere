@@ -195,6 +195,46 @@ test('tilted rings pick only the rendered arcs and follow view offsets, zoom, an
  earth.points=points;camera.position.z=3;camera.updateMatrixWorld();
  assert.equal(hit(0,major),null);
 });
+test('isolated small earthquakes gain selectable rings on either hemisphere without moving any center',()=>{
+ const camera=new THREE.PerspectiveCamera(35,1,.01,100);
+ const geometry=new THREE.BufferGeometry();
+ const xyz=[0,0,1,.3,0,.954,.302,0,.953,.6,0,.8,0,0,-1];
+ for(const [name,array] of Object.entries({position:xyz,eventKind:[0,0,0,1,0],
+   pointSize:Array(5).fill(.026),emphasis:Array(5).fill(1),compact:Array(5).fill(1),ringGain:Array(5).fill(0)})){
+   geometry.setAttribute(name,new THREE.Float32BufferAttribute(array,name==='position'?3:1));
+ }
+ const points=new THREE.Points(geometry);
+ const before=geometry.attributes.position.array.slice(),gain=geometry.attributes.ringGain.array;
+ for(const side of [1,-1]){
+   camera.position.z=side*3;camera.lookAt(0,0,0);camera.updateMatrixWorld();
+   const visible=surfaceLayout(points,camera,1000,1000);
+   const isolated=side===1?0:4;
+   assert.deepEqual([...gain],side===1?[1,0,0,0,0]:[0,0,0,0,1]);
+   assert.deepEqual(visible.filter(p=>p.ring).map(p=>p.index),[isolated]);
+   const compact=surfaceLayout(points,camera,1000,1000,false);
+   const centers=rows=>rows.map(({index,x,y})=>[index,x,y]);
+   assert.deepEqual(centers(visible),centers(compact));
+   assert.ok(visible[0].r>compact[0].r*1.7);
+   assert.ok(gain.every(value=>value===0));
+ }
+ assert.deepEqual(geometry.attributes.position.array,before);
+});
+
+test('a busy cell leaves its small centers compact while a distant event gets a larger ring',()=>{
+ const camera=new THREE.PerspectiveCamera(35,1,.01,100);
+ camera.position.z=4;camera.updateMatrixWorld();
+ const geometry=new THREE.BufferGeometry(),n=1001;
+ for(const [name,value] of Object.entries({position:0,pointSize:.025,eventKind:0,emphasis:1,compact:1,ringGain:0})){
+   const size=name==='position'?3:1;
+   geometry.setAttribute(name,new THREE.Float32BufferAttribute(new Float32Array(n*size).fill(value),size));
+ }
+ for(let i=0;i<n;i++)geometry.attributes.position.setXYZ(i,i===n-1?.5:i%2?.016:-.019,0,1);
+ const rows=surfaceLayout(new THREE.Points(geometry),camera,1000,1000);
+ assert.equal(rows.length,n);
+ assert.equal(geometry.attributes.ringGain.array.reduce((a,b)=>a+b),1);
+ assert.ok(rows.at(-1).ring);
+});
+
 test('dense aftershocks share space without dropping a center, isolated symbols retain scale',()=>{
  const camera=new THREE.PerspectiveCamera(35,1,.01,100);
  camera.position.z=4;camera.updateMatrixWorld();
