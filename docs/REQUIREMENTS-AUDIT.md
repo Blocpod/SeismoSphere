@@ -11,6 +11,10 @@ The governing documents are the user's two original pasted briefs, plus later re
 - The user's later direction explicitly permits an illustrative configurable route graph pending canonical source encoding. Do not manufacture canonical corridors. Their later direction also excluded a packaged installer; the desktop shortcut and reliable launcher remain required.
 - Physical mobile/XR acceptance and subjective visual superiority remain unverified. Browser viewport results cannot substitute for those checks.
 
+## Volumetric pulse in the D-SPF explorer
+
+The optional shell in brief 2 §31 now uses the actual draft source revision at its catalog depth. The displayed endpoint is the draft center on a reference sphere of radius 6371.0088 km. The dashed chord and radius are geometric distances. No pressure, speed or arrival time enters the engine. Strict mode requires the source reception time to precede or equal the cutoff. The app hides the control in scientific and future views. Browser and export checks are recorded in BUILD-STATUS.md.
+
 ## Concrete presentation gap closed in this checkpoint
 
 Section 30 explicitly requests a depth ruler in the deep-event inspection experience. The prior inspector showed a depth number and surface-to-hypocenter line, without a ruler. It now includes a linear kilometer ruler based on catalog depth, independent of the globe's exaggeration setting. Actual Fiji event us6000ty1a renders at 602.2 km in the mobile inspector. Numerical checks cover shallow, deep, negative and greater-than-700 km depths. Evidence: `artifacts/depth-ruler-phone.png`.

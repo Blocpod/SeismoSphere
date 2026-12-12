@@ -1169,6 +1169,7 @@ export class Earth {
     return !!f&&this.previewWatch===f&&!this.capturing&&!this.scientific&&!this.selected&&!this.watchInspection&&!this.sourceTarget&&!this.resolvedWatch&&!this.depthShell?.evidence;
   }
   watchOpacity(f){
+    if(this.sourcePulse?.draft&&!this.scientific)return this.sourcePulse.draft===f?0.68:0.09;
     if(this.depthShell?.evidence&&!this.watchInspection&&!this.sourceTarget&&!this.resolvedWatch)return 0.10;
     if(this.scientific)return 1;
     if(this.previewing(this.previewWatch))return f===this.previewWatch?1:.13;
@@ -1594,6 +1595,7 @@ export class Earth {
     this.syncPresentation();
   }
   captureFigure(width=2000,height=1300){
+    this.sourcePulse?.sync(performance.now());
     this.advanceDeepFocus();this.geology?.advanceSlabFade();this.stressLayer?.sync();this.relief?.sync();this.slabSurfaces?.sync();this.volcanoActivity?.sync();this.weeklyVolcanoes?.sync();
     const textures=this.scientific?[this.surfaceMaterial.map]:[this.surfaceMaterial.map,this.surfaceMaterial.normalMap,this.surfaceMaterial.specularMap,this.night,...(this.clouds.visible?[this.clouds.material.uniforms.cloudMap.value]:[])];
     if(textures.filter(Boolean).some(texture=>!texture.image?.complete||!texture.image.naturalWidth))throw new Error('Earth imagery is still loading or unavailable. Try again after the textures load.');
@@ -1843,7 +1845,7 @@ export class Earth {
     if(this.resolvedWatch?.phase>=0)this.advanceAssessment(time);
     this.flowClock=time/3200%1;
     const context=this.points?.material?.uniforms?.contextAlpha;
-    if(context)context.value=this.resolvedWatch?.review.basis&&this.selectionGroup.visible&&!this.scientific ? .28 : 1;
+    if(context)context.value=!this.scientific&&(this.sourcePulse?.draft||this.resolvedWatch?.review.basis&&this.selectionGroup.visible) ? .28 : 1;
     // The field is additive. Reduce its brightness under the volume layer
     // without modifying field samples, contour levels or scientific views.
     const layered=this.forecastGroup.visible&&this.forecasts?.length&&!this.scientific&&this.activeFieldMode()==='waves';
@@ -1886,7 +1888,7 @@ export class Earth {
     if(!this.reduced&&!this.scientific){
       const points=this.points;
       if(points?.visible&&points.userData.hasArrivals&&now-points.userData.started<(points.userData.pulseMs??1650))return 0;
-      if(this.field?.visible&&this.fieldMode==='waves'&&this.fieldDrafts?.length||
+      if(this.sourcePulse?.playing||this.field?.visible&&this.fieldMode==='waves'&&this.fieldDrafts?.length||
          this.pathGroup.visible&&this.pathGroup.children.some(p=>p.visible&&p.userData.animatedPath)||
          this.forecastGroup.visible&&this.forecastGroup.children.some(p=>p.visible&&p.userData.forecastPulse)||
          this.volcanoActivity?.pulses?.points?.visible||this.weeklyVolcanoes?.pulses?.points?.visible)return 1000/30;
@@ -1917,6 +1919,7 @@ export class Earth {
       this.lastDraw=null;
       this.lastOrbitTick=null;
     }
+    this.sourcePulse?.sync(time);
     this.advanceDeepFocus();this.advanceRouteHighlights();this.updateWatchDisplay(time);
     this.geology?.advanceSlabFade();this.stressLayer?.sync();this.relief?.sync();this.slabSurfaces?.sync();
     this.volcanoActivity?.sync();this.weeklyVolcanoes?.sync();

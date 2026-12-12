@@ -9,6 +9,7 @@ import {measureWatch,coveringWatches} from './watch-geometry.js';
 import {showDeepContext,sourceWatches,refreshedTarget} from './deep-context.js';
 import {showCrustContext} from './crust-context.js';
 import {depthRuler,inspectionRuler} from './depth-ruler.js';
+import {setupSourcePulse} from './source-pulse.js';
 import {setupDepthShell} from './depth-shell.js';
 import {setupEventSection} from './event-section.js';
 import {freshCatalog,setupLiveEvents} from './live-events.js';
@@ -492,6 +493,7 @@ function updatePointChoices(){
  };
 }
 function selectEvent(e,pointIds=[]){
+ earth?.sourcePulse?.close();
  if(earth)earth.volcanoFocus=null;
  state.pointIds=pointIds;
  if(earth?.mobile)$('[data-mobile="earth"]').click();
@@ -579,6 +581,7 @@ async function replayCatalogEvent(event,mode){
 }
 function selectForecast(f,{replayed=false,framePath=false,pick=null,compareAt=null}={}){
  if(!f)return;
+ earth?.sourcePulse?.close();
  setTimelinePlaying(false);
  const {resolution,latestResolution,reviewId,reviewCount,lastReviewedAt,...prediction}=f;
  f={...prediction,...(replayed?{replayed:true}:{}),...(!f.id?{previewAnalysisId:f.previewAnalysisId??previewIds.get(f.key)}:{}),...(f.id&&f.hash?{status:'ISSUED'}:{})};
@@ -969,6 +972,7 @@ function clearEventSelection(){
   if(earth){earth.selected=null;earth.clear(earth.selectionGroup);}
 }
 function clearSelection({preserveMidpoint=false}={}){
+  earth?.sourcePulse?.close();
   if(earth?.travelPoints?.length)earth.onExternalFocus?.();
   earth?.radialSpacing?.clear();
   clearEventSelection();
@@ -1129,6 +1133,14 @@ setupRecording({earth,getState:()=>state,toast});
 if(earth)new Relief(earth,{api,getState:()=>state,toast});
 setupSpatialView(earth,()=>state,api,()=>deviceRole!=='viewer');
 setupRoutes({earth,api,reload:load,toast,canWrite:()=>deviceRole!=='viewer'});
+if(earth)setupSourcePulse(earth,{
+ isFuture:()=>state.future,strict:()=>state.mode==='strict',
+ prepare:()=>{
+   setTimelinePlaying(false);
+   clearSelection();
+   if(earth.mobile)$('[data-mobile="earth"]').click();
+ }
+});
 if(earth)setupFieldExplorer(earth,{
  pause:()=>setTimelinePlaying(false),
  show:point=>{

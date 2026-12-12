@@ -48,13 +48,25 @@ In cinematic mode, midpoint paths light up from both ends toward the halfway poi
 
 ### Inspect the D-SPF field
 
-Open **Layers → Explore D-SPF** or use the map above **Model watches** on larger screens. Tap a location, enter coordinates, or move the cursor with the arrow keys. Hold Shift for ten-degree steps. The inspector shows the raw sum, the display value capped at one, and the drafts that contribute most. Select a draft to review its evidence.
+Open **Layers → Explore D-SPF** or use the map above **Model watches**. Tap a location, enter coordinates, or move the cursor with the arrow keys. Hold Shift for ten-degree steps. The inspector shows the raw sum, the display value capped at one, and the drafts that contribute most. Select a draft to review its evidence.
 
 ![Pacific-centered D-SPF map with the intensity at a sampled point and ranked draft contributions](docs/images/field-explorer.png)
 
 **Show on Earth** centers the globe and pins the sampled value. Select the pin to reopen that location. The number updates with the draft set, including changes to the time and watch filters.
 
 The default **Standing waves** style varies brightness over six seconds. The bands stay in place. **Intensity** and **Contours** are static. Scientific view uses contours, and reduced motion replaces waves with contours. The field is a visual summary of the model. It has no physical pressure units and provides no earthquake probability or travel time.
+
+### Follow a source in 3D
+
+Under **Contributing drafts**, choose **3D pulse** beside a cited earthquake. X-ray opens at true depth. The violet shell expands from the recorded hypocenter. The dashed line ends at the draft center on the reference sphere. The mint ring marks where the shell intersects that sphere.
+
+Pause, drag the slider or replay the six-second illustration. The readout compares the shell radius with the full straight-line distance. The animation does not estimate travel time, shaking extent or a physical pressure front. Reduced motion starts at the endpoint. Scientific and future views omit the pulse.
+
+![Source shell and the straight line from a recorded earthquake to its model target](docs/images/source-pulse.png)
+
+[Phone view of the source pulse](docs/images/source-pulse-mobile.png)
+
+Figures retain the source record, draft key, cutoff and distances. Video evidence includes the shell radius for each submitted frame. Changing the analysis cutoff or removing the draft closes the illustration.
 
 ### Inspect a model watch
 

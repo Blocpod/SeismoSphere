@@ -144,11 +144,25 @@ export function setupFieldExplorer(earth,{pause,show}){
        earth.onSelectForecast(f);
      };
      contributions.append(button);
+     for(const source of f.sourceEvents??[]){
+       const geometry=earth.sourcePulse.available(f,source);
+       if(!geometry)continue;
+       const pulse=document.createElement('button');
+       pulse.className='field-source';
+       pulse.innerHTML='<span></span><b>3D pulse ↗</b><small></small>';
+       pulse.querySelector('span').textContent=source.place;
+       pulse.querySelector('small').textContent='M'+source.mag.toFixed(1)+' · '+source.depth.toFixed(1)+' km deep · '+geometry.distanceKm.toFixed(1)+' km chord';
+       pulse.onclick=()=>{
+         if(!earth.sourcePulse.available(f,source)){refresh();return;}
+         dismiss();dialog.close();earth.sourcePulse.open(f,source);
+       };
+       contributions.append(pulse);
+     }
    }
    const note=document.createElement('p');
    note.textContent=!targets.length?'No drafts match this time and filter.':!contributions.childElementCount?
      'No draft contributes 0.0005 or more here. Tap a bright area to inspect it.':
-     'Select a draft to open its evidence. Contributions below 0.0005 count toward the sum.';
+     'Select a draft for evidence. A 3D pulse illustrates the straight distance from a cited earthquake to its target. Contributions below 0.0005 count toward the sum.';
    contributions.append(note);contributions.scrollTop=0;
  }
  function draw(repaint=true,keepInputs=false){

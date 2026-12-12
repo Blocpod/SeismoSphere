@@ -195,5 +195,5 @@ export function setupDepthShell(earth,selectEvent){
     lastId=event.id;selectEvent(event);
   };
   mesh.onBeforeRender=()=>{mesh.material.uniforms.scientific.value=!!earth.scientific;};
-  earth.depthShell={open,sync,evidence:null};
+  earth.depthShell={open,close,sync,evidence:null};
 }
