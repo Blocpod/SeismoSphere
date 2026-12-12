@@ -1,5 +1,15 @@
 # Orbital camera and path travel
 
+## Earthquake tour
+
+**Fly to… → Earthquake tour** pauses the timeline and uses the filtered observations available at the current time. If **In view** is active, the initial camera bounds determine the pool of stops. The tour visits the strongest event, the deepest earthquake if deeper than 300 km, and the newest observation, skipping duplicates. It fills remaining stops in descending magnitude order, keeping these extra stops at least 600 km from earlier ones. This spacing makes the camera visit different regions. The order has no physical or forecasting significance.
+
+Each stop holds for about four seconds after the camera settles and any depth animation finishes. Dragging the globe pauses automatic progression. Use the arrows for manual steps in reduced-motion and scientific modes. Select the event name to open its catalog record. **×** or **Esc** ends the tour and restores the starting viewpoint and X-ray setting. The tour temporarily enables Slab2 reference contours at deep stops. Changing the contour setting yourself takes precedence.
+
+The tour keeps the original stop list through routine updates. It ends if a stop leaves the filtered catalog or its displayed details change. To include newly arrived observations, start a new tour.
+
+With a populated local catalog on port 4318, run `node scripts/quake-tour-check.mjs` to exercise automatic and manual controls, selection, expanded views, layer restoration and removal of a stop in Edge and mobile WebKit.
+
 ## Follow a watch or saved corridor
 
 Select a watch and choose **Fly path** to follow its stored path. **Tools → Fly path** uses the selected watch or the first visible watch. Matched controls have no route. For a saved research corridor, open **Layers → Inspect routes**, select the route and choose **Fly this corridor**. The panel names the route and identifies its saved revision and source status.

@@ -4,11 +4,14 @@ import {eventColor,markerMode,ringTilt} from './event-colors.js';
 // Use the exact rendered catalog, so a jump cannot silently escape the
 // current observation cutoff, search, magnitude or depth filter.
 const criteria=[['strongest','mag'],['deepest','depth'],['newest','time']];
+export function canVisit(event){
+ return event.type==='earthquake'&&Number.isFinite(event.mag)&&Number.isFinite(event.depth)&&
+   Number.isFinite(event.time)&&Number.isFinite(event.lat)&&Number.isFinite(event.lon);
+}
 export function eventDestinations(events){
  const result={strongest:null,deepest:null,newest:null};
  for(const event of events){
-   if(event.type!=='earthquake'||!Number.isFinite(event.mag)||!Number.isFinite(event.depth)||
-      !Number.isFinite(event.time)||!Number.isFinite(event.lat)||!Number.isFinite(event.lon))continue;
+   if(!canVisit(event))continue;
    for(const [name,field] of criteria){
      const other=result[name];
      if(!other||event[field]>other[field]||event[field]===other[field]&&event.time>other.time)result[name]=event;

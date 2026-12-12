@@ -245,12 +245,14 @@ export function setupWorkbench(earth){
   const quakes=document.createElement('optgroup');
   quakes.label='Inspect filtered earthquakes';
   camera.insertBefore(quakes,camera.querySelector('optgroup'));
+  quakes.append(new Option('Earthquake tour','tour'));
   for(const field of ['strongest','deepest','newest'])quakes.append(new Option(field,field));
   earth.updateDestinations=()=>{
     const picks=eventDestinations(earth.events);
     const section=earth.geology?.section||earth.geology?.curvedPath;
     quakes.disabled=!!section||!!earth.spatialLayer?.active||!picks.strongest;
     for(const option of quakes.children){
+      if(option.value==='tour')continue;
       const key=option.value,event=picks[key];
       const label=key[0].toUpperCase()+key.slice(1);
       const value=event&&(key==='deepest'?Math.round(event.depth)+' km':key==='strongest'?'M'+event.mag.toFixed(1):
@@ -263,6 +265,9 @@ export function setupWorkbench(earth){
   camera.addEventListener('focus',earth.updateDestinations);
   camera.onchange=()=>{
     if(camera.selectedOptions[0]?.parentElement===quakes){
+      if(camera.value==='tour'){
+        camera.value='';earth.quakeTour.begin();return;
+      }
       const event=eventDestinations(earth.events)[camera.value];
       camera.value='';
       if(event&&!earth.geology?.section&&!earth.geology?.curvedPath&&!earth.spatialLayer?.active)earth.onSelect(event);

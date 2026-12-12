@@ -38,6 +38,14 @@ Open **Ask about these targets** to explain the ranking, challenge the lead, or 
 
 ![Astra explaining a five-target comparison with the recorded score differences](docs/images/branch-copilot.png)
 
+### Tour the earthquakes on screen
+
+Choose **Fly to… → Earthquake tour**. The camera visits up to six earthquakes from the current catalog and filters. Turn on **In view** first to explore one region. For a deep earthquake, the surface fades to reveal the hypocenter, a depth ruler and the available USGS Slab2 reference contours.
+
+Use the arrows to step through stops, tap the event name to inspect the evidence, or press **Esc** to return to your starting view. [How the tour picks stops](docs/CAMERA-TRAVEL.md#earthquake-tour)
+
+<img src="docs/images/quake-tour.png" width="320" alt="Earthquake tour on a narrow phone screen with a 601.7 km depth ruler beneath the Fiji region">
+
 ### Replay a historical sequence
 
 Open the timeline calendar and choose **Historical sequences**. Pick Tōhoku, Sumatra, Maule, Gorkha, Kaikōura or Türkiye–Syria. **Open on Earth** pauses seven days before the event date in UTC. **Play daily** advances through a ten-day window.

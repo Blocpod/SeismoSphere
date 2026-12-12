@@ -1911,3 +1911,40 @@ html[data-event-color=depth] #event-rows .magnitude {--tone:var(--event-depth)}
 @media(max-height:740px){
  #time-panel .sequence-grid button {min-height:65px;padding:8px}
 }
+
+/* The tour shares the command bar's safe area and leaves the timeline usable. */
+.command-wrap:has(#quake-tour:not([hidden])) > :not(#quake-tour) {display:none!important}
+#quake-tour:not([hidden]) {
+ display:flex;align-items:center;gap:3px;border:1px solid #8dd9ff62;padding:3px;
+ border-radius:19px;background:linear-gradient(115deg,#15384fe8,#051326f2 76%);
+ backdrop-filter:blur(20px);box-shadow:inset 0 1px 0 #d0f8ff40,0 6px 19px #0006;
+ width:min(540px,100%);margin:auto;box-sizing:border-box
+}
+#quake-tour button {height:44px;min-width:44px;border-radius:14px;padding:0;font-size:22px;color:#def6ff;background:#96dfff09}
+#quake-tour button:disabled {opacity:.38}
+#quake-tour button:hover:not(:disabled) {background:#77ccff26}
+#quake-tour [data-play] {font-size:15px;color:#9eeaff;border:1px solid #97edff45}
+#quake-tour.running [data-play] {background:linear-gradient(130deg,#adfaff,#51c8ff);color:#002435}
+#quake-tour [data-inspect] {flex:1;min-width:0;position:relative;text-align:left;padding:3px 8px;border-radius:9px}
+#quake-tour :is(strong,span) {display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#quake-tour strong {font-size:13px;line-height:20px}
+#quake-tour span {font-size:11px;color:#a1e4ff;line-height:15px;font-variant-numeric:tabular-nums}
+#quake-tour i {position:absolute;bottom:0;left:0;height:2px;background:#73eaff;box-shadow:0 0 7px #52d2fc;border-radius:3px}
+.expanded-earth #workspace .command-wrap:has(#quake-tour:not([hidden])) {display:block!important;bottom:calc(100px + env(safe-area-inset-bottom))}
+@media(max-width:1024px) {
+ .expanded-earth #workspace:has(#quake-tour:not([hidden])) .globe-toolbar.compact-toolbar {bottom:calc(138px + env(safe-area-inset-bottom))}
+ .expanded-earth #workspace .command-wrap:has(#quake-tour:not([hidden])) {bottom:calc(73px + env(safe-area-inset-bottom))}
+ #quake-tour time {display:none}
+}
+@media(max-width:430px),(max-width:1024px) and (max-height:600px) {
+ .command-wrap:has(#quake-tour:not([hidden])) {width:calc(100% - 12px)}
+ #quake-tour:not([hidden]) {gap:0}
+ #quake-tour [data-inspect] {padding-inline:4px}
+ #quake-tour span {font-size:10px}
+ #quake-tour strong {font-size:12px}
+}
+@media(min-width:540px) and (max-width:1024px) and (max-height:600px) {
+ #workspace .command-wrap:has(#quake-tour:not([hidden])) {width:calc(49% - 10px);right:6px;bottom:8px}
+ .expanded-earth #workspace:has(#quake-tour:not([hidden])) .globe-toolbar.compact-toolbar {bottom:auto}
+ .expanded-earth #workspace .command-wrap:has(#quake-tour:not([hidden])) {bottom:calc(8px + env(safe-area-inset-bottom))}
+}

@@ -64,6 +64,7 @@ import {openTerrain} from './terrain-inspector.js';
 import {setupDepthPreview} from './depth-preview.js';
 import {setupFieldExplorer} from './field-explorer.js';
 import {setupWorkbench} from './workbench.js';
+import {setupQuakeTour} from './quake-tour.js';
 import {setupSpatialView} from './spatial-view.js';
 import {setupSonification} from './sonification.js';
 import {setupRandomizationLab} from './randomization-lab.js';
@@ -198,6 +199,7 @@ function renderEvents(reveal=false){
   reset.textContent=`Filtered events · ${[state.search&&`“${state.search}”`,state.filter==='deep'?'depth >300 km':state.filter==='significant'?'M4.5+':''].filter(Boolean).join(' · ')} · Clear filters ×`;
   renderSwarmSummary();
   const events=visibleEvents();
+  earth?.quakeTour?.reconcile(events);
   renderRadialDiscovery(events);
   $('#observation-source').textContent=(state.status?.config.catalogProvider??'Catalog')+' observations';
   listEvents=events;
@@ -712,6 +714,7 @@ function updatePointChoices(){
  };
 }
 function selectEvent(e,pointIds=[]){
+ earth?.quakeTour?.stop();
  earth?.branchView?.close();
  earth?.sourcePulse?.close();
  if(earth)earth.volcanoFocus=null;
@@ -1254,6 +1257,7 @@ $('#depth-scale').onchange=e=>{earth?.setDepth(Number(e.target.value));};
 $('#command-form').onsubmit=e=>{e.preventDefault();ask($('#command-input').value);};$$('[data-prompt]').forEach(b=>b.onclick=()=>ask(b.dataset.prompt));$('#chat-close').onclick=()=>$('#chat-panel').hidden=true;
 setupVoiceInput({api,canWrite:()=>deviceRole!=='viewer'});
 function clearEventSelection(){
+  earth?.quakeTour?.stop();
   earth?.branchView?.close();
   if(earth)earth.volcanoFocus=null;
   state.selectedEvent=null;
@@ -1333,6 +1337,7 @@ async function timeline(hours,advance=false){
 }
 let scrubTimer,playTimer;
 function setTimelinePlaying(playing){
+ if(playing)earth?.quakeTour?.stop();
  clearTimeout(scrubTimer);scrubTimer=null;
  clearTimeout(playTimer);
  state.playing=playing;
@@ -1512,6 +1517,26 @@ if(earth)setupDepthShell(earth,selectEvent);
 if(earth)setupCorridors(earth,api);
 if(earth)earth.pauseForGroup=()=>setTimelinePlaying(false);
 setupWorkbench(earth);
+if(earth)setupQuakeTour(earth,{
+ rows:()=>{
+   if(inView){earth.surfaceMarkers.update();updateEventList();}
+   return inView?eventRows:earth.events;
+ },
+ prepare:()=>{
+   setTimelinePlaying(false);
+   clearSelection();
+   $('#chat-panel').hidden=true;
+ },
+ visit:event=>{
+   state.selectedEvent=event;
+   if(earth.xray&&event.depth<=300)earth.setXray(false);
+   earth.selectEvent(event,{regional:true});
+   sound?.selected(event);
+   updateEventList(true);
+   renderForecasts();
+ },
+ inspect:selectEvent,clear:clearSelection,toast
+});
 if(earth?.surfaceMarkers)earth.surfaceMarkers.onViewChange=()=>{
   if(!inView){viewButton.disabled=!earth.surfaceMarkers.visiblePoints||state.future;return;}
   // Never rebuild the event panel on every animation frame during a flight.

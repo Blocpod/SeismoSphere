@@ -2081,6 +2081,7 @@ export class Earth {
     }
   }
   focus(p,zoom=2.6,fromFlight=false,{regional=false,depthFrame=null}={}){
+    this.quakeTour?.external();
     this.volcanoFocus=null;
     this.catalogVolcanoFocus=null;
     this.surfaceMarkers?.inspector?.close();
@@ -2347,7 +2348,7 @@ export class Earth {
     }
     this.syncPresentation();
   }
-  selectEvent(e,{autoDepth=true,keepZoom=false}={}){
+  selectEvent(e,{autoDepth=true,keepZoom=false,regional=false}={}){
     this.selected=e;this.routeHighlightStart=performance.now();
     this.clear(this.selectionGroup,{retainLens:!!this.depthFrame?.section||!this.geology?.section&&!this.geology?.curvedPath});
     if(this.geology?.section||this.geology?.curvedPath){
@@ -2361,9 +2362,14 @@ export class Earth {
     const ring=this.ring(e,120,0xffffff,1.009,.9);
     ring.userData.eventSurface=true;ring.visible=!this.xray;
     this.selectionGroup.add(ring);
-    if(autoDepth&&e.depth>300&&!this.xray)this.setXray(true);
+    const diving=autoDepth&&e.depth>300&&!this.xray;
+    if(diving)this.setXray(true);
     else if(this.xray)this.addDepthProbe(e);
-    if(e.depth>300&&this.xray)this.focusDepth(e);
+    if(e.depth>300&&this.xray){
+      this.focusDepth(e);
+      if(diving&&this.deepFocus)this.deepFocus.revealSurface=true;
+    }
+    else if(regional)this.focus(e,Math.max(1.62,1+(this.baseDistance-1)*.29),false,{regional:true});
     else if(keepZoom)this.focus(e,Math.min(this.camera.position.length(),this.mobile?Math.max(this.baseDistance*.85,2.25):2.25),false,{regional:true});
     else this.focus(e,2.25);
   }
@@ -2525,6 +2531,7 @@ export class Earth {
       if(this.geology?.preview)this.geology.preview.visible=!this.onRecordingFrame;
       this.corridors?.sync();
       this.flight?.tick(time);
+      this.quakeTour?.tick(time);
       const dt=this.lastOrbitTick==null?1/60:Math.min(.1,Math.max(0,(time-this.lastOrbitTick)/1000));
       this.lastOrbitTick=time;
       this.advanceCamera();
@@ -2573,7 +2580,17 @@ export class Earth {
       rings.material.uniforms.elapsed.value=1.65*elapsed/pulseMs;
     }
     if(spatial){this.updateFieldPin?.();this.spatialView.render(time,frame);return;}
-    this.renderer.render(this.scene,this.camera);
+    // Fade the crust during the approach. Keep the X-ray material at its
+    // final opacity for exports, scientific views and interrupted flights.
+    if(this.deepFocus?.revealSurface&&this.deepFocus.arrival===this.targetCamera&&this.cameraMove&&
+      !this.scientific&&!this.reduced&&!this.onRecordingFrame){
+      const opacity=this.surfaceMaterial.opacity;
+      const {start,duration}=this.cameraMove;
+      const t=THREE.MathUtils.smootherstep((time-start)/duration,.12,.95);
+      this.surfaceMaterial.opacity=THREE.MathUtils.lerp(.99,opacity,t);
+      try{this.renderer.render(this.scene,this.camera);}
+      finally{this.surfaceMaterial.opacity=opacity;}
+    }else this.renderer.render(this.scene,this.camera);
     presentDisplay(this.renderer);
     if(this.onReplayDraw){const reveal=this.onReplayDraw;this.onReplayDraw=null;reveal();}
     this.updateFieldPin?.();
