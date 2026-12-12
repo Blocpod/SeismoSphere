@@ -25,3 +25,22 @@ dialog .dialog-heading{background:linear-gradient(135deg,#17344afa,#0b1e30fa);ba
 #event-filter-reset{position:absolute;top:62px;left:50%;transform:translateX(-50%);z-index:3;width:max-content;max-width:min(360px,calc(100% - 32px));min-height:44px;padding:9px 14px;border-radius:14px;border:1px solid #c4a77965;background:#192735ed;color:#f2d5a7;box-shadow:var(--glass-shadow);backdrop-filter:blur(24px);font-size:11px;line-height:1.5;overflow-wrap:anywhere}
 #event-filter-reset[hidden]{display:none}
 @media(max-width:820px){#event-filter-reset{top:48px}}
+
+.map-symbol-key {
+  padding: 0 14px;
+  border: 1px solid #8aceef35;
+  background: #0c2032;
+  border-radius: 12px;
+  color: #daebf4;
+  font-size: 14px;
+}
+.map-symbol-key summary { padding: 13px 0; cursor: pointer; }
+.map-symbol-key dl { display: grid; gap: 4px; margin: 0; }
+.map-symbol-key dt { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.map-symbol-key dt i { width: 9px; height: 9px; }
+.map-symbol-key dd, .map-symbol-key p { color: #b2cbd9; line-height: 1.5; }
+.map-symbol-key dd { margin: 0 0 10px 17px; }
+.map-symbol-key p { margin: 0 0 14px; }
+@media(max-width:820px), (max-width:1024px) and (max-height:600px) {
+  .globe-legend { display: none; }
+}
