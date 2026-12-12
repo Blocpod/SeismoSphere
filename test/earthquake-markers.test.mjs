@@ -234,6 +234,11 @@ test('globe picking selects the visible watch and respects the Earth, filters an
   });
   const front={center:{lat:0,lon:-90},radiusKm:250,path:[]};
   const back={...front,center:{lat:0,lon:90}};
+  const frozen={...front,id:'ledger-id',validFrom:20,validUntil:30};
+  earth.setForecasts([back,front,frozen],25);
+  assert.equal(earth.field.material.uniforms.targetCount.value,2);
+  assert.equal(earth.watchDisplayTime,25);
+  assert.ok(earth.forecastGroup.children.some(child=>child.userData.forecast===frozen));
   earth.setForecasts([back,front]);
   assert.equal(earth.pickForecast(),true);
   assert.deepEqual(selected,[front]);

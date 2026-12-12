@@ -19,8 +19,14 @@ export function workspaceCommand(text){
  if((m=s.match(/^trace (?:the )?(?:model )?paths? from ([\p{L}\p{N}][\p{L}\p{N}\s,'’().-]{0,79})$/iu)))return {type:'watches',origin:m[1].trim()};
  return null;
 }
+export function futureWatches(candidates,issued,displayTime,cutoff,provider){
+ const active=f=>f.validFrom<=displayTime&&displayTime<f.validUntil;
+ const frozen=issued.filter(f=>f.mode==='prospective'&&f.engine==='DS'&&f.issuedAt<=cutoff&&(f.config?.catalogProvider??'USGS')===provider&&active(f));
+ const frozenKeys=new Set(frozen.map(f=>f.key));
+ return [...frozen,...candidates.filter(f=>active(f)&&!frozenKeys.has(f.key))];
+}
 export function filterWatches(watches,filter){
  if(!filter)return watches;
- return watches.filter(f=>(filter.magnitude===undefined||(filter.inclusive?f.magnitude.central>=filter.magnitude:f.magnitude.central>filter.magnitude))&&(!filter.kind||f.kind.includes(filter.kind))&&(!filter.origin||(f.sourceEvents??[]).some(e=>String(e.place??'').toLocaleLowerCase().includes(filter.origin.toLocaleLowerCase()))));
+ return watches.filter(f=>(filter.magnitude===undefined||(filter.inclusive?f.magnitude.central>=filter.magnitude:f.magnitude.central>filter.magnitude))&&(!filter.kind||!f.id&&f.kind.includes(filter.kind))&&(!filter.origin||(f.sourceEvents??[]).some(e=>String(e.place??'').toLocaleLowerCase().includes(filter.origin.toLocaleLowerCase()))));
 }
 export function watchFilterText(filter){return !filter?'All model watches':filter.origin?'Source location contains “'+filter.origin+'”':filter.kind?'Unissued midpoint / fulcrum drafts':'Central magnitude '+(filter.inclusive?'≥':'>')+' M'+filter.magnitude;}

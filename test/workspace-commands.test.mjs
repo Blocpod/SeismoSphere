@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {workspaceCommand,filterWatches} from '../public/workspace-commands.js';
+import {workspaceCommand,filterWatches,futureWatches} from '../public/workspace-commands.js';
 test('direct ledger navigation stays local while questions and compound requests stay in chat',()=>{
  for(const text of ['Open forecast ledger','Please show the ledger.','View the forecast ledger'])
   assert.deepEqual(workspaceCommand(text),{type:'action',action:'ledger'});
@@ -92,4 +92,15 @@ test('entering the lithosphere requests the actual interior while opening layers
  assert.deepEqual(workspaceCommand('Take me inside the lithosphere'),{type:'action',action:'lithosphereInterior'});
  assert.deepEqual(commandActions('Take me inside the lithosphere'),['lithosphereInterior']);
  assert.deepEqual(commandActions('Do not take me inside the lithosphere'),[]);
+});
+
+test('future windows preserve prospective envelopes, provider and issuance cutoff',()=>{
+ const draft={key:'a',validFrom:10,validUntil:30,kind:'midpoint'};
+ const frozen={...draft,id:'frozen',mode:'prospective',engine:'DS',issuedAt:15,validFrom:16,validUntil:40,radiusKm:400};
+ const another={...draft,key:'b'};
+ const records=[frozen,{...frozen,id:'late',issuedAt:21},{...frozen,id:'hindcast',mode:'hindcast'},{...frozen,id:'control',engine:'Null'},{...frozen,id:'emsc',config:{catalogProvider:'EMSC'}}];
+ const at=t=>futureWatches([draft,another],records,t,20,'USGS');
+ assert.deepEqual(at(15),[draft,another]);assert.deepEqual(at(16),[frozen,another]);
+ assert.deepEqual(at(30),[frozen]);assert.deepEqual(at(40),[]);
+ assert.deepEqual(filterWatches(at(17),{kind:'midpoint'}),[another]);
 });

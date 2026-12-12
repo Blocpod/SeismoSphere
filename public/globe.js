@@ -175,10 +175,11 @@ export class Earth {
   }
   ring(center,km,color,radius=1.012,opacity=.8){const points=[];for(let i=0;i<=96;i++)points.push(position(dest(center,i/96*360,km),radius));return new THREE.Line(new THREE.BufferGeometry().setFromPoints(points),new THREE.LineBasicMaterial({color,transparent:true,opacity,depthWrite:false}));}
   showMidpoint(a,b,center){this.clear(this.selectionGroup);const x=position(a),y=position(b),angle=x.angleTo(y),points=[];for(let n=0;n<=100;n++){const t=n/100;points.push(x.clone().multiplyScalar(Math.sin((1-t)*angle)).addScaledVector(y,Math.sin(t*angle)).normalize().multiplyScalar(1.035));}this.selectionGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(points),new THREE.LineBasicMaterial({color:0x9ffff0,transparent:true,opacity:.95})),this.ring(center,90,0xffffff,1.04,.9));this.focus(center,this.mobile?this.baseDistance:3.3);}
-  setForecasts(forecasts){this.routeHighlights=[];this.forecasts=forecasts;this.clear(this.forecastGroup);this.clear(this.pathGroup);
+  setForecasts(forecasts,displayTime=this.asOf,drafts=forecasts.filter(f=>!f.id)){this.watchDisplayTime=displayTime;this.routeHighlights=[];this.forecasts=forecasts;this.clear(this.forecastGroup);this.clear(this.pathGroup);
     const {targets,targetCount}=this.field.material.uniforms;
-    targetCount.value=forecasts.length;
-    forecasts.forEach((f,i)=>{
+    // The field represents the current model run. Frozen ledger overlays retain their own geometry.
+    targetCount.value=drafts.length;
+    drafts.forEach((f,i)=>{
       const center=position(f.center);
       targets.value[i].set(center.x,center.y,center.z,(f.modelMatch??0)/100);
     });
@@ -189,7 +190,7 @@ export class Earth {
     wallMesh.userData.forecast=f;this.forecastGroup.add(wallMesh);
     const verts=[];for(let i=0;i<96;i++){const a=position(dest(f.center,i/96*360,f.radiusKm),1.012),b=position(dest(f.center,(i+1)/96*360,f.radiusKm),1.012),c=position(f.center,1.009);verts.push(...a.toArray(),...b.toArray(),...c.toArray());}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));const capMesh=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:0xe4ae65,transparent:true,opacity:.075,side:THREE.DoubleSide,depthWrite:false}));
     capMesh.userData.forecast=f;this.forecastGroup.add(capMesh);
-    this.drawForecastPath(this.pathGroup,f.path);
+    this.drawForecastPath(this.pathGroup,f.path??[]);
   }this.syncPresentation();}
   pickForecast(){
     if(!this.forecastGroup.visible||!this.onSelectForecast)return false;
@@ -345,7 +346,7 @@ export class Earth {
   }
   syncPresentation(){
     this.advanceRouteHighlights();
-    pulseForecasts(this.forecastGroup.children,performance.now(),this.asOf,!this.scientific&&!this.reduced);
+    pulseForecasts(this.forecastGroup.children,performance.now(),this.watchDisplayTime??this.asOf,!this.scientific&&!this.reduced);
     this.lithosphere?.sync();
     const transparent=this.surfaceMaterial.opacity<1;if(this.surfaceMaterial.transparent!==transparent){this.surfaceMaterial.transparent=transparent;this.surfaceMaterial.needsUpdate=true;}
     const cinematic=!this.scientific,section=!!this.geology?.section;
@@ -360,9 +361,9 @@ export class Earth {
       if(texture!==desired||material.blending!==blending){if(sprite)sprite.value=desired;else material.map=desired;material.blending=blending;material.needsUpdate=true;}
     }});
   }
-  presentationEvidence(){return {plateLabels:this.labelsEnabled!==false,style:this.scientific?'scientific':'cinematic',surfaceMaterial:this.surfaceMaterial.type,clouds:this.clouds.visible,atmosphere:this.atmosphere.visible,halo:this.halo.visible,stars:this.stars.visible,markers:this.scientific?'solid earthquake discs and non-earthquake diamonds with alpha compositing':'outlined earthquake sprites and non-earthquake diamonds',hypothesisField:{targetCount:this.forecasts?.length??0,sigma:0.004,contourLevels:this.scientific?[0.25,0.5,0.75]:[],method:'Sum of spherical kernels weighted by model match / 100; displayed intensity capped at one.'},eventTypePolicy:'Surface, X-ray and section markers distinguish provider-classified non-earthquake/unknown events with diamonds. Original classifications are retained in event records.',surfaceAppearance:this.relief?.enabled&&this.relief.colors?'ETOPO elevation colors':'Illustrative day imagery',lighting:this.scientific?'Unlit surface; no night-light, normal-map or specular shading':this.relief?.enabled||this.geology?.section?'Camera-following inspection light plus cinematic scene lighting':'Illustrative day/night composites with cinematic directional lighting',forecastAnimation:!this.scientific&&!this.reduced?'Active watch beacons pulse in opacity every 4.5 seconds; fixed target geometry':'Static forecast markers',automaticCameraMotionAllowed:!this.scientific&&!this.reduced};}
+  presentationEvidence(){return {plateLabels:this.labelsEnabled!==false,style:this.scientific?'scientific':'cinematic',surfaceMaterial:this.surfaceMaterial.type,clouds:this.clouds.visible,atmosphere:this.atmosphere.visible,halo:this.halo.visible,stars:this.stars.visible,markers:this.scientific?'solid earthquake discs and non-earthquake diamonds with alpha compositing':'outlined earthquake sprites and non-earthquake diamonds',hypothesisField:{targetCount:this.field?.material.uniforms.targetCount.value??0,sigma:0.004,contourLevels:this.scientific?[0.25,0.5,0.75]:[],method:'Sum of current draft kernels weighted by model match / 100; frozen overlays are excluded and displayed intensity is capped at one.'},eventTypePolicy:'Surface, X-ray and section markers distinguish provider-classified non-earthquake/unknown events with diamonds. Original classifications are retained in event records.',surfaceAppearance:this.relief?.enabled&&this.relief.colors?'ETOPO elevation colors':'Illustrative day imagery',lighting:this.scientific?'Unlit surface; no night-light, normal-map or specular shading':this.relief?.enabled||this.geology?.section?'Camera-following inspection light plus cinematic scene lighting':'Illustrative day/night composites with cinematic directional lighting',forecastAnimation:!this.scientific&&!this.reduced?'Active watch beacons pulse in opacity every 4.5 seconds; fixed target geometry':'Static forecast markers',automaticCameraMotionAllowed:!this.scientific&&!this.reduced};}
   setDepth(value){if(this.geology?.section||this.geology?.curvedPath)return;this.depthScale=value;this.deepFocus=null;for(const child of this.selectionGroup.children)if(child.userData.inspectionCursor&&this.selected)child.position.copy(position(this.selected,Math.max(.04,1-this.selected.depth/R*value)));for(const child of this.selectionGroup.children)if(child.userData.inspectionDepthLine&&this.selected){const endpoint=position(this.selected,Math.max(.04,1-this.selected.depth/R*value));child.geometry.attributes.position.setXYZ(1,...endpoint.toArray());child.geometry.attributes.position.needsUpdate=true;child.geometry.computeBoundingSphere();}this.mechanisms?.update();this.setEvents(this.events,this.asOf);this.geology?.drawSlabs();this.geology?.updateCaption();}
-  animate(time,frame){if(this.paused&&!this.spatialView?.active)return;this.advanceRouteHighlights();this.advanceDeepFocus();pulseForecasts(this.forecastGroup.children,time??performance.now(),this.asOf,!this.scientific&&!this.reduced);this.geology?.advanceSlabFade();this.stressLayer?.sync();this.relief?.sync();this.slabSurfaces?.sync();this.volcanoActivity?.sync();this.weeklyVolcanoes?.sync();if(this.spatialView?.active){this.spatialView.render(time,frame);return;}this.advanceCamera();this.controls.update();this.renderer.render(this.scene,this.camera);this.focusAnnotation?.update();this.onRecordingFrame?.(performance.now());this.updateGlobeLabels();}
+  animate(time,frame){if(this.paused&&!this.spatialView?.active)return;this.advanceRouteHighlights();this.advanceDeepFocus();pulseForecasts(this.forecastGroup.children,time??performance.now(),this.watchDisplayTime??this.asOf,!this.scientific&&!this.reduced);this.geology?.advanceSlabFade();this.stressLayer?.sync();this.relief?.sync();this.slabSurfaces?.sync();this.volcanoActivity?.sync();this.weeklyVolcanoes?.sync();if(this.spatialView?.active){this.spatialView.render(time,frame);return;}this.advanceCamera();this.controls.update();this.renderer.render(this.scene,this.camera);this.focusAnnotation?.update();this.onRecordingFrame?.(performance.now());this.updateGlobeLabels();}
   updateGlobeLabels(){
     const camera=this.camera,show=this.labelsEnabled!==false&&this.plates.visible&&!this.xray&&!this.geology?.section;
     if(this.labelView?.equals(camera.matrixWorld)&&this.labelProjection.equals(camera.projectionMatrix)&&this.showPlateLabels===show)return;
