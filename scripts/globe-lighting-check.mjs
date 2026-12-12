@@ -32,6 +32,40 @@ for(const phone of [false,true]){
    return e?.points&&e.oceanDepth.value&&e.night.image&&e.surfaceMaterial.map.image&&
     e.clouds.material.uniforms.cloudMap.value.image&&!document.querySelector('#refresh').disabled;
   },null,{timeout:60000});
+  const lighting=await page.evaluate(async()=>{
+   const T=await import('/vendor/three.module.js'),e=globeCheck,r=e.renderer;
+   if(e.clouds.material.uniforms.cityMap.value!==e.night)throw Error('Cloud lighting map out of sync');
+   const scene=new T.Scene(),camera=new T.PerspectiveCamera(35,1,.01,100);
+   camera.position.z=4;
+   const material=e.clouds.material.clone(),shell=new T.Mesh(e.clouds.geometry,material);
+   scene.add(shell);
+   const target=new T.WebGLRenderTarget(64,64),prior=r.getRenderTarget();
+   const texture=value=>{
+    const t=new T.DataTexture(new Uint8Array([value,value,value,255]),1,1);
+    t.needsUpdate=true;return t;
+   };
+   const cloud=texture(145),dark=texture(0),bright=texture(90);
+   material.uniforms.cloudMap.value=cloud;
+   function sample(map,z){
+    material.uniforms.cityMap.value=map;
+    material.uniforms.sun.value.set(0,0,z);
+    r.render(scene,camera);
+    const pixel=new Uint8Array(4);
+    r.readRenderTargetPixels(target,32,32,1,1,pixel);
+    return [...pixel];
+   }
+   try{
+    r.setRenderTarget(target);
+    return [sample(dark,-1),sample(bright,-1),sample(dark,1),sample(bright,1)];
+   }finally{
+    r.setRenderTarget(prior);
+    for(const item of [material,cloud,dark,bright,target])item.dispose();
+   }
+  });
+  const [dark,city,day,dayCity]=lighting;
+  assert.ok(city[0]>dark[0]+10&&city[3]===dark[3],JSON.stringify(lighting));
+  assert.deepEqual(day,dayCity);
+  console.log(name,'cloud night, city and daylight samples',dark,city,day);
   for(const [view,lat,lon] of [['pacific',4,151],['americas',12,-95]]){
    await page.evaluate(({lat,lon})=>{
     const e=window.globeCheck;

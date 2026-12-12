@@ -288,7 +288,7 @@ export class Earth {
     this.cinematicMaterial=this.surfaceMaterial;this.scientificMaterial=new THREE.MeshBasicMaterial({map,transparent:true,toneMapped:false});
     this.surface=new THREE.Mesh(new THREE.SphereGeometry(1,192,128),this.surfaceMaterial);this.scene.add(this.surface);
     this.clouds=new THREE.Mesh(new THREE.SphereGeometry(1.008,160,96),new THREE.ShaderMaterial({
-      uniforms:{cloudMap:{value:cloudMap},sun:this.worldSun},
+      uniforms:{cloudMap:{value:cloudMap},cityMap:{value:this.night},sun:this.worldSun},
       vertexShader:`
         varying vec2 tex;
         varying vec3 n,eye,east;
@@ -303,7 +303,7 @@ export class Earth {
           gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);
         }`,
       fragmentShader:`
-        uniform sampler2D cloudMap;
+        uniform sampler2D cloudMap,cityMap;
         uniform vec3 sun;
         varying vec2 tex;
         varying vec3 n,eye,east;
@@ -334,14 +334,30 @@ export class Earth {
           float nearby=textureGrad(cloudMap,mid+toward*.005,dx,dy).b;
           float farCover=textureGrad(cloudMap,mid+toward*.016,dx*1.8,dy*1.8).b;
           float relief=clamp(mix(body,high,.35)-mix(nearby,farCover,.38),-.65,.65);
-          float day=smoothstep(-0.14,0.55,solar);
-          float twilight=exp(-abs(solar)*12.0);
+          // Each height sees a different horizon. The sun can still reach
+          // the crown when Earth's shadow already covers the cloud base.
+          vec3 horizon=sqrt(delta.zyx);
+          vec3 lit=smoothstep(vec3(-.045),vec3(.055),solar+horizon);
+          vec3 weight=vec3(crown,0.,0.)+layers*vec3(.52,.82,.39);
+          float visibleSun=dot(lit,weight)/max(.001,density);
+          float day=smoothstep(-0.14,0.55,solar)*visibleSun;
+          float twilight=exp(-abs(solar+.055)*11.0)*visibleSun;
+          float silver=clamp((high-nearby)*2.1,0.,1.)*visibleSun;
+          float shadow=exp(-max(0.,nearby-.42*high)*1.35/(.55+max(0.,solar)));
           // Forward scattering brightens the sun-facing edges of cloud banks.
           float forward=pow(clamp(.5-.5*dot(V,sun),0.,1.),4.);
           float backlit=forward*smoothstep(-.16,.16,solar)*smoothstep(.0,.22,relief);
-          vec3 color=mix(vec3(.18,.34,.57),vec3(.8,.91,1.),day);
-          color+=vec3(.41,.23,.15)*twilight+mix(vec3(1.,.54,.25),vec3(.73,.88,1.),day)*backlit;
+          vec3 color=mix(vec3(.14,.28,.51),vec3(.8,.91,1.),day);
+          color+=vec3(.63,.285,.095)*twilight+mix(vec3(1.,.54,.25),vec3(.73,.88,1.),day)*backlit;
           color*=.69+.16*density+.6*crown+relief*(.24+.58*day+.68*twilight);
+          color*=mix(vec3(.60,.73,.91),vec3(1.),shadow);
+          color+=vec3(.35,.39,.45)*silver*(.35+day);
+          // A blurred footprint of the night composite illuminates the
+          // underside at the lower ray intersection, even on a tilted view.
+          vec2 lower=tex+into*travel.z;
+          float city=textureGrad(cityMap,lower,dx*5.,dy*5.).r;
+          float glow=smoothstep(.003,.17,city)*(1.-smoothstep(-.24,.06,solar));
+          color+=vec3(.88,.365,.069)*glow*layers.z*(1.-.62*layers.x);
           float alpha=1.-exp(-density*(.61+.66*day+.9*limb*limb+.36*backlit));
           gl_FragColor=vec4(color,alpha*orbital);
         }`,transparent:true,depthWrite:false

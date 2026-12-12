@@ -176,7 +176,7 @@ Choose **Fly to… → Sunrise** or **Sunset**, or type **Show sunrise** in the 
 
 ![A low Sun emerging over Earth's edge, with lights across Asia and the earthquake catalog still visible](docs/images/orbital-sunrise.png)
 
-The camera moves while the timeline stays put. The disc follows the approximate solar direction. Haze, glare and the light filtering through the static cloud map are illustrative. **Layers → Orbital twilight** returns to camera-relative lighting. **Scientific** hides the cinematic effects.
+The camera moves while the timeline stays put. The disc follows the approximate solar direction. Watch for sunlit cloud tops above the shadow line and warm light beneath low clouds over cities. The lighting uses static imagery and does not show current weather. **Layers → Orbital twilight** returns to camera-relative lighting. **Scientific** hides the cinematic effects.
 
 ### Follow an earthquake to its model targets
 

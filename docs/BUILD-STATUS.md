@@ -6,6 +6,10 @@ The goal remains active. Do not describe this research build as the complete six
 
 ## Verified implementation
 
+### Cloud lighting from orbit
+
+The cloud shader calculates sunlight at three heights along the view ray and samples the existing night map beneath the lowest layer. The city glow is illustrative. It does not move earthquake coordinates or alter cloud coverage. The GPU check in `scripts/globe-lighting-check.mjs` renders controlled cloud and city samples in desktop Edge and touch WebKit. It checks that nighttime illumination changes color while preserving opacity and has no effect at noon.
+
 ### Inspectable watch scores
 
 The DS watch inspector shows the signed contributions, running totals and score limits. A short **Explain** command opens the calculation locally. The separate AI explanation and challenge actions remain available. The evidence endpoint checks the watch identity, verifies saved record and snapshot hashes for frozen watches, and uses the original catalog interval and provider. Expired previews cannot silently use a new catalog.
