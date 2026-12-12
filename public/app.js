@@ -79,6 +79,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const DAY=86400000;
 let state={events:[],issuedWatches:[],analysis:null,status:null,watchFilter:null,filter:'all',hours:72,search:'',selectedEvent:null,selectedForecast:null,asOf:Date.now(),live:true,mode:'strict',future:false,playing:false};
 const previewIds=new Map();
+const frozenPreviews=new Map();
 const modelComparison=setupModelComparison({api,getState:()=>state});
 let sound;
 let deviceRole='owner';
@@ -234,7 +235,9 @@ $('#event-next').onclick=()=>renderEventPage(eventPage+1);
 function visibleWatches(){
  const candidates=state.track?.candidates??state.analysis?.candidates??[];
  const active=state.future?futureWatches(candidates,state.issuedWatches,state.displayTime,state.asOf,state.status.config.catalogProvider):candidates;
- return filterWatches(active,state.watchFilter);
+ const rows=filterWatches(active,state.watchFilter);
+ if(state.track||state.future||!frozenPreviews.size)return rows;
+ return rows.map(f=>frozenPreviews.get(state.analysis.analysisId)?.get(f.key)??f);
 }
 // Compare the same physical location after switching targets. Rebuild the
 // choices against the visible catalog so a refresh cannot issue a stale draft.
@@ -411,6 +414,10 @@ function renderForecasts(sourceTarget=null){
  $('#match-shortcut').classList.toggle('outside-live',!state.live);
  const a=state.analysis;if(!a)return;const watches=visibleWatches();renderTrack(watches);$('#watch-filter-status').textContent=watchFilterText(state.watchFilter);$('#watch-filter-reset').hidden=!state.watchFilter;const selector=$('#watch-magnitude');selector.querySelector('[data-custom]')?.remove();const value=state.watchFilter?.magnitude;selector.value=value!==undefined&&!state.watchFilter.inclusive&&[5,6,7].includes(value)?String(value):'';if(state.watchFilter&&selector.value===''){const option=new Option(watchFilterText(state.watchFilter),'custom');option.dataset.custom='true';option.disabled=true;selector.add(option);selector.value='custom';}$('#forecast-count').textContent=watches.length;$('#forecast-list').innerHTML=watches.length?watches.map((f,i)=>`<button class="forecast-row ${(state.selectedForecast?.id??state.selectedForecast?.key)===(f.id??f.key)?'selected':''}" data-forecast="${esc(f.id??f.key)}"><canvas width="144" height="144" aria-hidden="true"></canvas><div class="row-title"><strong>${esc(f.region)}</strong><span class="match" aria-label="Model match ${f.modelMatch} out of 100">${f.modelMatch}<small>/100</small></span></div><div class="row-detail"><span>M${f.magnitude.min.toFixed(1)}–${f.magnitude.max.toFixed(1)}</span><span title="${new Date(f.validFrom).toISOString()} – ${new Date(f.validUntil).toISOString()}">${date(f.validFrom,true)} – ${date(f.validUntil,true)}</span></div><div class="score-bar"><i style="width:${f.modelMatch}%"></i></div><div class="kind">${f.radiusKm} km · ${esc(f.kind.replaceAll('-',' '))} · ${f.tracked?trackLabel(f):f.id?'frozen':'draft'}</div></button>`).join(''):state.future?'<div class="empty">No matching watches cover this time.</div>':'<div class="empty">No watches match this view. Reset the filter to see all generated drafts.</div>';$('#issue-all').disabled=deviceRole==="viewer"||state.issuing||!watches.length||state.future;$('#issue-all').innerHTML=state.watchFilter?'Freeze visible watches + controls <span>↗</span>':'Freeze watches + controls <span>↗</span>';const displayTime=state.future?state.displayTime:state.asOf;
  watchMaps.bind(watches);
+ if(watches.length&&watches.every(f=>f.id)){
+   $('#issue-all').disabled=true;
+   $('#issue-all').textContent='Visible watches frozen';
+ }
  updateBranchSources(watches);
  liveEvents.repaint();
  drawTimeline();
@@ -908,6 +915,7 @@ function selectForecast(f,{replayed=false,framePath=false,pick=null,compareAt=nu
  showSelection(`<div class="watch-inspection">
   <span class="eyebrow">${esc(f.engine??'DS')} · ${frozen?'FROZEN WATCH':'DRAFT HYPOTHESIS'}</span>
   <h2>${esc(f.region)}</h2>
+  ${frozen?'<p class="watch-note">'+esc(f.id)+' · '+esc(f.mode)+'<br>Frozen '+esc(new Date(f.issuedAt).toISOString())+'</p>':''}
   ${region?'<p class="watch-note">'+esc(region.name)+' · Flinn–Engdahl '+region.number+'<br>Approximate region of the target center</p>':''}
   <div class="watch-range"><b>M${f.magnitude.min.toFixed(1)}–${f.magnitude.max.toFixed(1)}</b><span>${f.radiusKm} km radius</span></div>
   ${coverageBox}
@@ -948,7 +956,7 @@ function selectForecast(f,{replayed=false,framePath=false,pick=null,compareAt=nu
   <button id="issue-selected" class="primary full" ${!mayIssue||state.issuing?'disabled':''}>${frozen?'Frozen · '+esc(f.id):replayed||state.track?'Retained draft · replay':'Freeze this watch + controls'}</button>
   <button id="clear-watch" class="secondary full">Clear selection</button>
  </div>`);
- if(mayIssue)$('#issue-selected').onclick=e=>issue([f.key],e.currentTarget,f.previewAnalysisId);
+ if(mayIssue)$('#issue-selected').onclick=()=>issue([f.key],f.previewAnalysisId);
  $('#clear-watch').onclick=()=>{clearSelection();earth?.renderer.domElement.focus({preventScroll:true});};
  const form=$('#watch-probe'),probeReading=form.querySelector('output');
  const coverage=$('#watch-coverage');
@@ -1053,6 +1061,7 @@ function selectForecast(f,{replayed=false,framePath=false,pick=null,compareAt=nu
  const review=$('#watch-review');
  const current=()=>state.selectedForecast===f&&!state.future;
  if(review)review.onclick=()=>openChallenge(f,{api,viewer:deviceRole==='viewer',current,
+   freeze:mayIssue&&!state.issuing?()=>$('#issue-selected')?.click():null,live:state.live,
    history:history?()=>history.click():null,film:film?()=>film.click():null});
  if(film)film.onclick=()=>openWatchFilm(f,earth,{api,toast,
    explain:$('#watch-explain')?()=>$('#watch-explain').click():null,
@@ -1103,7 +1112,45 @@ async function replayWatchSource(watch,sources,index,playing=false){
   });
  }catch(error){toast(error.message,true);}
 }
-async function issue(keys=null,button=$('#issue-all'),analysisId=state.analysis?.analysisId){if(state.issuing||state.future||state.track||deviceRole==='viewer'||keys?.length===0)return;state.issuing=true;if(button)button.disabled=true;$('#issue-all').disabled=true;try{const result=await api('issue',{keys,analysisId,mode:state.live?'prospective':'hindcast',includeBaselines:true});toast(`Frozen ${result.issued.length} records, including matched controls.`);await loadLedger();}catch(e){toast(e.message,true);}finally{state.issuing=false;if(button)button.disabled=state.future||deviceRole==='viewer'||state.selectedForecast?.status==='ISSUED';renderForecasts();}}
+async function issue(keys=null,analysisId=state.analysis?.analysisId){
+ if(state.issuing||state.future||state.track||deviceRole==='viewer'||keys?.length===0)return;
+ const mode=state.live?'prospective':'hindcast',selected=state.selectedForecast;
+ const selectedButton=$('#issue-selected');
+ const included=selected&&!selected.id&&selected.previewAnalysisId===analysisId&&(!keys||keys.includes(selected.key));
+ const match=f=>included&&f.mode===mode&&f.engine==='DS'&&f.key===selected.key&&f.asOf===selected.asOf;
+ const remember=records=>{
+   const frozen=frozenPreviews.get(analysisId)??new Map();
+   for(const f of records)if(f.engine==='DS'&&f.mode===mode)frozen.set(f.key,f);
+   frozenPreviews.set(analysisId,frozen);
+   while(frozenPreviews.size>16)frozenPreviews.delete(frozenPreviews.keys().next().value);
+ };
+ const restore=f=>{
+   if(f&&state.selectedForecast===selected&&!state.future&&!state.track&&selectedButton?.isConnected)selectForecast(f);
+ };
+ state.issuing=true;
+ if(included&&selectedButton)selectedButton.disabled=true;
+ $('#issue-all').disabled=true;
+ try{
+   const {issued}=await api('issue',{keys,analysisId,mode,includeBaselines:true});
+   remember(issued);
+   const record=issued.find(match);
+   restore(record);
+   toast(issued.length?`Frozen ${issued.length} records, including matched controls.`:'Already frozen. No duplicate records added.');
+   try{
+     const records=await loadLedger();
+     if(included&&!record){
+       const prior=records.find(match);
+       if(prior){remember([prior]);restore(prior);}
+     }
+   }catch(error){toast('Ledger saved. Could not reload the list. '+error.message,true);}
+ }catch(error){toast(error.message,true);}
+ finally{
+   state.issuing=false;
+   const active=$('#issue-selected');
+   if(active?.onclick)active.disabled=false;
+   renderForecasts();
+ }
+}
 const experimentHistory=setupExperimentHistory({api,getState:()=>state,showEvent:async(review,engine,event)=>{
  await showModelEarth(event.time,'catalog-replay',()=>{
   earth.setXray(true);earth.selectEvent(event);
@@ -1118,13 +1165,15 @@ const ledgerResult=f=>{const r=ledgerBasis==='latest'?f.latestResolution:f.resol
 let ledgerRequest=0;
 async function loadLedger(){
  const request=++ledgerRequest,j=await api('ledger?basis='+ledgerBasis);
- if(request!==ledgerRequest)return;
+ if(request!==ledgerRequest)return j.forecasts;
  renderMatchedWatches(j,{esc,open:openResults,inspect:inspectMatched});
  state.issuedWatches=j.forecasts.filter(f=>f.mode==='prospective'&&f.engine==='DS').map(({resolution,latestResolution,reviewId,reviewCount,lastReviewedAt,...prediction})=>prediction);
  state.ledgerLoaded=true;
  if(state.future)renderForecasts();
  else if(state.analysis)drawTimeline();
- $('#ledger-count').textContent=j.forecasts.length;$('#ledger-body').innerHTML=`<label class="ledger-basis">Assessment basis<select id="ledger-basis"><option value="latest" ${ledgerBasis==='latest'?'selected':''}>Latest retained assessment</option><option value="original" ${ledgerBasis==='original'?'selected':''}>Original frozen result</option></select></label><div class="metrics">${j.leaderboard.map(m=>`<div class="metric"><span>${esc(m.engine)} · PROSPECTIVE</span><strong>${m.precision===null?'—':(100*m.precision).toFixed(1)+'%'}</strong><span>${m.hits} hits / ${m.resolved} resolved · ${m.issued} issued</span></div>`).join('')}</div><div class="ledger-actions"><span class="integrity">${j.integrity.valid?'✓':'✕'} ${j.integrity.count} forecast records · local chain ${j.integrity.valid?'verified':'failed'} · ${j.reviewIntegrity.count} reviews ${j.reviewIntegrity.valid?'verified':'FAILED'}</span><div><button id="resolve-ledger" class="secondary">Evaluate / review expired</button> <a href="/api/export" class="secondary" download>Export evidence ↓</a></div></div>${j.forecasts.length?`<div class="table-scroll"><table><thead><tr><th>WATCH / ENGINE</th><th>GEOMETRY</th><th>MAGNITUDE</th><th>WINDOW</th><th>RESULT</th></tr></thead><tbody>${j.forecasts.map(f=>`<tr><td><button class="ledger-detail" data-ledger-id="${esc(f.id)}">${esc(f.region)}</button><small>${esc(f.id)} · ${esc(f.engine)} · ${esc(f.mode)}</small></td><td>${f.center.lat.toFixed(1)}°, ${f.center.lon.toFixed(1)}°<small>${f.radiusKm} km radius</small></td><td>M${f.magnitude.min.toFixed(1)}–${f.magnitude.max.toFixed(1)}</td><td>${date(f.validFrom,true)}–${date(f.validUntil,true)}<small>Issued ${date(f.issuedAt)}</small></td><td>${ledgerResult(f)}</td></tr>`).join('')}</tbody></table></div>`:'<div class="ledger-empty">No forecasts issued yet.<br>Inspect a model watch, then freeze its evidence to begin a prospective experiment.</div>'}<p class="ledger-disclaimer">${j.reviewError?'Review update failed: '+esc(j.reviewError)+'. ':''}Model match is not probability. Hit rate is forecast precision, not population recall. Partial hit: within the frozen space/time region and within 0.5 magnitude of the envelope. Missing outcome coverage remains pending. Local hash chains detect record changes; they do not provide an independent timestamp authority. Historical hindcasts are excluded from the prospective leaderboard. Latest assessments count each forecast once; original results and experiment summaries remain preserved.</p>`;$('#ledger-basis').onchange=e=>{ledgerBasis=e.target.value;loadLedger();};$('#resolve-ledger').onclick=async()=>{try{const r=await api('resolve',{});toast(`${r.resolved} first results · ${r.reviewed} reviews · ${r.changed} changed assessments · ${r.awaitingCoverage} await coverage.`);loadLedger();}catch(e){toast(e.message,true);}};}
+ $('#ledger-count').textContent=j.forecasts.length;$('#ledger-body').innerHTML=`<label class="ledger-basis">Assessment basis<select id="ledger-basis"><option value="latest" ${ledgerBasis==='latest'?'selected':''}>Latest retained assessment</option><option value="original" ${ledgerBasis==='original'?'selected':''}>Original frozen result</option></select></label><div class="metrics">${j.leaderboard.map(m=>`<div class="metric"><span>${esc(m.engine)} · PROSPECTIVE</span><strong>${m.precision===null?'—':(100*m.precision).toFixed(1)+'%'}</strong><span>${m.hits} hits / ${m.resolved} resolved · ${m.issued} issued</span></div>`).join('')}</div><div class="ledger-actions"><span class="integrity">${j.integrity.valid?'✓':'✕'} ${j.integrity.count} forecast records · local chain ${j.integrity.valid?'verified':'failed'} · ${j.reviewIntegrity.count} reviews ${j.reviewIntegrity.valid?'verified':'FAILED'}</span><div><button id="resolve-ledger" class="secondary">Evaluate / review expired</button> <a href="/api/export" class="secondary" download>Export evidence ↓</a></div></div>${j.forecasts.length?`<div class="table-scroll"><table><thead><tr><th>WATCH / ENGINE</th><th>GEOMETRY</th><th>MAGNITUDE</th><th>WINDOW</th><th>RESULT</th></tr></thead><tbody>${j.forecasts.map(f=>`<tr><td><button class="ledger-detail" data-ledger-id="${esc(f.id)}">${esc(f.region)}</button><small>${esc(f.id)} · ${esc(f.engine)} · ${esc(f.mode)}</small></td><td>${f.center.lat.toFixed(1)}°, ${f.center.lon.toFixed(1)}°<small>${f.radiusKm} km radius</small></td><td>M${f.magnitude.min.toFixed(1)}–${f.magnitude.max.toFixed(1)}</td><td>${date(f.validFrom,true)}–${date(f.validUntil,true)}<small>Issued ${date(f.issuedAt)}</small></td><td>${ledgerResult(f)}</td></tr>`).join('')}</tbody></table></div>`:'<div class="ledger-empty">No forecasts issued yet.<br>Inspect a model watch, then freeze its evidence to begin a prospective experiment.</div>'}<p class="ledger-disclaimer">${j.reviewError?'Review update failed: '+esc(j.reviewError)+'. ':''}Model match is not probability. Hit rate is forecast precision, not population recall. Partial hit: within the frozen space/time region and within 0.5 magnitude of the envelope. Missing outcome coverage remains pending. Local hash chains detect record changes; they do not provide an independent timestamp authority. Historical hindcasts are excluded from the prospective leaderboard. Latest assessments count each forecast once; original results and experiment summaries remain preserved.</p>`;$('#ledger-basis').onchange=e=>{ledgerBasis=e.target.value;loadLedger();};$('#resolve-ledger').onclick=async()=>{try{const r=await api('resolve',{});toast(`${r.resolved} first results · ${r.reviewed} reviews · ${r.changed} changed assessments · ${r.awaitingCoverage} await coverage.`);loadLedger();}catch(e){toast(e.message,true);}};
+ return j.forecasts;
+}
 function inventory(){
   const s=state.status,d=s?.deletionSync;
   const rows=[

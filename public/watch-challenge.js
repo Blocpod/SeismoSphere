@@ -1,5 +1,5 @@
 const stamp=t=>new Date(t).toISOString().slice(0,16).replace('T',' ')+' UTC';
-export async function openChallenge(watch,{api,viewer,history,film,current}){
+export async function openChallenge(watch,{api,viewer,history,film,current,freeze,live}){
  if(document.querySelector('#watch-challenge-view'))return;
  const dialog=document.createElement('dialog');
  dialog.id='watch-challenge-view';dialog.setAttribute('aria-labelledby','challenge-title');
@@ -23,6 +23,7 @@ export async function openChallenge(watch,{api,viewer,history,film,current}){
     <div class="review-sides"><section><h3>Case for</h3><div class="review-for"></div></section>
      <section><h3>Case against</h3><div class="review-against"></div></section></div>
     <section class="review-test"><h3>What would count as a miss?</h3><p></p></section>
+    <div class="review-lock" hidden><p></p><button class="primary">Freeze this watch + controls</button></div>
    </div>`;
  const get=s=>dialog.querySelector(s);
  get('h2').textContent=watch.region;
@@ -45,6 +46,13 @@ export async function openChallenge(watch,{api,viewer,history,film,current}){
    if(!valid(data))throw Error('This review does not match the selected watch.');
    status.textContent=data.provider+' · '+(watch.id?'Frozen '+watch.id:'Draft')+' · Cutoff '+stamp(data.asOf)+' · Model match '+data.modelMatch+'/100';
    get('.review-content').hidden=false;
+   if(freeze&&!viewer&&!watch.id){
+     get('.review-lock').hidden=false;
+     get('.review-lock p').textContent=live?
+       'The live window starts when you freeze. The ledger keeps the cutoff, sources and score shown here.':
+       'This replay will be saved as a hindcast and excluded from prospective results.';
+     action('.review-lock button',freeze);
+   }
    const renderLead=(item,credit)=>{
      get('.review-lead h3').textContent=item.title;
      get('.review-lead p').textContent=item.detail;

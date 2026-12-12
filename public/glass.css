@@ -2332,6 +2332,9 @@ html[data-event-color=depth] #event-rows .magnitude {--tone:var(--event-depth)}
 .review-for summary{color:#8cedff}
 .review-sides details p{padding:0 12px 10px}
 .review-test{margin-top:14px}
+.review-lock{margin-top:14px;padding-top:12px;border-top:1px solid #a1c7e322}
+.review-lock p{color:#bad8ed;font-size:13px}
+.review-lock button{width:100%}
 @media(max-width:640px){
  #watch-challenge-view{width:calc(100vw - 8px);max-height:calc(100dvh - 8px);padding:12px}
  .review-tools,.review-legend{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}

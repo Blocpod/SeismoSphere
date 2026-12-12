@@ -76,6 +76,8 @@ Ask the question above or select **Case for & against**. The review compares sup
 
 The initial review runs locally using the retained evidence. **Ask local AI** and **Ask Astra 6.3** let the chosen reviewer pick the strongest listed objection. The app displays the original calculation and rejects unrecognized choices. The reviewer cannot issue a watch, rewrite its evidence or change the score.
 
+At the bottom of the review, **Freeze this watch + controls** saves the reviewed watch with a uniform-area control and a recent-activity control. The inspector switches to the ledger ID and shows the saved window. A live window starts at issuance. A historical replay creates a hindcast, which stays out of prospective results. A later live refresh may show new drafts. Open **Forecast ledger** to revisit the original watch.
+
 ### Compare model paths on Earth
 
 In **Model watches**, choose **Compare paths by source** and select an earthquake. The globe fits the source and its linked targets together. A numbered pin, colored path and score identify each target. Hover or focus a row to isolate its path. Select the pin or row to open the full reasoning.

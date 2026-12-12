@@ -6,6 +6,10 @@ The goal remains active. Do not describe this research build as the complete six
 
 ## Verified implementation
 
+### Freezing a reviewed watch
+
+The review offers the same freeze action as the inspector for eligible drafts. The selected inspector and its list row switch to the issued record for that analysis. The saved window starts at issuance for a live watch. A later preview has its own identity. The isolated browser check in `scripts/watch-freeze-check.mjs` used a temporary SQLite fixture on Edge and 320 px WebKit, verified the original key, matching control snapshots and windows, disabled repeat action, duplicate request handling and ledger integrity.
+
 ### Watch replay and adversarial review
 
 The 3D explanation uses the retained source revisions, orders them by time and displays the saved score steps at the cutoff. Deep inputs show an oblique 1× hypocenter guide and nearby Slab2 reference contours when available. The film uses its own camera and scene in the existing WebGL context. The live catalog does not supply replay markers. Input revisions and inspections are distinct from the separate revised-catalog replay.
