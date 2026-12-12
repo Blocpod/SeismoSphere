@@ -504,7 +504,8 @@ function selectEvent(e,pointIds=[]){
  <div class="selection-actions">${earth?'<button id="event-replay" class="secondary">Replay at event time</button>':''}${earth&&Number.isFinite(e.observedAt)?'<button id="event-observed-replay" class="secondary">Replay when observed here</button>':''}<button id="event-cascade" class="secondary">Trace model paths</button><button id="event-radial" class="secondary">Inspect radial spacing</button>${e.url&&/^https:\/\/earthquake\.usgs\.gov\//.test(e.url)?`<a class="secondary" href="${esc(e.url)}" target="_blank" rel="noreferrer">USGS event ↗</a>`:''}</div>`);$('#event-radial').onclick=()=>earth?.radialSpacing?.open(e);if(earth)updateSourcePaths();else $('#event-cascade').onclick=()=>{const watch=sourceWatches(visibleWatches(),e)[0];if(watch)selectForecast(watch);else toast('No linked watch in this view.');};const replay=$('#event-replay'),observedReplay=$('#event-observed-replay');
  updatePointChoices();
  const terrain=$('#inspect-terrain');
- if(terrain)$('#terrain-block').onclick=()=>openTerrain(earth,e,visibleEvents(),state.asOf);
+ if(terrain)$('#terrain-block').onclick=()=>openTerrain(earth,e,visibleEvents(),state.asOf,
+  {api,viewer:deviceRole==='viewer',mode:state.future?'future':state.live?'live':state.mode});
  if(terrain)terrain.onclick=async()=>{
    terrain.disabled=true;
    const note=$('#terrain-reading');

@@ -105,6 +105,10 @@ Select an earthquake and choose **Explore 3D terrain**. Drag to turn the landsca
 
 ![A 320 km view of Southern California with raised terrain and 84 nearby earthquakes colored by depth](docs/images/local-terrain.png)
 
+For a USGS event, choose **Location errors** to inspect horizontal and vertical uncertainty. If the source supplies a complete ellipsoid, choose **Zoom to source** and rotate it around the hypocenter. The [source and display notes](docs/RELIEF.md#earthquake-location-uncertainty) explain the measurements and replay limits.
+
+![Mobile terrain view showing the reported location uncertainty around the 2015 Illapel earthquake in Chile](docs/images/origin-uncertainty-mobile.png)
+
 Choose **Crust** to see modeled layers along the cut faces. Tap the terrain or move **Probe** to inspect a column. The orange line marks the Moho, the boundary between crust and mantle. Expand **CRUST1.0** to see each layer's depth range. Run **Sweep** through the landscape to compare columns with nearby earthquakes.
 
 ![CRUST1.0 cutaway near The Geysers, California, showing a probe at the crust–mantle boundary and earthquake catalog depths](docs/images/terrain-crust.png)

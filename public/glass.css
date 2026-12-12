@@ -505,6 +505,27 @@ dialog .dialog-heading{background:linear-gradient(135deg,#17344afa,#0b1e30fa);ba
 .terrain-north:after {content:"";position:absolute;left:17px;top:16px;width:6px;height:16px;background:#92e2ff;clip-path:polygon(50% 0,100% 100%,50% 75%,0 100%)}
 .terrain-scale {bottom:13px;left:16px;border-bottom:2px solid #9ee6ff;text-align:center;white-space:nowrap}
 #terrain-inspector footer {font-size:13px;line-height:1.55;color:#bbd3e3}
+.origin-panel {border-bottom:1px solid #80deff30;padding-bottom:6px;margin-bottom:5px;overflow-wrap:anywhere}
+.origin-panel>div:not([hidden]) {display:flex;align-items:center;gap:4px 9px;flex-wrap:wrap}
+.origin-panel [hidden] {display:none}
+.origin-axes {margin-top:6px;font-size:12px}
+.origin-axes span::before {content:"";display:inline-block;width:10px;height:2px;margin:0 4px 3px 0;background:currentColor}
+.origin-axes span:nth-of-type(2) {color:#ffbc77}
+.origin-axes span:nth-of-type(3) {color:#c8a9ff}
+.origin-panel button {min-height:44px;font-size:13px;padding:6px 12px}
+.origin-panel [aria-pressed=true] {border-color:#8df5ff;background:#18435b}
+.origin-panel span {font-variant-numeric:tabular-nums;color:#9aeeff}
+.origin-panel a {display:inline-block;color:#9aeeff;padding:8px 0}
+.origin-panel summary {cursor:pointer}
+.terrain-view.origin-close .terrain-source:not([hidden]) {top:10px!important;left:12px!important;transform:none;display:flex;align-items:center;gap:8px}
+#terrain-inspector .terrain-view.origin-close {height:clamp(260px,96dvh - 452px,520px)}
+.terrain-view.origin-close .terrain-source::before {display:none}
+.terrain-view.origin-close .terrain-summary {display:none}
+@media(max-width:640px){
+ .terrain-view.origin-close .terrain-help {display:none}
+ #terrain-inspector .terrain-view.origin-close {height:clamp(260px,96dvh - 484px,450px)}
+ .origin-panel button {padding:6px 9px;font-size:12px}
+}
 .terrain-slice {display:flex;align-items:center;gap:12px;margin-bottom:5px}
 .terrain-slice input {flex:1;accent-color:#7adfff;height:44px;min-width:0;margin:0}
 .terrain-slice button {min-height:44px;width:76px;border-radius:12px}

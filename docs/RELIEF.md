@@ -22,6 +22,16 @@ Drag or use arrow keys to rotate. Pinch, scroll or use + and − to zoom. Home r
 
 ![Mobile view of a 601.7 km deep earthquake south of Fiji with the cut at the epicenter](images/local-terrain-mobile.png)
 
+## Earthquake location uncertainty
+
+Select a USGS earthquake and open **Explore 3D terrain → Location errors**. The app checks the saved event detail or retrieves it on demand. **Zoom to source** moves the camera to the reported hypocenter. Drag to inspect the shape from another direction. **Zoom out** returns to the block. The legend identifies the three colored semi-axes. Open **USGS source and limits** to see the angles, publication and receipt times and download the original event detail.
+
+Horizontal and vertical errors are separate source fields. The renderer draws an ellipsoid only when the product also supplies all three ordered, positive semi-axis lengths and all three orientation angles. The [USGS product converter](https://ghsc.code-pages.usgs.gov/users/zcloutet/pdl/coverage/gov.usgs.earthquake.distribution/QuakemlProductCreator.java.html) converts the first two errors to kilometers and preserves the QuakeML axis lengths in meters. The renderer converts those lengths to kilometers and applies the intrinsic Z, Y, X rotations defined in [QuakeML Basic Event Description §3.3.9](https://quake.ethz.ch/quakeml/docs/latest?action=AttachFile&do=get&target=QuakeML-BED.pdf#page=17) in north, east, down coordinates before converting to the block frame.
+
+The shape describes location uncertainty. It gives no rupture dimensions or shaking distances. No probability coverage is inferred. Raising the terrain leaves the depth and axes at 1×. The shell stays whole when the cut includes the center and disappears when the center is excluded.
+
+The event ID, revision, time, coordinates and depth must agree. The app checks the source hash and skips deleted or later origin products. Strict replay also requires a local receipt by the cutoff. Revised replay marks later downloads. View-only devices can inspect matching receipts in the host’s recent USGS detail history (up to 40 records). No external retrieval runs from a viewer.
+
 ## Volcano locations and nearby earthquakes
 
 Open **Explore 3D terrain** from a USGS status, Smithsonian weekly report or Holocene catalog entry that has source coordinates. The source record must be available by the selected observation time. The header distinguishes separate USGS ground and aviation values, a weekly reporting category, and a static catalog reference. Warnings flag failed or stale source checks and older publications. The view keeps the source and filtered earthquakes fixed while open. Close and reopen to pick up a newer check.

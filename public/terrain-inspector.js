@@ -6,6 +6,7 @@ import {terrainPlan,fillTerrain,terrainObservations} from './terrain-profile.js'
 import {faultSummary} from './fault-surface.js';
 import {crustControls,cutFaceMaterial} from './terrain-crust.js';
 import {eventColor,eventKeys} from './event-colors.js';
+import {loadOriginErrors,originAxes} from './origin-errors.js';
 
 const html=`
  <header><div><small>LOCAL TERRAIN · ETOPO 2022</small><h2 id="terrain-title"></h2></div>
@@ -28,6 +29,13 @@ const html=`
    <select class="terrain-picker" aria-label="Inspect a nearby earthquake" hidden></select>
  </div>
  <footer>
+ <section class="origin-panel" hidden>
+   <div><button class="secondary" data-origin disabled>Location errors</button>
+   <button class="secondary" data-origin-zoom hidden>Zoom to source</button>
+   <span role="status"></span></div>
+   <div class="origin-axes" hidden><b>Semi-axes</b><span></span><span></span><span></span></div>
+   <details hidden><summary>USGS source and limits</summary><p></p><a>Download origin data ↗</a></details>
+ </section>
  <div class="terrain-slice">
    <button class="secondary" data-sweep disabled>Sweep</button>
    <input type="range" min="1" aria-label="Cut face from north to south" disabled>
@@ -48,7 +56,7 @@ const html=`
  <div class="terrain-note"></div>
  <details><summary>Source and display limits</summary><p></p></details></footer>`;
 
-export function openTerrain(earth,event,events,cutoff){
+export function openTerrain(earth,event,events,cutoff,context){
  const dialog=document.createElement('dialog');
  dialog.id='terrain-inspector';dialog.setAttribute('aria-labelledby','terrain-title');
  dialog.innerHTML=html;document.body.append(dialog);
@@ -99,7 +107,7 @@ export function openTerrain(earth,event,events,cutoff){
    find('footer > details p').textContent=`NOAA ETOPO 2022 · 1′ cells${plan.interpolate?", bilinearly interpolated":""}, rounded to metres relative to EGM2008. Local azimuthal equidistant projection, ${plan.spacing.toFixed(2)} km between mesh vertices. The exposed surface includes seafloor. Zero is a shared visual reference. Catalog depth may use a different datum. Crust displays static one-degree CRUST1.0 averages. Each column stops at the visible terrain. Gaps above the model retain the depth grid. Terrain exaggeration moves only the top, so compare layers at 1×. Nearby points follow the active filters at ${new Date(cutoff).toISOString()}.${received}`;
    if(event.volcano)find('footer > details p').textContent+=' The triangle marks the source coordinates on the sampled terrain. The grid may smooth the summit. Nearby earthquakes do not establish a volcanic cause.';
    if(fault)find('footer > details p').textContent+=' Projection adapted from GEM, Styron & Pagani (2020), 2021-06-24 revision, CC BY-SA 4.0. The white trace is assumed at datum. Each segment dips independently toward the indicated side between the preferred seismicity limits. Bends may leave gaps or overlaps. Distances use the full model, including hidden panels. Proximity cannot identify a causative fault.'+(fault.omitted?' Segments without a clear dip side omitted: '+fault.omitted+'.':'');
-   dispose=drawBlock({view,find,event,nearby,heights,plan,signal,scientific:earth.scientific,reduced:earth.reduced});
+   dispose=drawBlock({view,find,event,nearby,heights,plan,signal,context,cutoff,scientific:earth.scientific,reduced:earth.reduced});
    for(const control of dialog.querySelectorAll('.terrain-controls :is(button,select)'))control.disabled=false;
    status.hidden=true;
  }
@@ -152,7 +160,54 @@ function drawProjection(scene,renderer,fault,step){
  return {plane,distance};
 }
 
-function drawBlock({view,find,event,nearby,heights,plan,signal,scientific,reduced}){
+function errorVolume(shape,source,scientific){
+ const group=new THREE.Group();
+ const axes=originAxes(shape).map(v=>new THREE.Vector3(...v));
+ group.matrix.makeBasis(...axes).setPosition(source);
+ group.matrixAutoUpdate=false;
+ const style={transparent:true,depthTest:false,depthWrite:false};
+ const material=scientific?new THREE.MeshBasicMaterial({...style,color:0x41dafa,opacity:.12}):
+  new THREE.ShaderMaterial({...style,
+   vertexShader:`
+    varying vec3 surfaceNormal;
+    varying vec3 local;
+    void main(){
+     local=position;
+     surfaceNormal=normalMatrix*normal;
+     gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+    }`,
+   fragmentShader:`
+    varying vec3 surfaceNormal;
+    varying vec3 local;
+    void main(){
+     vec3 n=normalize(surfaceNormal);
+     float edge=pow(1.-clamp(n.z,0.,1.),2.);
+     float glint=pow(max(0.,dot(n,normalize(vec3(-.38,.56,.82)))),22.);
+     vec3 band=abs(sin(local*12.56637));
+     vec3 lines=1.-smoothstep(vec3(0.),max(fwidth(band),vec3(.007)),band);
+     float grid=max(lines.x,max(lines.y,lines.z));
+     vec3 rgb=mix(vec3(.01,.095,.29),vec3(.075,.7,1.),.5+.5*n.y);
+     gl_FragColor=vec4(rgb+vec3(.46,.68,.8)*(edge+glint),min(.94,.38+.52*edge+.34*glint+.15*grid));
+     #include <colorspace_fragment>
+    }`});
+ const shell=new THREE.Mesh(new THREE.SphereGeometry(1,80,48),material);
+ shell.renderOrder=2;
+ group.add(shell);
+ // Ellipse sections and matching diameters in the three principal planes.
+ for(const [i,color] of [0x93f7ff,0xffbc77,0xc8a9ff].entries()){
+  const axis=new THREE.Vector3().setComponent(i,1);
+  const arc=Array.from({length:96},(_,j)=>axis.clone().applyAxisAngle(
+   new THREE.Vector3().setComponent((i+2)%3,1),j*Math.PI/48));
+  for(const [type,vertices] of [[THREE.LineLoop,arc],[THREE.Line,[axis,axis.clone().negate()]]]){
+   const line=new type(new THREE.BufferGeometry().setFromPoints(vertices),
+    new THREE.LineBasicMaterial({...style,color,opacity:.93}));
+   line.renderOrder=3;group.add(line);
+  }
+ }
+ return group;
+}
+
+function drawBlock({view,find,event,nearby,heights,plan,signal,context,cutoff,scientific,reduced}){
  const {steps,stride,width,spacing}=plan,mid=steps/2,volcano=event.volcano,fault=event.fault;
  const deepest=heights.reduce((min,h)=>Math.min(min,h),0);
  const bottom=Math.max(width*.22,(fault?.lower??event.depth??0)+width*.09,-deepest*.01+width*.025);
@@ -166,8 +221,11 @@ function drawBlock({view,find,event,nearby,heights,plan,signal,scientific,reduce
  const controls=new OrbitControls(camera,canvas);
  controls.enablePan=false;controls.minZoom=.7;controls.maxZoom=5;
  controls.minPolarAngle=.06;controls.maxPolarAngle=Math.PI*.495;
- controls.target.y=-bottom*.33;
+ let volume=null,originActive=false,closeUp=false;
+ const errorPanel=find('.origin-panel'),origin=find('[data-origin]'),zoom=find('[data-origin-zoom]');
  function home(){
+   controls.target.set(0,-bottom*.33,0);
+   closeUp=false;controls.maxZoom=5;zoom.textContent='Zoom to source';
    if(fault)camera.position.set(Math.sin(fault.heading)*1.8,1.24,Math.cos(fault.heading)*1.8).multiplyScalar(width).add(controls.target);
    else camera.position.set(width*.63,width*.82,width*1.75).add(controls.target);
    camera.zoom=1;camera.updateProjectionMatrix();controls.update();
@@ -264,6 +322,12 @@ function drawBlock({view,find,event,nearby,heights,plan,signal,scientific,reduce
    halo.quaternion.copy(camera.quaternion);
    if(volcano)marker.quaternion.copy(camera.quaternion);
    const pixels=w*camera.zoom/(camera.right-camera.left);
+   if(volume){
+    volume.visible=originActive&&slider.valueAsNumber>=mid;
+    const scale=volume.visible?Math.min(1,4/(pixels*width*.011)):1;
+    marker.scale.setScalar(scale);halo.scale.setScalar(scale);
+    view.classList.toggle('origin-close',closeUp);
+   }
    if(ring.visible){
      ring.quaternion.copy(camera.quaternion);ring.scale.setScalar(1/pixels);
      const point=ring.position.clone().project(camera);
@@ -278,7 +342,7 @@ function drawBlock({view,find,event,nearby,heights,plan,signal,scientific,reduce
    label.style.left=(1+p.x)*50+'%';label.style.top=Math.max(8,Math.min(h-85,(1-p.y)*h/2))+'px';
    const theta=controls.getAzimuthalAngle();
    north.style.transform='rotate('+Math.atan2(Math.sin(theta),Math.cos(theta)*Math.cos(controls.getPolarAngle()))+'rad)';
-   const km=[500,200,100,50,20,10,5].find(n=>n*pixels<Math.min(120,w*.29))??5;
+   const km=[500,200,100,50,20,10,5,2,1,.5,.2,.1,.05,.02,.01].find(n=>n*pixels<Math.min(120,w*.29))??.01;
    bar.style.width=km*pixels+'px';bar.textContent=km+' km';
  }
  function resize(){
@@ -394,6 +458,61 @@ function drawBlock({view,find,event,nearby,heights,plan,signal,scientific,reduce
    slice();
  }
  let frame=0;
+ if(event.provider==='USGS'&&context&&context.mode!=='future'&&!fault&&!volcano){
+   errorPanel.hidden=false;
+   origin.disabled=false;
+   const note=errorPanel.querySelector('span'),details=errorPanel.querySelector('details');
+   const legend=find('.origin-axes');
+   const km=value=>value===null?'unavailable':value+' km';
+   let result;
+   function toggle(show){
+     originActive=show;
+     origin.setAttribute('aria-pressed',String(show));
+     origin.textContent=show?'Hide ellipsoid':'Show ellipsoid';
+     zoom.hidden=!show;
+     legend.hidden=!show;
+     if(!show&&closeUp)home();
+     if(show&&slider.valueAsNumber<mid){stop();slider.value=mid;}
+     slice();
+   }
+   origin.onclick=async()=>{
+     if(volume)return toggle(!originActive);
+     origin.disabled=true;
+     note.textContent='Reading USGS origin…';
+     try{
+       result=await loadOriginErrors(context.api,event,{...context,cutoff});
+       if(signal.aborted)return;
+       const shape=result.ellipsoid;
+       details.hidden=false;
+       details.querySelector('a').href='/api/mechanism-export?raw=1&id='+encodeURIComponent(result.recordId);
+       const axes=shape?`Semi-axes in km · major ${shape.major}, intermediate ${shape.intermediate}, minor ${shape.minor}. Azimuth ${shape.azimuth}°, plunge ${shape.plunge}°, rotation ${shape.rotation}°. The complete volume follows the selected point through terrain. The cut hides it when the center is excluded. `:'';
+       details.querySelector('p').textContent=axes+'No confidence percentage is assumed. The errors describe the reported location, not rupture size or shaking. USGS '+result.product+' · Updated '+new Date(result.updated).toISOString()+' · Received '+new Date(result.received).toISOString()+(context.mode==='catalog-replay'&&result.received>cutoff?' · Retrieved after this replay cutoff.':'');
+       note.textContent='Horizontal '+km(result.horizontal)+' · Vertical '+km(result.vertical);
+       if(shape){
+         const fields=legend.querySelectorAll('span');
+         ['major','minor','intermediate'].forEach((key,i)=>fields[i].textContent=key+' '+km(shape[key]));
+         volume=errorVolume(shape,source,scientific);scene.add(volume);
+         toggle(true);
+       }else{
+         origin.hidden=true;
+         note.textContent+=' · No complete 3D ellipsoid supplied.';
+       }
+     }catch(error){if(!signal.aborted)note.textContent=error.message;}
+     finally{origin.disabled=false;}
+   };
+   zoom.onclick=()=>{
+     stop();pick(-1);
+     if(closeUp){home();slice();return;}
+     slider.value=mid;
+     closeUp=true;zoom.textContent='Zoom out';
+     const offset=camera.position.clone().sub(controls.target);
+     controls.target.copy(source);camera.position.copy(source).add(offset);
+     const span=Math.min(camera.top,camera.right);
+     controls.maxZoom=Math.max(5,Math.min(1000,span/result.ellipsoid.major*2));
+     camera.zoom=THREE.MathUtils.clamp(span*.65/result.ellipsoid.major,1,controls.maxZoom);
+     camera.updateProjectionMatrix();controls.update();slice();
+   };
+ }
  function stop(paused=false){
    cancelAnimationFrame(frame);frame=0;sweep.textContent=paused?'Resume':'Sweep';
  }

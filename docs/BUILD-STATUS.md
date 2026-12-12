@@ -6,6 +6,8 @@ The goal remains active. Do not describe this research build as the complete six
 
 ## Verified implementation
 
+USGS earthquake location errors are available in the local terrain inspector. The app verifies the selected revision and source bytes. Complete origin ellipsoids use the published dimensions and orientation. This covers event location uncertainty only. Independent fault surfaces, subsurface model uncertainty and forecast calibration remain separate work.
+
 In desktop Edge and phone-sized Windows WebKit, **Locate on Earth** centered Kilauea, retained its selection during a reload and reopened its USGS report from the globe label. Three elevated USGS markers animated. The older Smithsonian publication stayed static, including the dated Stromboli label. Reduced motion and a simulated read failure both suppressed the 3D animation. These checks used browser emulation for the phone layout.
 
 The watch inspector compares visible radii at a fixed point. Direct mouse and touch picks in overlapping areas of Indonesia opened two watches in Edge and Windows WebKit. A separate test switched among three targets at one location, preserved the measured coordinates, and switched from a catalog epicenter to its containing watch. The projected rim stayed clear of the open sheet on a 390 × 844 viewport. Tests include dateline membership, the measured arc, its remaining distance to the edge, terrain detail and camera framing. All 319 tests passed.
