@@ -685,3 +685,81 @@ html[data-render-style=scientific] #workspace:has(#section-configure) .section-l
  #match-panel .match-bar small {grid-column:1/-1}
  .match-picker button {width:100%}
 }
+#field-preview {
+  flex:none;position:relative;isolation:isolate;display:flex;align-items:center;gap:10px;
+  margin:0 16px 10px;padding:0 9px 0 0;min-height:48px;color:#c6f0ff;text-align:left;
+  background:linear-gradient(110deg,#06101f,#102e42);border:1px solid #8bddff3d;border-radius:11px;overflow:hidden;
+}
+#field-preview canvas {width:39%;height:auto;align-self:stretch;max-height:60px}
+#field-preview span {font-size:12px;font-weight:600}
+#field-preview small {display:block;font-size:10px;color:#9cbfda;margin-top:3px;font-weight:400}
+#field-preview b {margin-left:auto;color:#88dfff;font-weight:400}
+#field-preview:hover {border-color:#77dcff}
+.field-pin:not([hidden]) {position:absolute;left:0;top:0;z-index:4;display:flex;pointer-events:none;width:1px;height:1px}
+.field-pin i {position:absolute;top:-9px;left:-9px;width:18px;height:18px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 2px #09142d,0 0 14px #70ffff}
+.field-pin i::before {content:"";position:absolute;height:11px;width:1px;bottom:16px;left:6px;background:white}
+.field-pin button {position:absolute;top:-63px;pointer-events:auto;height:44px;color:#e4ffff;background:#03192ced;border:1px solid #95e8ffb8;font-size:11px;font-weight:600}
+.field-pin button:first-of-type {left:-70px;width:96px;border-radius:14px 0 0 14px}
+.field-pin button:last-of-type {left:26px;width:44px;border-radius:0 14px 14px 0;border-left:0;font-size:18px}
+.field-pin button:hover {background:#225478}
+#field-preview.has-base::before,.field-map.has-base::before {
+  content:"";position:absolute;inset:0 auto 0 -50%;width:200%;z-index:-1;
+  background:url('/assets/earth.jpg') 0 0/50% 100% repeat-x;opacity:.78;filter:grayscale(1) brightness(.78);
+  mix-blend-mode:luminosity;pointer-events:none;
+}
+#field-preview.has-base::before {width:76%;left:-19%;opacity:.58;mask-image:linear-gradient(to right,#000 52%,transparent 75%)}
+#field-explorer {
+  margin:auto;padding:clamp(14px,2vw,26px);color:#e2f6ff;width:min(1000px,96vw);max-width:96vw;
+  max-height:94dvh;overflow:auto;border-radius:22px;border:1px solid #94dfff50;
+  background:linear-gradient(145deg,#112d43f7,#051528fc 59%,#0e283dfc);box-shadow:0 28px 90px #0009,inset 0 1px #c1eaff30;
+}
+#field-explorer::backdrop {background:#010916b5;backdrop-filter:blur(10px)}
+#field-explorer header,.field-toolbar,.field-toolbar label,.field-legend,.field-actions,#field-explorer form {display:flex;align-items:center;gap:10px}
+#field-explorer header,.field-toolbar {justify-content:space-between}
+#field-explorer header small,.field-date {color:#87dfff;letter-spacing:.12em;font-size:11px}
+#field-explorer h2 {margin:4px 0;font-size:clamp(21px,2.5vw,28px)}
+.field-toolbar {margin:10px 0 16px;flex-wrap:wrap;font-size:13px}
+.field-toolbar label {white-space:nowrap}
+.field-style,#field-explorer p {font-size:12px;line-height:1.55;color:#b2cce4}
+.field-layout {display:grid;grid-template-columns:minmax(0,2fr) minmax(250px,1fr);gap:22px}
+.field-layout section {min-width:0}
+.field-map {isolation:isolate;position:relative;overflow:hidden;border-radius:14px;border:1px solid #72ceff63;background:#08213a}
+.field-map canvas {display:block;width:100%;height:auto;cursor:crosshair}
+.field-map:focus-within {outline:2px solid #aff7eb;outline-offset:3px}
+.field-map i {position:absolute;pointer-events:none;width:14px;height:14px;border-radius:50%;border:2px solid white;box-shadow:0 0 0 2px #081328,0 0 12px #fff;transform:translate(-50%,-50%)}
+.field-legend {font-size:11px;color:#aecee4;margin:10px 0 16px}
+.field-legend i {flex:1;height:6px;border-radius:6px;background:linear-gradient(90deg,#08213a,#1681ae,#ac897d,#ff5a2c,#ffe12c)}
+.field-legend span:last-child {margin-left:8px}
+#field-explorer form {align-items:end}
+#field-explorer label {font-size:12px;color:#aed0e8;margin:0;min-width:0}
+#field-explorer form label,.field-actions button {flex:1}
+#field-explorer :is(input,select){box-sizing:border-box;background:#091e32;color:#e3faff;border:1px solid #94dfff55;border-radius:10px;padding:6px 10px}
+#field-explorer input {width:100%;margin-top:4px}
+#field-explorer :is(button,select,input){min-height:44px}
+#field-explorer :is(.primary,.secondary){padding:6px 12px;font-size:13px}
+.field-actions {margin-top:10px}
+.field-total {color:#b2d0e5;font-size:13px;display:flex;align-items:center;gap:13px;font-variant-numeric:tabular-nums}
+.field-total strong {color:#90f6e1;font-size:34px;letter-spacing:-.04em}
+#field-explorer h3 {font-size:15px;margin:14px 0 8px}
+.field-contributors {max-height:372px;overflow:auto;scrollbar-width:thin;padding-right:5px}
+.field-contributors button {display:grid;grid-template-columns:1fr auto;gap:5px;width:100%;text-align:left;color:#e2f5ff;
+  border:1px solid #81d8ff33;background:#17405b55;padding:12px;border-radius:12px;margin-bottom:7px;font-size:13px}
+.field-contributors button:hover {background:#17405b98}
+.field-contributors b {color:#ffcf82}
+.field-contributors small,.field-contributors i {grid-column:1/-1}
+.field-contributors small {font-size:12px;color:#adcae1}
+.field-contributors i {height:3px;border-radius:4px;background:linear-gradient(90deg,#4ddde3,#ffc67b)}
+#field-explorer footer {margin-top:17px;border-top:1px solid #85cdff33;padding-top:13px}
+#field-explorer p {margin:7px 0}
+#field-explorer summary {color:#94dcff;cursor:pointer;font-size:13px;padding:6px 0}
+@media(max-width:1100px),(max-height:820px){#field-preview {display:none}}
+@media(max-width:720px){
+  .field-layout {grid-template-columns:1fr;gap:14px}
+  .field-toolbar {gap:4px;margin-bottom:10px}
+  .field-total strong {font-size:26px}
+  #field-explorer h3 {margin-top:6px}
+  #field-explorer :is(input,select){font-size:16px;min-width:0;padding:6px}
+  #field-explorer :is(.primary,.secondary){font-size:12px;padding-inline:8px}
+  .field-contributors {max-height:none}
+  .field-legend {margin-bottom:9px}
+}

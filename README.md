@@ -44,6 +44,16 @@ Choose an earthquake with a gold rim and open **Linked model targets**. **Trace 
 
 In cinematic mode, midpoint paths light up from both ends toward the halfway point. Directional paths follow the stored waypoints in order. This animation illustrates the model logic. Its duration has no geophysical meaning. Scientific and reduced-motion modes show the complete path immediately.
 
+### Inspect the D-SPF field
+
+Open **Layers → Explore D-SPF** or use the map above **Model watches** on larger screens. Tap a location, enter coordinates, or move the cursor with the arrow keys. Hold Shift for ten-degree steps. The inspector shows the raw sum, the display value capped at one, and the drafts that contribute most. Select a draft to review its evidence.
+
+![Pacific-centered D-SPF map with the intensity at a sampled point and ranked draft contributions](docs/images/field-explorer.png)
+
+**Show on Earth** centers the globe and pins the sampled value. Select the pin to reopen that location. The number updates with the draft set, including changes to the time and watch filters.
+
+The default **Standing waves** style varies brightness over six seconds. The bands stay in place. **Intensity** and **Contours** are static. Scientific view uses contours, and reduced motion replaces waves with contours. The field is a visual summary of the model. It has no physical pressure units and provides no earthquake probability or travel time.
+
 ### Inspect a model watch
 
 ![A selected model watch on the globe with an amber target, a north-up route diagram and numbered source earthquakes](docs/images/model-watch-inspection.png)
@@ -244,7 +254,7 @@ Textures are illustrative Earth composites, not live satellite imagery. Lighting
 
 Hypocenters are retained beneath the surface. Orbital mode adds separately rendered epicentral projections; X-ray reveals the hypocenters. Depth exaggeration is always labeled. At extreme exaggeration, depths that would pass the Earth's center are clamped to 4% of the displayed radius and the HUD reports `CORE CLAMP`.
 
-D-SPF currently visualizes the sum of spherical Gaussian kernels centered on up to 16 candidates, weighted by model match / 100. The angular kernel is `exp(-(1-cos(theta))/0.004)` and visual intensity is clipped to 0–1. It has no physical pressure unit and is not a probability field.
+D-SPF sums spherical Gaussian kernels centered on current drafts, weighted by model match / 100. The engine supports up to 40 targets. Frozen ledger overlays and tracked results add no weight. The angular kernel is `exp(-(1-cos(theta))/0.004)` and visual intensity is clipped to 0–1. It has no physical pressure unit and is not a probability field.
 
 Spatial Earth is available under **Tools → Spatial Earth**, with native WebXR VR/AR entry, live scene rendering, ray-selected observations, source notes and restoration. Hardware acceptance remains open. See [Spatial Earth](docs/SPATIAL-EARTH.md).
 

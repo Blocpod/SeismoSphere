@@ -43,6 +43,7 @@ import {Cratons} from './cratons.js';
 import {Geodesy} from './gnss.js';
 import {Relief} from './relief.js';
 import {openTerrain} from './terrain-inspector.js';
+import {setupFieldExplorer} from './field-explorer.js';
 import {setupWorkbench} from './workbench.js';
 import {setupSpatialView} from './spatial-view.js';
 import {setupSonification} from './sonification.js';
@@ -930,6 +931,15 @@ setupRecording({earth,getState:()=>state,toast});
 if(earth)new Relief(earth,{api,getState:()=>state,toast});
 setupSpatialView(earth,()=>state,api,()=>deviceRole!=='viewer');
 setupRoutes({earth,api,reload:load,toast,canWrite:()=>deviceRole!=='viewer'});
+if(earth)setupFieldExplorer(earth,{
+ pause:()=>setTimelinePlaying(false),
+ show:point=>{
+   clearSelection();
+   if(earth.mobile)$('[data-mobile="earth"]').click();
+   if(!earth.field.visible)$('#field-toggle').click();
+   earth.focus(point,2.25);
+ }
+});
 setupWorkbench(earth);
 setupRandomizationLab({api,toast});
 setupCalibration({api});

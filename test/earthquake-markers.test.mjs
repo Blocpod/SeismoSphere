@@ -11,7 +11,38 @@ const source=readFileSync(new URL('../public/globe.js',import.meta.url),'utf8')
   .replace("'./event-colors.js'",JSON.stringify(new URL('../public/event-colors.js',import.meta.url).href))
   .replace("'./forecast-pulse.js'",JSON.stringify(new URL('../public/forecast-pulse.js',import.meta.url).href))
   .replace("import {OrbitControls} from '/vendor/OrbitControls.js';",'');
-const {Earth,subsolarPoint,starClouds,globeGrid}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
+const {Earth,fieldSample,subsolarPoint,starClouds,globeGrid}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
+test('field probe reports additive draft contributions, saturated display and short dateline distances',()=>{
+ const p={lat:0,lon:180},targets=[new THREE.Vector4(-1,0,0,.7),new THREE.Vector4(-1,0,0,.92)];
+ const result=fieldSample(targets,p);
+ assert.equal(result.intensity,1);
+ assert.ok(Math.abs(result.sum-1.62)<1e-12);
+ assert.deepEqual(result.contributions.map(row=>row.index),[1,0]);
+ assert.deepEqual(result,fieldSample(targets,{lat:0,lon:-180}));
+ const near=fieldSample(targets,{lat:0,lon:-179});
+ assert.ok(Math.abs(near.sum-1.62*Math.exp((Math.cos(Math.PI/180)-1)/.004))<1e-10);
+ assert.ok(Math.abs(near.contributions[0].distanceKm-111.195)<.001);
+ assert.deepEqual(fieldSample([],p),{intensity:0,sum:0,contributions:[]});
+});
+test('standing-wave brightness follows a six-second cycle without changing field inputs or running in static modes',()=>{
+ const uniforms={waves:{},contours:{},phase:{},contextOpacity:{}};
+ const earth=Object.assign(Object.create(Earth.prototype),{controls:{},field:{visible:true,material:{uniforms}},
+   fieldMode:'waves',fieldDrafts:[{key:'one'}],forecastGroup:new THREE.Group(),pathGroup:new THREE.Group()});
+ earth.syncField();
+ assert.equal(earth.frameInterval(0),1000/30);
+ earth.updateWatchDisplay(1500);assert.equal(uniforms.phase.value,Math.PI/2);
+ earth.updateWatchDisplay(7500);assert.equal(uniforms.phase.value,Math.PI/2);
+ for(const condition of ['scientific','reduced']){
+   earth[condition]=true;earth.syncField();
+   assert.equal(uniforms.waves.value,false);assert.equal(uniforms.contours.value,true);
+   assert.equal(uniforms.phase.value,0);assert.equal(earth.frameInterval(0),250);
+   earth[condition]=false;
+ }
+ earth.field.visible=false;earth.syncField();assert.equal(earth.frameInterval(0),250);
+ earth.field.visible=true;earth.fieldMode='intensity';earth.syncField();
+ assert.equal(uniforms.waves.value,false);assert.equal(uniforms.contours.value,false);
+ assert.deepEqual(earth.fieldDrafts,[{key:'one'}]);
+});
 test('indexed grid preserves all independent parallels and meridians',()=>{
  const grid=globeGrid(),{index,attributes}=grid.geometry;
  assert.ok(grid.isLineSegments);
@@ -678,6 +709,7 @@ test('globe picking selects the visible watch and respects the Earth, filters an
   assert.ok(earth.watchOpacity(front)<1);
   earth.scientific=true;assert.equal(earth.watchOpacity(front),1);earth.scientific=false;
   assert.equal(earth.field.material.uniforms.targetCount.value,2);
+  assert.deepEqual(earth.fieldDrafts,[back,front]);
   assert.equal(earth.watchDisplayTime,25);
   assert.ok(earth.forecastGroup.children.some(child=>child.userData.forecast===frozen));
   earth.setForecasts([back,front]);
