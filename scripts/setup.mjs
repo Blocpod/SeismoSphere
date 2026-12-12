@@ -24,3 +24,6 @@ await import('./setup-crust.mjs');
 await import('./setup-lithosphere.mjs');
 
 await import('./setup-boundary-types.mjs');
+
+try{await import('./setup-regional-relief.mjs');}
+catch(error){console.warn('Regional terrain unavailable. Global grid retained.',error.message);}

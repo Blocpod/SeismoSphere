@@ -1,0 +1,153 @@
+import * as THREE from 'three';
+import {regionAt,regionSample,decodeTile,packRegion,regionalSource,sourceHash,verifyRegionManifest} from './regional-grid.js';
+
+const base='/assets/regional-60s/';
+const fragment=`
+  uniform sampler2D regionalGrid;
+  uniform vec2 regionalOrigin;
+  uniform float regionalMix;
+  uniform bool regionalLit,regionalColors;
+  varying vec2 terrainUV;
+  float heightM(vec2 uv){
+    return dot(texture2D(regionalGrid,uv).rg,vec2(255.0,65280.0))-12000.0;
+  }
+  vec3 regionalTerrain(vec3 color){
+    if(regionalMix<=0.0)return color;
+    vec2 degrees=(terrainUV-0.5)*vec2(360.0,180.0);
+    vec2 local=degrees-regionalOrigin;
+    local.x=mod(local.x+360.0,360.0);
+    vec2 uv=local/45.0;
+    vec2 edge=min(local,45.0-local);
+    float mixIn=regionalMix*smoothstep(0.15,6.0,min(edge.x,edge.y));
+    if(mixIn<=0.0)return color;
+    float z=heightM(uv);
+    float coast=smoothstep(-12.0,4.0,z);
+    vec3 sea=mix(vec3(.002,.012,.053),vec3(.013,.19,.24),exp(min(0.0,z)/1350.0));
+    vec3 land=mix(vec3(.038,.103,.084),vec3(.19,.29,.156),smoothstep(0.0,500.0,z));
+    land=mix(land,vec3(.49,.34,.185),smoothstep(420.0,2200.0,z));
+    land=mix(land,vec3(.89,.94,1.0),smoothstep(2200.0,5600.0,z));
+    if(regionalColors)color=mix(color,mix(sea,land,coast),mixIn);
+    else {
+      vec3 mapped=mix(sea,mix(color,land,regionalLit?0.30:0.64),coast);
+      color=mix(color,mapped,mixIn*mix(0.74,0.89,coast));
+    }
+    if(!regionalLit)return color;
+    // A fixed northwest cartographic light reveals ridges even at local night.
+    // The east-west cell spacing contracts with latitude.
+    vec2 stepUV=vec2(1.0/2700.0,0.0);
+    float dx=heightM(uv+stepUV)-heightM(uv-stepUV);
+    float dy=heightM(uv+stepUV.yx)-heightM(uv-stepUV.yx);
+    vec2 slope=vec2(dx/max(.12,cos(radians(degrees.y))),dy)/3706.5;
+    vec3 n=normalize(vec3(-slope*4.2,1.0));
+    float shade=dot(n,vec3(-.54,.54,.645));
+    return color*mix(1.0,clamp(1.0+1.42*(shade-.645),.32,1.62),mixIn);
+  }`;
+
+export class RegionalRelief{
+ constructor(earth,dialog){
+   this.earth=earth;
+   this.status=dialog.querySelector('#regional-status');
+   this.checkbox=dialog.querySelector('#regional-enabled');
+   this.checkbox.checked=!navigator.connection?.saveData;
+   this.checkbox.onchange=()=>{this.failed=false;earth.needsFrame=true;this.sync();};
+   this.cache=new Map();
+   this.uniforms={regionalGrid:{value:null},regionalOrigin:{value:new THREE.Vector2()},
+     regionalMix:{value:0},regionalColors:{value:false}};
+   for(const material of [earth.cinematicMaterial,earth.scientificMaterial]){
+     const compile=material.onBeforeCompile;
+     material.onBeforeCompile=shader=>{
+       compile.call(material,shader);
+       Object.assign(shader.uniforms,this.uniforms,{regionalLit:{value:material===earth.cinematicMaterial}});
+       shader.vertexShader='varying vec2 terrainUV;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nterrainUV=uv;');
+       shader.fragmentShader=fragment+'\n'+shader.fragmentShader.replace('#include <opaque_fragment>','outgoingLight=regionalTerrain(outgoingLight);\n#include <opaque_fragment>');
+     };
+     material.needsUpdate=true;
+   }
+ }
+ report(text){if(this.status.textContent!==text)this.status.textContent=text;}
+ async load(region,signal){
+   if(!this.manifest){
+     const res=await fetch(base+'manifest.json',{signal});
+     if(!res.ok)throw new Error('Regional data unavailable');
+     this.manifest=await verifyRegionManifest(await res.json());
+   }
+   // Limit simultaneous decompression on phones. Keep only overlapping tiles
+   // as the camera crosses a boundary.
+   for(const id of this.cache.keys())if(!region.ids.includes(id))this.cache.delete(id);
+   const missing=region.ids.filter(id=>!this.cache.has(id));
+   const worker=async()=>{
+     while(missing.length){
+       const id=missing.shift();
+       const tile=await decodeTile(await fetch(base+id+'.gz',{signal}),this.manifest.hashes[id]);
+       signal.throwIfAborted();
+       this.cache.set(id,tile);
+     }
+   };
+   await Promise.all([worker(),worker()]);
+   signal.throwIfAborted();
+   if(this.earth.onRecordingFrame)return;
+   const texture=new THREE.DataTexture(packRegion(region.ids.map(id=>this.cache.get(id))),2700,2700,THREE.RGFormat);
+   texture.minFilter=texture.magFilter=THREE.LinearFilter;
+   texture.needsUpdate=true;
+   this.uniforms.regionalGrid.value?.dispose();
+   this.uniforms.regionalGrid.value=texture;
+   this.uniforms.regionalOrigin.value.set(region.west,region.south);
+   if(!this.current)this.loadedAt=performance.now();
+   this.current=region;
+   this.earth.relief.updateRegionalSample();
+   this.earth.needsFrame=true;
+ }
+ release(){
+   this.pending?.abort();this.pending=null;
+   this.uniforms.regionalGrid.value?.dispose();
+   this.uniforms.regionalGrid.value=null;
+   this.uniforms.regionalMix.value=0;
+   this.cache.clear();this.current=this.target=null;
+   this.earth.relief.updateRegionalSample();
+ }
+ sync(){
+   const e=this.earth,u=this.uniforms,now=performance.now();
+   if(e.onRecordingFrame){this.report('Regional shading is fixed during recording.');return;}
+   const camera=e.camera.position,distance=camera.length();
+   const allowed=this.checkbox.checked&&!e.xray&&!e.geology?.section&&!e.spatialView?.active;
+   if(!allowed||distance>=2.15||this.failed){
+     if(this.current||this.target)this.release();
+     this.report(this.failed?'Regional grid unavailable. Using 9′ reference. Run node scripts/setup-regional-relief.mjs to restore detail.':
+       !this.checkbox.checked?'Regional detail off.':!allowed?'Regional shading paused in this view.':'Zoom in to load local 1′ terrain detail.');
+     return;
+   }
+   u.regionalColors.value=e.relief.enabled&&e.relief.colors;
+   u.regionalMix.value=this.current?THREE.MathUtils.smoothstep(2.15-distance,0,.65)*
+     (e.reduced||e.scientific?1:Math.min(1,(now-this.loadedAt)/420)):0;
+   if(e.targetCamera||e.controls.autoRotate){this.report('Regional detail loads when the camera settles.');return;}
+   const lat=Math.asin(camera.y/distance)*180/Math.PI,lon=Math.atan2(-camera.z,camera.x)*180/Math.PI;
+   const region=regionAt(lat,lon);
+   if(region.key!==this.target?.key){
+     this.pending?.abort();this.pending=null;
+     this.target=region;this.since=now;
+   }
+   if(this.current?.key===region.key){
+     this.report('1′ ETOPO detail active near the view center. Global mesh and AI samples use 9′.');
+     return;
+   }
+   if(this.pending||now-this.since<200)return;
+   if(e.renderer.capabilities.maxTextureSize<2700||!globalThis.DecompressionStream){this.failed=true;return;}
+   const controller=this.pending=new AbortController();
+   this.report('Loading local 1′ terrain…');
+   this.load(region,controller.signal).catch(()=>{
+     if(!controller.signal.aborted){controller.abort();this.failed=true;}
+   }).finally(()=>{if(this.pending===controller)this.pending=null;});
+ }
+ sample(lat,lon){
+   if(!this.current)return null;
+   return regionSample(this.current,this.uniforms.regionalGrid.value.image.data,lat,lon);
+ }
+ evidence(){
+   if(!this.current||!this.uniforms.regionalMix.value)return null;
+   const {west,south,ids}=this.current;
+   return {source:regionalSource,sha256:sourceHash,receivedAt:this.manifest.receivedAt,west,south,spanDegrees:45,
+     tiles:ids.map(id=>({id,sha256:this.manifest.hashes[id]})),arcSeconds:60,
+     mix:this.uniforms.regionalMix.value,shading:this.earth.scientific?'Unlit':'Northwest cartographic light',
+     use:'Static display color only. Mesh, earthquake depths and AI inputs unchanged.'};
+ }
+}

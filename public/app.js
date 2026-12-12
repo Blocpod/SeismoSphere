@@ -384,10 +384,21 @@ function selectEvent(e,pointIds=[]){
  </section>
  <div class="event-view"><button id="inspect-depth" class="secondary"></button><select id="inspect-scale" aria-label="Globe depth scale">${$('#depth-scale').innerHTML}</select></div>
  <p id="event-projection" role="status"></p>
+ ${earth.relief?'<button id="inspect-terrain" class="secondary full">Zoom to epicenter terrain</button><p id="terrain-reading" role="status" class="watch-note" hidden></p>':''}
  <button class="secondary full" id="end-inspection">Clear selection</button>`:depthRuler(e.depth)}
  <p class="muted">Catalog ID · ${esc(e.sourceId)} · ${esc(e.status)}<br>Observed here · ${date(e.observedAt)}</p></div>
  <div class="selection-actions">${earth?'<button id="event-replay" class="secondary">Replay at event time</button>':''}${earth&&Number.isFinite(e.observedAt)?'<button id="event-observed-replay" class="secondary">Replay when observed here</button>':''}<button id="event-cascade" class="secondary">Trace model paths</button><button id="event-radial" class="secondary">Inspect radial spacing</button>${e.url&&/^https:\/\/earthquake\.usgs\.gov\//.test(e.url)?`<a class="secondary" href="${esc(e.url)}" target="_blank" rel="noreferrer">USGS event ↗</a>`:''}</div>`);$('#event-radial').onclick=()=>earth?.radialSpacing?.open(e);$('#event-cascade').onclick=()=>{if(!state.analysis)return toast(loading?'Model watches are still loading.':'Refresh to load model watches.');const f=visibleWatches().find(f=>f.sources.includes(e.id))??state.analysis.candidates.find(f=>f.sources.includes(e.id));if(f)selectForecast(f);else toast('This event has no candidate under the current corridor and trigger rules.');};const replay=$('#event-replay'),observedReplay=$('#event-observed-replay');
  updatePointChoices();
+ const terrain=$('#inspect-terrain');
+ if(terrain)terrain.onclick=async()=>{
+   terrain.disabled=true;
+   const note=$('#terrain-reading');
+   note.hidden=false;
+   note.textContent='Loading local terrain…';
+   try{await earth.relief.inspectEvent(e);}
+   catch(error){note.textContent=error.message;}
+   finally{terrain.disabled=false;}
+ };
  if($('#inspect-depth')){
    $('#end-inspection').onclick=()=>{clearSelection();earth.renderer.domElement.focus({preventScroll:true});};
    $('#inspect-depth').onclick=()=>{

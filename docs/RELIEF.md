@@ -1,5 +1,17 @@
 # Terrain and bathymetry
 
+## Regional surface detail
+
+Select an earthquake and choose **Zoom to epicenter terrain**. The panel reports the nearest one-arc-minute ETOPO cell, including its coordinates. Elevation is in metres relative to EGM2008. The earthquake retains its catalog depth and position. Use **Layers → Terrain & seafloor** to switch regional detail off, inspect a coordinate or visit a preset.
+
+The regional layer uses NOAA NCEI's [ETOPO 2022 ice-surface GeoTIFF](https://www.ngdc.noaa.gov/mgg/global/relief/ETOPO2022/data/60s/60s_surface_elev_gtif/) at 60 arc seconds. The setup script verifies the source SHA-256 and the 2,880,000 samples shared with the global grid. It rounds 233,280,000 elevations to metres and divides the result into 288 compressed tiles. The browser verifies the tile list and each decoded tile against pinned hashes. The grid runs south to north. The camera loads nine tiles near its center, reusing six when crossing a single tile boundary. It releases them on zooming out.
+
+Cinematic rendering uses northwest hillshading to reveal slopes. Scientific rendering uses unlit colors. The detail fades toward the edge of the local patch. Both use the original 9′ mesh for displacement, including the exaggeration control. The AI sample, forecasting engines and earthquake depths remain independent of regional shading. The regional layer is a static reference even during historical replay. X-ray, cross-sections and spatial viewing use the global grid. Video evidence records the fixed regional patch when present. Full-globe figures omit it.
+
+`node scripts/setup-regional-relief.mjs` restores the optional regional layer after the global grid is installed. The source and tiles together occupy approximately 751 MB of disk space. A failed download leaves the global view available. Data Saver disables automatic regional loading until explicitly requested.
+
+## Global relief
+
 Cinematic view shades the oceans from the pinned NOAA ETOPO 2022 grid. The shader uses depth and local slope to bring out shelves and trenches while leaving the globe surface and earthquake positions unchanged. The 8-bit depth texture is for display only. Measurements and terrain displacement use the signed elevation grid.
 
 Scientific view removes this shading. Browsers with data saving enabled skip the automatic grid download. Opening Terrain & seafloor loads the grid on demand. If the grid is unavailable, fails its checksum or exceeds the GPU texture limit, the base Earth imagery remains available. Figure evidence distinguishes ocean shading from displaced terrain.

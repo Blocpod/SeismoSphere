@@ -302,7 +302,7 @@ export class Earth {
         }`,
       uniforms:{density:{value:1}},transparent:true,blending:THREE.AdditiveBlending,depthWrite:false
     }));
-    this.stars.onBeforeRender=renderer=>{this.stars.material.uniforms.density.value=renderer.getPixelRatio();};
+    this.stars.onBeforeRender=renderer=>{this.stars.material.uniforms.density.value=this.capturing?1:renderer.getPixelRatio();};
     this.stars.renderOrder=-1;
     this.stars.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),new THREE.Vector3(.28,.88,-.38).normalize());
     const sky=new THREE.Mesh(new THREE.SphereGeometry(45,64,32),new THREE.ShaderMaterial({
@@ -561,7 +561,7 @@ export class Earth {
     mesh.onBeforeRender=renderer=>{
       renderer.getCurrentViewport(uniforms.viewport.value);
       uniforms.cinematic.value=!this.scientific;
-      uniforms.width.value=(this.scientific?3.8:flow?5.0:4.2)*renderer.getPixelRatio();
+      uniforms.width.value=(this.scientific?3.8:flow?5.0:4.2)*(this.capturing?1:renderer.getPixelRatio());
       uniforms.clock.value=flow&&!this.scientific&&!this.reduced?performance.now()/3200%1:-1;
       if(mesh.userData.watch)uniforms.alpha.value=opacity*this.watchOpacity(mesh.userData.watch);
     };
@@ -621,7 +621,7 @@ export class Earth {
     }
     points.userData.started=performance.now();
     points.onBeforeRender=(renderer=this.renderer)=>{
-      points.material.uniforms.density.value=renderer.getPixelRatio();
+      points.material.uniforms.density.value=this.capturing?1:renderer.getPixelRatio();
       points.material.uniforms.showSources.value=this.forecastGroup.visible?1:0;
       points.material.uniforms.elapsed.value=this.scientific||this.reduced?2:(performance.now()-points.userData.started)/1000;
     };
@@ -753,7 +753,7 @@ export class Earth {
     geometry.setAttribute('arrival',new THREE.BufferAttribute(new Float32Array(events.length).fill(-2),1));
     geometry.setAttribute('watchSource',new THREE.BufferAttribute(new Float32Array(events.length),1));
     const points=new THREE.Points(geometry,material);
-    points.onBeforeRender=(renderer=this.renderer)=>{material.uniforms.density.value=renderer.getPixelRatio();};
+    points.onBeforeRender=(renderer=this.renderer)=>{material.uniforms.density.value=this.capturing?1:renderer.getPixelRatio();};
     points.renderOrder=2;
     points.userData.events=events;
     points.userData.colorMode=mode;
@@ -1017,19 +1017,48 @@ export class Earth {
     this.advanceDeepFocus();this.geology?.advanceSlabFade();this.stressLayer?.sync();this.relief?.sync();this.slabSurfaces?.sync();this.volcanoActivity?.sync();this.weeklyVolcanoes?.sync();
     const textures=this.scientific?[this.surfaceMaterial.map]:[this.surfaceMaterial.map,this.surfaceMaterial.normalMap,this.surfaceMaterial.specularMap,this.night,...(this.clouds.visible?[this.clouds.material.uniforms.cloudMap.value]:[])];
     if(textures.filter(Boolean).some(texture=>!texture.image?.complete||!texture.image.naturalWidth))throw new Error('Earth imagery is still loading or unavailable. Try again after the textures load.');
-    const renderer=this.renderer,size=renderer.getSize(new THREE.Vector2()),ratio=renderer.getPixelRatio();
+    const renderer=this.renderer,previous=renderer.getRenderTarget(),ratio=renderer.getPixelRatio();
+    // Keep the live canvas and its compositor surface intact on WebKit.
+    // Three r180 uses the display-target flag to apply the screen's tone
+    // mapping and sRGB transfer. Store the encoded bytes in a linear buffer.
+    const target=new THREE.WebGLRenderTarget(width,height,{samples:Math.min(4,renderer.capabilities.maxSamples),internalFormat:'RGBA8',colorSpace:renderer.outputColorSpace});
+    target.isXRRenderTarget=true;
     const camera=this.camera.clone();camera.clearViewOffset();camera.aspect=width/height;
     // A publication frame contains the whole Earth while retaining the chosen viewing direction.
     camera.position.normalize().multiplyScalar(3.8);camera.lookAt(0,0,0);camera.updateProjectionMatrix();camera.updateMatrixWorld();
-    const scales=[];this.scene.traverse(child=>{const uniform=child.material?.uniforms?.pixelScale;if(uniform){scales.push([uniform,uniform.value]);uniform.value=height/(2*Math.tan(camera.fov*RAD/2));}});
+    const mix=this.relief?.regional?.uniforms.regionalMix,previousMix=mix?.value;
+    const scales=[],sizes=new Map();
+    this.scene.traverse(child=>{
+      const m=child.material,uniform=m?.uniforms?.pixelScale;
+      if(uniform){scales.push([uniform,uniform.value]);uniform.value=height/(2*Math.tan(camera.fov*RAD/2));}
+      if(m?.isPointsMaterial&&!sizes.has(m)){
+        sizes.set(m,m.size);
+        m.size*=m.sizeAttenuation?height/renderer.domElement.height:1/ratio;
+      }
+    });
     try{
-      renderer.setPixelRatio(1);renderer.setSize(width,height,false);renderer.render(this.scene,camera);
-      const image=renderer.domElement.toDataURL('image/png');
+      if(mix)mix.value=0;
+      this.capturing=true;
+      renderer.setRenderTarget(target);renderer.render(this.scene,camera);
+      const pixels=new Uint8Array(width*height*4);
+      renderer.readRenderTargetPixels(target,0,0,width,height,pixels);
+      const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
+      const ctx=canvas.getContext('2d'),raster=ctx.createImageData(width,height);
+      for(let y=0;y<height;y++){
+        const row=(height-1-y)*width*4;
+        raster.data.set(pixels.subarray(row,row+width*4),y*width*4);
+      }
+      ctx.putImageData(raster,0,0);
+      const image=canvas.toDataURL('image/png');
       const labels=this.labelsEnabled!==false&&this.plates.visible&&!this.xray&&!this.geology?.section?this.labelPoints.flatMap(({el,p})=>{const v=p.clone().project(camera);return p.dot(camera.position)>1.08&&Math.abs(v.x)<.94&&Math.abs(v.y)<.94?[{text:el.textContent,x:(v.x*.5+.5)*width,y:(-v.y*.5+.5)*height}]:[];}):[];
       return {image,labels,focusAnnotation:this.focusAnnotation?.evidence(camera,width,height)??null,camera:{position:camera.position.toArray(),quaternion:camera.quaternion.toArray(),fov:camera.fov,aspect:camera.aspect},width,height};
     }finally{
+      if(mix)mix.value=previousMix;
+      this.capturing=false;
+      for(const [material,size] of sizes)material.size=size;
       for(const [uniform,value] of scales)uniform.value=value;
-      renderer.setPixelRatio(ratio);renderer.setSize(size.x,size.y,false);renderer.render(this.scene,this.camera);
+      renderer.setRenderTarget(previous);target.dispose();
+      this.needsFrame=true;
     }
   }
   focus(p,zoom=2.6,fromFlight=false,{regional=false}={}){if(!fromFlight){this.onExternalFocus?.();this.spatialLayer?.clear();}this.controls.autoRotate=false;const orbit=document.querySelector('#orbit-toggle');orbit?.classList.remove('active');orbit?.setAttribute('aria-pressed','false');this.targetCamera=position(p,this.mobile&&!regional?Math.max(this.baseDistance*.85,zoom):zoom);if(this.reduced||this.scientific){this.camera.position.copy(this.targetCamera);this.targetCamera=null;}}

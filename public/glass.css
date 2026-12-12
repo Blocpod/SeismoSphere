@@ -404,6 +404,17 @@ dialog .dialog-heading{background:linear-gradient(135deg,#17344afa,#0b1e30fa);ba
 .catalog-event .secondary {min-height:40px;padding:6px 9px}
 .event-view>* {flex:1}
 .event-view #inspect-depth {color:#8eeaff}
+#inspect-terrain {margin-bottom:8px;color:#aff2ff;min-height:44px}
+#terrain-reading {margin:0 0 10px;color:#b8d9ee;font-size:12px;line-height:1.5}
+.close-terrain :is(.panel,.compact-toolbar,#command-form,.scene-inspector>div,.scene-inspector>section) {
+  background-color:rgba(2,15,30,.78);
+}
+.close-terrain :is(.scene-meta,.scene-heading,.globe-legend,.activity-summary,.render-note) {
+  text-shadow:0 1px 3px #000,0 0 6px #000;
+  background-color:#031222c9;
+  border-radius:12px;
+  box-shadow:0 0 0 5px #031222c9;
+}
 #event-section .open-cutaway {margin:7px 0 0;color:#aff2ff;background:linear-gradient(120deg,#23618e6b,#21567742)}
 #event-projection {color:#8ddafa}
 #event-color-key {display:contents}
