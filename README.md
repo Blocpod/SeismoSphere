@@ -112,7 +112,13 @@ On desktop or mobile, open **Fly to…** and choose **Strongest**, **Deepest** o
 
 On the cinematic globe, select a magnitude label to open its earthquake. The app gives priority to the strongest visible M4+ events, fitting up to five labels on desktop and three on compact screens. **Layers → Magnitude labels** saves your preference on this device. Labels are interactive controls and stay out of exported figures and videos.
 
-When several epicenters project onto the same area, the outer rings of smaller events soften. Tap a cyan count to zoom to overlapping earthquakes. Choose an event from the newest-first list to move the white reticle. **Inspect** opens its catalog record. **3D replay** opens the group on terrain with its own time slider, cutaway and JSON export. **Back** restores the previous camera view.
+When several epicenters project onto the same area, the outer rings of smaller events soften. Tap a cyan count to isolate that group on Earth. Choose an event from the newest-first list to move the white reticle. **Inspect** opens its catalog record. **Back** restores the previous camera view.
+
+**Group replay** starts with the oldest earthquake and advances one origin time per step. Events with the same timestamp appear together. The bars show relative magnitude and follow the current color key. Their spacing represents event order. The animated rings highlight observations and have no wave-speed or damage meaning. Drag the slider to scrub, or choose **All** to restore the full group. The main catalog clock runs independently.
+
+**3D replay** opens the terrain cutaway with the same event and replay time. Select a different earthquake in the cutaway to highlight it on the globe when you return. **Save JSON** exports the full group as it was when the cutaway opened.
+
+![A California earthquake group in mid-replay, with the selected event on the globe and a local magnitude chart](docs/images/group-time.png)
 
 **Layers → Overlap counts** controls these badges. They describe six or more earthquake markers close together on screen. Counts depend on the camera, screen size and live filters. Each earthquake keeps its catalog position. The research groups under **3D clusters** use geographic bins and a separate time window.
 

@@ -1,3 +1,5 @@
+import {eventColor,markerMode} from './event-colors.js';
+
 // Screen groups explain overlapping marks. They are independent of the
 // model's geographic bins. A distance cap prevents the limb from combining
 // unrelated marks on a long line of sight.
@@ -76,6 +78,18 @@ export function retainedGroup(rows,events,selected){
  return {indices:current,rows:current.map(i=>events[i]),index:current.indexOf(indices.get(selected))};
 }
 
+// The selector runs newest first, the scrubber oldest first. A rank is
+// shared by all observations at one UTC instant, even after a live refresh.
+export function groupSequence(rows){
+ const starts=[],ranks=new Uint32Array(rows.length);
+ for(let i=rows.length-1;i>=0;i--){
+   if(rows[i].time!==rows[i+1]?.time)starts.push(i);
+   else starts[starts.length-1]=i;
+   ranks[i]=starts.length;
+ }
+ return {starts,ranks};
+}
+
 export function setupGroupInspector(earth){
  const panel=document.createElement('section'),target=document.createElement('div');
  panel.className='orbit-group';panel.hidden=true;
@@ -88,14 +102,88 @@ export function setupGroupInspector(earth){
  target.className='orbit-target';target.hidden=true;
  target.setAttribute('aria-hidden','true');
  earth.container.append(target,panel);
+ const strip=document.createElement('section');
+ strip.id='orbit-replay';strip.hidden=true;
+ strip.setAttribute('aria-label','Group replay by earthquake time');
+ strip.innerHTML=`<button data-run aria-label="Play group oldest first">▶</button>
+  <label><span>Group replay</span><output></output><canvas width="840" height="48" aria-hidden="true"></canvas>
+   <input type="range" min="1" step="1" aria-label="Group time, oldest to newest"></label>
+  <button data-all>All</button>`;
+ document.querySelector('.command-wrap').append(strip);
+ const run=strip.querySelector('[data-run]'),bar=strip.querySelector('input'),all=strip.querySelector('[data-all]');
+ const graph=strip.querySelector('canvas'),ctx=graph.getContext('2d');
+ bar.title='One step per origin time. Bar height shows relative magnitude. The main timeline stays fixed.';
  const select=panel.querySelector('select'),back=panel.querySelector('[data-back]');
  const inspect=panel.querySelector('[data-inspect]'),volume=panel.querySelector('[data-volume]');
  volume.hidden=!earth.relief;
  let current;
+ function pause(){
+   if(!current)return;
+   current.playing=false;current.next=null;current.first=null;
+   run.textContent='▶';run.setAttribute('aria-label','Play group oldest first');
+   strip.classList.remove('running');
+ }
+ function bind(group){
+   Object.assign(group,groupSequence(group.rows));
+   const rank=group.points.geometry.attributes.groupRank;
+   rank.array.fill(0);
+   group.indices.forEach((index,i)=>rank.setX(index,group.ranks[i]));
+   rank.needsUpdate=true;
+   group.interval=Math.max(130,Math.min(1400,24000/group.starts.length));
+   bar.max=group.starts.length;
+   run.disabled=earth.reduced||group.starts.length<2;
+   bar.disabled=group.starts.length<2;
+   group.index=null;
+   group.mode=null;
+ }
+ function chart(group){
+   const {rows,ranks,starts}=group;
+   group.mode=markerMode(earth);
+   const max=Math.max(1,...rows.map(r=>r.mag));
+   ctx.clearRect(0,0,graph.width,graph.height);
+   const step=graph.width/Math.max(1,starts.length-1);
+   for(let i=0;i<rows.length;i++){
+     const height=6+Math.max(0,rows[i].mag)/max*(graph.height-6);
+     const x=(ranks[i]-1)*step,w=Math.max(2,Math.min(8,step*.7));
+     ctx.fillStyle=eventColor(rows[i],group.mode);
+     ctx.fillRect(x-w/2,graph.height-height,w,height);
+   }
+ }
+ function seek(rank){
+   const i=current.starts[rank-1];
+   if(i===undefined)return;
+   current.through=rank;select.selectedIndex=i;
+   mark();earth.needsFrame=true;
+ }
+ function tick(now){
+   if(!current?.playing)return;
+   if(earth.reduced||document.hidden||earth.terrainOpen||document.querySelector('dialog[open]'))return pause();
+   if(earth.targetCamera)return;
+   if(current.next!=null&&now<current.next)return;
+   const last=current.starts.length;
+   const rank=current.through??last;
+   if(current.first==null)current.first=rank===last?1:rank+1;
+   seek(rank===last?1:rank+1);
+   if(current.through===last)return pause();
+   current.next=now+current.interval;
+ }
+ bar.oninput=()=>{pause();seek(bar.valueAsNumber);};
+ all.onclick=()=>{
+   pause();current.through=null;mark();earth.needsFrame=true;
+ };
+ run.onclick=()=>{
+   if(current.playing)return pause();
+   current.playing=true;
+   run.textContent='Ⅱ';run.setAttribute('aria-label','Pause group replay');
+   strip.classList.add('running');earth.needsFrame=true;
+ };
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();});
  function close(restore=false){
    if(!current)return;
    const {prior}=current;
-   current=null;panel.hidden=target.hidden=true;select.replaceChildren();
+   pause();current.points.groupReplay=null;
+   current=null;panel.hidden=target.hidden=strip.hidden=true;select.replaceChildren();
+   if(earth.depthFrame?.overlap&&!restore)earth.resetDepthFrame();
    if(restore){
      earth.focus(prior,Math.max(earth.controls.minDistance,Math.min(earth.controls.maxDistance,prior.distance)),false,{regional:true});
      earth.renderer.domElement.focus({preventScroll:true});
@@ -106,10 +194,20 @@ export function setupGroupInspector(earth){
    if(!current)return;
    const {points,rows,indices,probe}=current;
    const index=select.selectedIndex;
-   if(current.index!==index){
+   if(current.mode!==markerMode(earth))chart(current);
+   if(current.index!==index||current.lastRank!==current.through){
      current.index=index;
-     panel.querySelector('strong').textContent=(index+1)+' / '+rows.length;
-     panel.querySelector('span').textContent=new Date(rows[index].time).toISOString().slice(5,19).replace('T',' ')+' UTC';
+     current.lastRank=current.through;
+     const rank=current.through,count=rank==null?rows.length:rows.length-current.starts[rank-1];
+     bar.value=rank??current.starts.length;
+     const stamp=new Date(rows[index].time).toISOString().slice(5,19).replace('T',' ')+' UTC';
+     bar.setAttribute('aria-valuetext',rank==null?'All earthquakes':stamp+' · '+count+' of '+rows.length);
+     strip.querySelector('output').textContent=count+' / '+rows.length;
+     all.disabled=rank==null;
+     points.groupReplay={through:rank??current.starts.length,selected:indices[index],started:performance.now(),
+       pulse:current.playing,interval:current.interval,first:current.first};
+     panel.querySelector('strong').textContent='M'+rows[index].mag.toFixed(1)+' · '+rows[index].depth.toFixed(1)+' km';
+     panel.querySelector('span').textContent=stamp;
    }
    probe.fromBufferAttribute(points.geometry.attributes.position,indices[index]);
    const front=probe.dot(earth.camera.position)>probe.lengthSq();
@@ -125,7 +223,7 @@ export function setupGroupInspector(earth){
  function fill(rows,index){
    select.replaceChildren(...rows.map((row,i)=>{
      const utc=new Date(row.time).toISOString().slice(5,19).replace('T',' ');
-     return new Option('M'+row.mag.toFixed(1)+' · '+row.depth.toFixed(1)+' km · '+(row.place||row.id)+' · '+utc+' UTC · '+row.id,String(i));
+     return new Option((row.place||row.id)+' · M'+row.mag.toFixed(1)+' · '+row.depth.toFixed(1)+' km · '+utc+' UTC · '+row.id,String(i));
    }));
    select.selectedIndex=index;
  }
@@ -141,16 +239,20 @@ export function setupGroupInspector(earth){
    const panelTop=Math.max(top+8,reset&&!reset.hidden?reset.offsetTop+reset.offsetHeight+4:0);
    const width=Math.min(386,right-left-12);
    const focal=earth.renderHeight*earth.camera.projectionMatrix.elements[5]/2;
-   const span=Math.min((right-left)/2-24,(bottom-top)/2-(panelTop-top)-118);
-   const view=groupView(rows,focal,span,earth.controls.minDistance,eye.length());
    fill(rows,0);
    panel.style.width=width+'px';panel.style.left=((left+right-width)/2)+'px';
    panel.style.top=panelTop+'px';panel.hidden=false;
-   earth.focus(view,view.distance,false,{regional:true});
+   strip.hidden=false;
+   const inset=panelTop+panel.offsetHeight-top;
+   const span=Math.min((right-left)/2-24,(bottom-top-inset)/2-24);
+   const view=groupView(rows,focal,span,earth.controls.minDistance,eye.length());
+   earth.focus(view,view.distance,false,{regional:true,depthFrame:{overlap:true,shiftY:-inset/2}});
    current={points,indices,rows,prior,probe:eye.clone(),bounds:earth.labelBounds,filters:JSON.stringify(earth.viewFilters)};
+   bind(current);
    mark();earth.needsFrame=true;select.focus({preventScroll:true});
  }
  volume.onclick=async()=>{
+   pause();
    const group=current;
    if(!group||earth.points!==group.points)return close();
    const centerPoint=groupCenter(group.rows);
@@ -162,33 +264,64 @@ export function setupGroupInspector(earth){
      const {swarmTerrainCenter}=await import('./terrain-profile.js');
      if(group!==current)return;
      const center=swarmTerrainCenter(snapshot,'Overlapping earthquakes');
-     openTerrain(earth,center,snapshot.events,snapshot.asOf,{overlap:snapshot,selectedId:id});
+     openTerrain(earth,center,snapshot.events,snapshot.asOf,{overlap:snapshot,selectedId:id,
+       replayTime:group.through?group.rows[select.selectedIndex].time:null,
+       onInspect:id=>{
+         if(current?.prior!==group.prior)return;
+         const i=current.rows.findIndex(r=>r.id===id);
+         if(i<0)return;
+         select.selectedIndex=i;select.onchange();
+       }});
    }finally{volume.disabled=false;}
  };
  back.onclick=()=>close(true);
- select.onchange=mark;
+ select.onchange=()=>{
+   pause();
+   if(current.through)current.through=current.ranks[select.selectedIndex];
+   mark();earth.needsFrame=true;
+ };
  inspect.onclick=()=>{
    if(!current||earth.points!==current.points)return close();
-   const {rows}=current,row=rows[select.selectedIndex];
-   close();earth.onSelect(row,rows.map(r=>r.id));
+   const {rows,through,starts}=current,row=rows[select.selectedIndex];
+   const members=through?rows.slice(starts[through-1]):rows;
+   close();earth.onSelect(row,members.map(r=>r.id));
  };
  document.addEventListener('keydown',e=>{
    if(current&&e.key==='Escape'&&!document.querySelector('dialog[open],:popover-open')){
      e.stopPropagation();close(true);
    }
  },true);
- earth.controls.addEventListener('start',()=>close());
- return {open,close,update(show,points){
+ const canvas=earth.renderer.domElement;
+ canvas.addEventListener('wheel',()=>close(),{capture:true,passive:true});
+ canvas.addEventListener('pointerdown',e=>{
+   if(!current)return;
+   if(!e.isPrimary||earth.targetCamera)return close();
+   pause();current.press={x:e.clientX,y:e.clientY};
+ },true);
+ const release=()=>{if(current)current.press=null;};
+ canvas.addEventListener('pointercancel',release);
+ canvas.addEventListener('pointerup',release);
+ canvas.addEventListener('pointermove',e=>{
+   const p=current?.press;
+   if(p&&e.buttons&&Math.hypot(e.clientX-p.x,e.clientY-p.y)>6)close();
+ },true);
+ return {open,close,tick,get playing(){return !!current?.playing;},update(show,points){
    if(!current)return false;
-   if(!show||current.bounds!==earth.labelBounds||earth.controls.autoRotate){close();return false;}
+   if(!show||current.bounds!==earth.labelBounds||earth.controls.autoRotate||earth.onRecordingFrame){close();return false;}
    if(current.points!==points){
      if(earth.viewFilters?.mode!=='live'||JSON.stringify(earth.viewFilters)!==current.filters){close();return false;}
      const selected=current.rows[select.selectedIndex].id;
      const group=retainedGroup(current.rows,points.userData.events,selected);
      if(!group){close();return false;}
      fill(group.rows,group.index);
-     current={...current,points,indices:group.indices,rows:group.rows,index:null};
+     const priorRank=current.through;
+     current={...current,points,indices:group.indices,rows:group.rows};
+     bind(current);
+     if(priorRank)current.through=current.ranks[group.index];
    }
+   const disabled=earth.reduced||current.starts.length<2;
+   if(run.disabled!==disabled)run.disabled=disabled;
+   if(disabled&&current.playing)pause();
    mark();return true;
  }};
 }

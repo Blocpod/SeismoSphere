@@ -516,7 +516,7 @@ function drawBlock({view,find,event,nearby,heights,plan,signal,context,cutoff,sl
    const {frames,order}=timeline;
    const current=frames[index],count=current?.end??order.length;
    selectedTime=current?index:null;
-   if(volcano)replayTime=current?.time??null;
+   if(volcano||context?.overlap)replayTime=current?.time??null;
    if(plot){
      plot(timeline,current);
      means.visible=order.length===points.length&&count===points.length;
@@ -529,7 +529,7 @@ function drawBlock({view,find,event,nearby,heights,plan,signal,context,cutoff,sl
    const label=current?utc(current)+' · '+count+' / '+order.length:(context?.activity?'Activity · ':context?.overlap?'Overlap · ':cluster?'Cluster · ':'Nearby quakes · ')+order.length+' · Catalog order';
    timeLabel.textContent=label;timeBar.setAttribute('aria-valuetext',label);
    find('.terrain-note').textContent=current?'Ring marks this catalog time. Playback uses equal steps.'+(volcano?' The volcano report stays fixed.':''):timeline.note;
-   if(current&&current.start===current.end)find('.terrain-note').textContent='No event at this time inside the cut. The volcano report stays fixed.';
+   if(current&&current.start===current.end)find('.terrain-note').textContent='No event at this time inside the cut.'+(volcano?' The volcano report stays fixed.':'');
    if(!timeline.sorted){picker.length=1;timeline.sorted=true;}
    if(picker.length>count+1)picker.length=count+1;
    for(let j=picker.length-1;j<count;j++){
@@ -607,7 +607,7 @@ function drawBlock({view,find,event,nearby,heights,plan,signal,context,cutoff,sl
  }
  function inspect(index){
    stop();pick(index);render();
-   if(volcano&&points[index])context?.onInspect?.(points[index].row.id);
+   if(points[index])context?.onInspect?.(points[index].row.id);
  }
  picker.onchange=()=>inspect(picker.value);
  let press=null;
@@ -643,7 +643,7 @@ function drawBlock({view,find,event,nearby,heights,plan,signal,context,cutoff,sl
    if(index>=0||ring.visible)inspect(index);
  });
  function slice(){
-   const keep=volcano&&ring.visible?picker.value:'';
+   const keep=(volcano||context?.overlap)&&ring.visible?picker.value:'';
    const rows=slider.valueAsNumber,z=(rows-mid)*spacing;
    if(projection)projection.plane.constant=z;
    const position=rows===steps?'Full surface':rows===mid?(fault||cluster?'Center':volcano?'Volcano':'Epicenter'):Math.round(Math.abs(z))+' km '+(z<0?'north':'south');
@@ -845,6 +845,10 @@ function drawBlock({view,find,event,nearby,heights,plan,signal,context,cutoff,sl
  controls.addEventListener('change',render);
  const observer=new ResizeObserver(resize);observer.observe(view);
  rebuild();resize();
+ if(timeline&&context?.replayTime!=null){
+   const index=timeline.frames.findIndex(f=>f.time===context.replayTime);
+   if(index>=0)showTime(index);
+ }
  if(context?.selectedId){
    pick(points.findIndex(p=>p.row.id===context.selectedId));render();
  }

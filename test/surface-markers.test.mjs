@@ -51,6 +51,14 @@ test('crowded surface rings yield to stronger neighbors without moving or hiding
  assert.equal(visible[0].space,1);
  assert.ok(visible[1].space<.2);
  assert.equal(visible[2].space,1);
+ geometry.setAttribute('groupRank',new THREE.Float32BufferAttribute([2,1,0,1],1));
+ points.groupReplay={through:1};
+ const first=surfaceLayout(points,camera,500,500);
+ assert.deepEqual(first.map(p=>p.index),[1]);
+ assert.equal(first[0].space,1);
+ points.groupReplay.through=2;
+ assert.deepEqual(surfaceLayout(points,camera,500,500).map(p=>p.index),[0,1]);
+ points.groupReplay=null;
  assert.deepEqual(geometry.attributes.position.array,before);
  camera.position.z=1.35;camera.setViewOffset(500,500,10,-30,500,500);camera.updateMatrixWorld();
  const zoomed=surfaceLayout(points,camera,500,500);
@@ -75,7 +83,14 @@ test('strongest labels fit the viewport and skip non-earthquakes, collisions and
  assert.deepEqual(placeMagnitudes(visible,events,bounds,[bounds],false),[]);
 });
 
-import {overlappingEvents,groupView} from '../public/orbit-groups.js';
+import {overlappingEvents,groupView,groupSequence} from '../public/orbit-groups.js';
+test('group replay reveals tied observations together from oldest to newest',()=>{
+ const rows=[470,470,400,370,320,320,320].map(time=>({time}));
+ const {starts,ranks}=groupSequence(rows);
+ assert.deepEqual(starts,[4,3,2,0]);
+ assert.deepEqual([...ranks],[4,4,3,2,1,1,1]);
+ starts.forEach((i,n)=>assert.deepEqual(rows.filter((_,j)=>ranks[j]<=n+1),rows.filter(r=>r.time<=rows[i].time)));
+});
 
 const area={left:0,right:340,top:0,bottom:300};
 function pixelGroup(count){

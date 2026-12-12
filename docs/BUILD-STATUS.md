@@ -98,7 +98,9 @@ The browser check in `scripts/volcano-directory-check.mjs` requires coincident U
 
 The cinematic globe groups visible earthquakes within 18 CSS pixels of a stronger marker on desktop or 14 on compact screens, capped at 460 km from that marker. Membership is disjoint. Badges appear for groups of at least six where space allows, up to two on desktop or one on compact screens. The selected list follows revisions by catalog ID. New arrivals do not silently join the original pick. A changed filter or a removed selection dismisses the list. A 3D replay holds a snapshot with the cutoff, filter settings and full event records.
 
-Run `node scripts/orbit-groups-check.mjs` against a live catalog with overlapping earthquakes in the Americas. It exercises both the camera and terrain workflow in desktop Edge and touch WebKit. `node --test test/surface-markers.test.mjs` covers date-line geometry, disjoint membership, revisions and placement constraints.
+Group replay steps through distinct origin times. During inspection the selected group's time range governs the rendered rings, pointer picks, label layout and **In view** list. The main catalog clock stays independent. Reduced motion leaves the scrubber available. The cutaway starts at the selected time and exports its full opening snapshot even if the live feed updates underneath it.
+
+Run `node scripts/orbit-groups-check.mjs` against a live catalog with overlapping earthquakes in the Americas. It checks framing, playback, hidden picks, reduced motion, terrain selection and snapshot integrity in desktop Edge and touch WebKit. `node --test test/surface-markers.test.mjs` covers tied timestamps, date-line geometry, disjoint membership, revisions and placement constraints.
 
 ### Local Slab2 cutaways and earthquake clusters
 

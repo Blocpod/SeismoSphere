@@ -1458,6 +1458,35 @@ html[data-render-style=scientific] #workspace:has(#section-configure) .section-l
 }
 
 .orbit-group [data-volume]{color:#89eaff;background:#123950}
+.command-wrap:has(#orbit-replay:not([hidden])) > :not(#orbit-replay) {display:none!important}
+#orbit-replay:not([hidden]) {
+ display:flex;align-items:center;gap:10px;width:min(480px,100%);margin:auto;
+ padding:3px;border:1px solid #8ee8ff7a;border-radius:20px;
+ background:linear-gradient(125deg,#133950ee,#061627f2 75%);
+ box-shadow:inset 0 1px #cef7ff45,0 6px 20px #0006;backdrop-filter:blur(20px)
+}
+#orbit-replay button {height:44px;min-width:48px;border-radius:16px;color:#b0f4ff;border:1px solid #9feaff4d;background:#4fdafa14;font-size:14px}
+#orbit-replay.running [data-run] {box-shadow:0 0 14px #55c9ff59}
+#orbit-replay [data-run]:enabled {background:linear-gradient(135deg,#b2faff,#55c9ff);color:#042436;-webkit-text-fill-color:#042436}
+#orbit-replay button:disabled {opacity:.52}
+#orbit-replay label {position:relative;flex:1;min-width:0;display:flex;justify-content:space-between;align-items:flex-start;height:44px;margin:0;padding-top:2px;font-size:12px;color:#acddf7}
+#orbit-replay output {color:#94f7ff;font-variant-numeric:tabular-nums}
+#orbit-replay canvas {position:absolute;left:8px;bottom:8px;width:calc(100% - 16px);height:18px;opacity:.65}
+#orbit-replay input {position:absolute;inset:0;width:100%;height:44px;box-sizing:border-box;touch-action:none;cursor:pointer;margin:0;padding:27px 0 0;accent-color:#65edff;appearance:none;background:transparent}
+#orbit-replay input::-webkit-slider-runnable-track {height:2px;background:#9fefffaa}
+#orbit-replay input::-webkit-slider-thumb {appearance:none;width:16px;height:16px;border-radius:50%;margin-top:-7px;background:#a9f6ff;border:2px solid white;box-shadow:0 0 0 2px #033348,0 0 10px #4ccfff}
+#orbit-replay input::-moz-range-track {height:2px;background:#9fefffaa}
+#orbit-replay input::-moz-range-thumb {background:#a9f6ff;box-shadow:0 0 7px #4ccfff}
+.expanded-earth #workspace .command-wrap:has(#orbit-replay:not([hidden])) {display:block!important;bottom:calc(100px + env(safe-area-inset-bottom))}
+@media(max-width:1024px){
+ .expanded-earth #workspace:has(#orbit-replay:not([hidden])) .globe-toolbar.compact-toolbar {bottom:calc(138px + env(safe-area-inset-bottom))}
+ .expanded-earth #workspace .command-wrap:has(#orbit-replay:not([hidden])) {bottom:calc(73px + env(safe-area-inset-bottom))}
+}
+@media(min-width:540px) and (max-width:1024px) and (max-height:600px){
+ #workspace .command-wrap:has(#orbit-replay:not([hidden])) {width:calc(49% - 10px);right:6px;bottom:8px}
+ .expanded-earth #workspace:has(#orbit-replay:not([hidden])) .globe-toolbar.compact-toolbar {bottom:auto}
+ .expanded-earth #workspace .command-wrap:has(#orbit-replay:not([hidden])) {bottom:calc(8px + env(safe-area-inset-bottom))}
+}
 #workspace:has(.orbit-group:not([hidden])) .scene-meta{visibility:hidden}
 @media(max-width:395px){
  .orbit-group>div{display:grid;gap:1px}

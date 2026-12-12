@@ -47,6 +47,10 @@ export function surfaceLayout(points,camera,width,height){
  emphasis.array.fill(1);
  compact?.array.fill(1);
  for(let i=0;i<position.count;i++){
+   if(points.groupReplay){
+     const rank=points.geometry.attributes.groupRank.getX(i);
+     if(!rank||rank>points.groupReplay.through)continue;
+   }
    const x=position.getX(i),y=position.getY(i),z=position.getZ(i);
    if(x*eye.x+y*eye.y+z*eye.z<=x*x+y*y+z*z)continue;
    const w=project[3]*x+project[7]*y+project[11]*z+project[15];
@@ -202,6 +206,10 @@ export class SurfaceMarkers{
    const pad=pointer.pointerType==='touch'?4:2.5;
    const hits=[];
    for(const p of this.rings){
+     if(this.layout.groupReplay){
+       const rank=this.layout.geometry.attributes.groupRank.getX(p.index);
+       if(!rank||rank>this.layout.groupReplay.through)continue;
+     }
      const {ax,ay,diameter}=p.ring;
      const x=pointer.clientX-rect.left-p.x,y=pointer.clientY-rect.top-p.y;
      const r=Math.hypot(x,y,x*ax+y*ay);
@@ -243,7 +251,7 @@ export class SurfaceMarkers{
    const filtered=this.filters&&!this.filters.hidden;
    const inspecting=this.inspector.update(show&&this.groups,points);
    const hud=e.sequenceHud;
-   const key=[attr.version,width,height,show,inspecting,this.enabled,this.groups,!!e.targetCamera,markerMode(e),e.expanded,e.labelsEnabled,e.plates.visible,filtered,hud?.hidden,...volcanoes.map(a=>a.id+'-'+a.version)].join('|');
+   const key=[attr.version,width,height,show,inspecting,points.groupReplay?.through,this.enabled,this.groups,!!e.targetCamera,markerMode(e),e.expanded,e.labelsEnabled,e.plates.visible,filtered,hud?.hidden,...volcanoes.map(a=>a.id+'-'+a.version)].join('|');
    if(this.layout===points&&this.key===key&&this.view.equals(camera.matrixWorld)&&this.projection.equals(camera.projectionMatrix))return;
    this.layout=points;this.key=key;
    (this.view??=camera.matrixWorld.clone()).copy(camera.matrixWorld);

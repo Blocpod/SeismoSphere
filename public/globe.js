@@ -974,12 +974,18 @@ export class Earth {
     this.points=points;
     if(outlines){
       const gain=outlines.geometry.attributes.gain,compact=points.geometry.attributes.compact;
-      let revision=-1,adapt;
+      let revision=-1,adapt,group;
       points.syncOutlineGain=()=>{
         const enabled=!this.scientific&&!this.capturing&&!this.spatialView?.active;
-        if(revision===compact.version&&adapt===enabled)return;
+        const replay=enabled&&points.groupReplay;
+        if(revision===compact.version&&adapt===enabled&&group===replay)return;
+        group=replay;
         revision=compact.version;adapt=enabled;
-        ringIndices.forEach((index,i)=>gain.array.fill(enabled?compact.getX(index)**3:1,i*96,(i+1)*96));
+        ringIndices.forEach((index,i)=>{
+          const rank=points.geometry.attributes.groupRank.getX(index);
+          const visible=!group||rank>0&&rank<=group.through;
+          gain.array.fill(visible?(enabled?compact.getX(index)**3:1):0,i*96,(i+1)*96);
+        });
         gain.needsUpdate=true;
       };
     }
@@ -1002,6 +1008,12 @@ export class Earth {
     if(points.userData.hasArrivals)this.arrivalRings();
     points.onBeforeRender=(renderer=this.renderer)=>{
       points.material.uniforms.adaptRings.value=!this.capturing&&!this.spatialView?.active&&!this.scientific&&points.userData.projection?1:0;
+      const group=points.material.uniforms.adaptRings.value&&points.groupReplay;
+      points.material.uniforms.groupThrough.value=group?group.through:0;
+      points.material.uniforms.groupPick.value=group?group.selected:-1;
+      points.material.uniforms.groupPhase.value=group?.pulse&&!this.reduced?(performance.now()-group.started)/650:2;
+      points.material.uniforms.groupInterval.value=group?group.interval/650:0;
+      points.material.uniforms.groupFirst.value=group?.first??0;
       points.material.uniforms.sheenTime.value=points.material.uniforms.adaptRings.value&&!this.reduced?performance.now()*.00084:0;
       points.material.uniforms.orbitSize.value=points.material.uniforms.adaptRings.value?this.orbitalScale??1:1;
       points.material.uniforms.density.value=this.capturing?1:renderer.getPixelRatio();
@@ -1142,6 +1154,8 @@ export class Earth {
       uniforms:{
         elapsed:{value:2},
         adaptRings:{value:0},
+        groupThrough:{value:0},groupPick:{value:-1},groupPhase:{value:2},
+        groupInterval:{value:0},groupFirst:{value:0},
         sheenTime:{value:0},
         orbitSize:{value:1},
         surfaceOnly:{value:depthTest},
@@ -1153,6 +1167,9 @@ export class Earth {
       vertexShader:`
         attribute vec3 color;
         attribute float pointSize,alpha,eventKind,watchSource,arrival,emphasis,depthFocus,deepEvent,compact;
+        attribute float groupRank;
+        uniform float groupThrough,groupPhase,groupFirst,groupInterval;
+        uniform int groupPick;
         varying float deep;
         uniform float pixelScale,showSources,elapsed,density,adaptRings,orbitSize,sheenTime;
         varying vec3 lens;
@@ -1169,16 +1186,25 @@ export class Earth {
           deep=surfaceOnly?deepEvent*earthquakeOutline:0.0;
           linked=watchSource*showSources;
           separation=mix(1.0,emphasis,adaptRings);
-          float compression=mix(1.,compact,adaptRings);
+          bool selected=groupThrough>0.&&gl_VertexID==groupPick;
+          if(selected)separation=1.;
+          float compression=selected?1.:mix(1.,compact,adaptRings);
           opacity*=min(1.,.22+1.48*compression);
           strength=smoothstep(0.029,0.060,pointSize);
           vec4 p=modelViewMatrix*vec4(position,1.0);
           float diameter=pointSize*pixelScale/max(0.1,-p.z);
           phase=elapsed-arrival;
+          if(groupThrough>0.){
+            // Only steps reached during this run get a fading replay cue.
+            // Its duration and screen radius have no physical wave meaning.
+            phase=groupRank>=groupFirst?groupPhase+(groupThrough-groupRank)*groupInterval:2.;
+            if(selected)opacity=1.;
+          }
           scaleFactor=phase>=0.0&&phase<1.0?2.6:max(max(1.0+0.55*linked,1.0+0.4*strength),1.0+.83*deep);
           float minimum=density*(8.0+31.0*strength);
           if(deep>.5)minimum=max(minimum,17.*density);
           if(depthFocus>0.0)minimum=max(minimum,14.0*density);
+          if(selected)minimum=max(minimum,24.*density);
           // At regional zoom keep small earthquakes separable. All bounds
           // are in CSS pixels, independent of the device backing resolution.
           float maximum=density*(14.0+270.0*pointSize+38.0*strength);
@@ -1199,8 +1225,9 @@ export class Earth {
           foreshorten=axis/max(.001,length(axis))*sqrt(tilt/(1.-tilt));
           float crowd=1.0-smoothstep(.08,.95,separation);
           span*=1.0-.35*crowd;
-          gl_PointSize=clamp(diameter*(1.0+0.82*strength),minimum,maximum)*span*scaleFactor;
+          gl_PointSize=clamp(diameter*(1.0+0.82*strength),minimum,max(minimum,maximum))*span*scaleFactor;
           gl_Position=projectionMatrix*p;
+          if(groupThrough>0.&&(groupRank==0.||groupRank>groupThrough))gl_Position=vec4(2.,2.,2.,1.);
           if(surfaceOnly&&dot(p.xyz,mat3(modelViewMatrix)*position)>=0.)gl_Position=vec4(2.,2.,2.,1.);
         }`,
       fragmentShader:`
@@ -1345,6 +1372,7 @@ export class Earth {
     geometry.setAttribute('compact',new THREE.BufferAttribute(new Float32Array(events.length).fill(1),1).setUsage(THREE.DynamicDrawUsage));
     geometry.setAttribute('arrival',new THREE.BufferAttribute(new Float32Array(events.length).fill(-2),1));
     geometry.setAttribute('watchSource',new THREE.BufferAttribute(new Float32Array(events.length),1));
+    geometry.setAttribute('groupRank',new THREE.BufferAttribute(new Float32Array(events.length),1));
     geometry.setAttribute('deepEvent',new THREE.BufferAttribute(Float32Array.from(events,e=>e.type==='earthquake'&&e.depth>300?1:0),1));
     geometry.setAttribute('depthFocus',new THREE.BufferAttribute(new Float32Array(events.length),1).setUsage(THREE.DynamicDrawUsage));
     const points=new THREE.Points(geometry,material);
@@ -2162,6 +2190,10 @@ export class Earth {
       const positions=object.geometry.attributes.position;
       const events=object.userData.events;
       for(let i=0;i<positions.count;i++){
+        if(object.groupReplay){
+          const rank=object.geometry.attributes.groupRank.getX(i);
+          if(!rank||rank>object.groupReplay.through)continue;
+        }
         point.fromBufferAttribute(positions,i).applyMatrix4(object.matrixWorld);
         if(object.userData.projection&&point.dot(this.camera.position)<=point.lengthSq())continue;
         point.project(this.camera);
@@ -2245,7 +2277,7 @@ export class Earth {
     const distance=this.camera.position.length();
     // Track perspective during the approach and manual zoom. A fixed lens
     // shift at orbital distance would move the entire planet off screen.
-    const ratio=frame&&!frame.guide?1/(distance-frame.z)+frame.radius/(distance-frame.radius*frame.z):0;
+    const ratio=frame&&!frame.guide&&!frame.overlap?1/(distance-frame.z)+frame.radius/(distance-frame.radius*frame.z):0;
     const departure=from?Math.min(1,(from.distance-1)/(distance-1)):0;
     const x=THREE.MathUtils.lerp((from?.x??0)*departure,(frame?.shiftX??0)+(ratio?frame.x*ratio:0),t);
     const y=THREE.MathUtils.lerp((from?.y??0)*departure,(frame?.shiftY??0)+(ratio?frame.y*ratio:0),t);
@@ -2514,6 +2546,7 @@ export class Earth {
        this.routeHighlights?.length||this.geology?.slabFade)return 0;
     if(!this.reduced&&!this.scientific){
       const points=this.points;
+      if(this.surfaceMarkers?.inspector?.playing||points?.groupReplay?.pulse&&now-points.groupReplay.started<650)return 1000/30;
       if(points?.visible&&points.userData.hasArrivals&&now-points.userData.started<(points.userData.pulseMs??1650))return 0;
       if(points?.visible&&points.userData.hasHighlights&&points.userData.projection&&this.eventGroup.visible)return 1000/30;
       if(this.sourcePulse?.playing||this.field?.visible&&(this.activeFieldMode()==='waves'&&this.fieldDrafts?.length||this.fieldReference)||
@@ -2532,6 +2565,7 @@ export class Earth {
       this.corridors?.sync();
       this.flight?.tick(time);
       this.quakeTour?.tick(time);
+      this.surfaceMarkers?.inspector?.tick(time);
       const dt=this.lastOrbitTick==null?1/60:Math.min(.1,Math.max(0,(time-this.lastOrbitTick)/1000));
       this.lastOrbitTick=time;
       this.advanceCamera();
@@ -2575,7 +2609,7 @@ export class Earth {
     if(rings?.userData.arrivals){
       const {started,pulseMs}=this.points.userData;
       const elapsed=performance.now()-started;
-      rings.visible=elapsed<pulseMs&&!this.scientific&&!this.reduced&&!this.capturing&&!spatial;
+      rings.visible=!this.points.groupReplay&&elapsed<pulseMs&&!this.scientific&&!this.reduced&&!this.capturing&&!spatial;
       if(rings.visible)rings.syncArrivalGain();
       rings.material.uniforms.elapsed.value=1.65*elapsed/pulseMs;
     }
