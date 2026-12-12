@@ -465,11 +465,33 @@ dialog .dialog-heading{background:linear-gradient(135deg,#17344afa,#0b1e30fa);ba
 .focus-annotation .probe-guide circle {fill:#71dbff;stroke:#061426;stroke-width:1.5}
 .focus-annotation .probe-guide text {text-anchor:middle;fill:#caf1ff;stroke:#051425;stroke-width:3;paint-order:stroke;font:600 11px system-ui}
 .magnitude-labels {position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.event-preview,.preview-pin {position:absolute;top:0;left:0;pointer-events:none;z-index:4}
+.event-preview[hidden],.preview-pin[hidden] {display:none}
+.event-preview {
+ width:184px;padding:10px 10px 14px;display:grid;justify-items:center;gap:5px;
+ border:1px solid #95dcff69;border-radius:21px;text-align:center;
+ background:radial-gradient(circle at 50% 78px,#2785ce77,transparent 87px),
+   linear-gradient(155deg,#254564d9,#041324ed 44%,#081c32e8);
+ backdrop-filter:blur(18px) saturate(1.5);box-shadow:inset 0 1px 1px #d7f8ff59,0 12px 38px #0009;
+}
+.event-preview>div {position:relative}
+.event-preview canvas {display:block;width:140px;height:140px}
+.event-preview strong {display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;font-size:13px;line-height:1.3;color:#f1faff}
+.event-preview b {color:var(--tone);font-size:11px;font-variant-numeric:tabular-nums}
+.event-preview small {color:#a9cde5;font-size:10px}
+.event-preview i,.preview-pin {width:36px;height:36px;border-radius:50%;border:1px solid #fff9;box-shadow:0 0 8px #0007,inset 0 0 8px #0007}
+.event-preview i {position:absolute;inset:0;margin:auto}
+.event-preview i::before,.event-preview i::after,.preview-pin::before {
+ content:"";position:absolute;inset:6px;border-radius:50%;border:2px solid var(--tone);box-shadow:0 0 7px var(--tone),inset 0 0 6px #0009
+}
+.event-preview i::after {inset:14px;background:white;border:0;box-shadow:0 0 4px #000}
+.preview-pin::before {inset:-5px;border-color:transparent var(--tone)}
 .magnitude-labels button {position:absolute;top:0;left:0;width:54px;height:44px;padding:0;border:none;border-radius:14px;background:none;box-shadow:none;pointer-events:auto;display:grid;place-items:center;transition:none;color:var(--tone);font:650 12px/1.1 system-ui;font-variant-numeric:tabular-nums}
 .magnitude-labels button[hidden] {display:none}
 .magnitude-labels i {position:absolute;left:50%;top:50%;height:1px;background:var(--tone);transform-origin:left;box-shadow:0 0 3px #02101c;pointer-events:none}
 .magnitude-labels span {position:relative;padding:5px 7px;border-radius:9px;border:1px solid color-mix(in srgb,var(--tone) 70%,transparent);background:linear-gradient(165deg,#19364aee,#02101ff5 75%);box-shadow:inset 0 1px 1px #fff3,0 3px 10px #0007;white-space:nowrap}
 .magnitude-labels button:is(:hover,:focus-visible) span {color:white;border-color:var(--tone);box-shadow:0 0 12px color-mix(in srgb,var(--tone) 45%,transparent)}
+.magnitude-labels button[data-deep] span {box-shadow:inset 0 -3px 0 #ba99ff,0 0 10px #9160d755,0 3px 10px #0008}
 .section-plot [data-neighbor] {cursor:pointer}
 .section-plot [data-neighbor]:hover {stroke:white;stroke-width:2}
 .catalog-event select {min-width:0;width:100%;height:40px;border:1px solid #91cef44f;border-radius:10px;padding:0 6px;background:#102539;color:#ddf3ff;font-size:12px}

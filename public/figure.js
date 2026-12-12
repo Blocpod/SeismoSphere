@@ -6,7 +6,7 @@ export function depthShellLegend({depthShell:s}){
 export function eventMarkerLegend(presentation){
  const mode=presentation.eventColor;
  const colors=mode==='magnitude'?'Magnitude · cyan <4, yellow 4–<5, orange 5–<6, red 6+':'Depth · teal <70, amber 70–300, purple >300 km';
- return 'Circles: earthquakes · Diamonds: other / unknown types · '+colors+' · Gold rim: watch source';
+ return 'Circles: earthquakes · Diamonds: other / unknown types · '+colors+' · Gold rim: watch source'+(presentation.deepBrackets?' · Violet brackets: >300 km':'');
 }
 export function slabSurfaceLegend(slab){
  if(!slab)return [];

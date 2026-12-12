@@ -716,6 +716,17 @@ test('a busy Pacific sequence leaves a separate ring around an Andean earthquake
  }finally{delete globalThis.document;}
 });
 
+test('deep brackets distinguish catalog earthquakes strictly below 300 km from other event types',()=>{
+ const earth=Object.assign(Object.create(Earth.prototype),{asOf:0,container:{clientHeight:690},
+  renderer:{getPixelRatio:()=>1},camera:{fov:35},glow:new THREE.Texture()});
+ const rows=[300,300.001,510,12].map((depth,i)=>({mag:4.5,time:0,depth,type:i===2?'unknown':'earthquake'}));
+ const points=earth.eventPoints(rows,new Float32Array(12),true);
+ assert.deepEqual([...points.geometry.attributes.deepEvent.array],[0,1,0,0]);
+ assert.match(eventMarkerLegend({eventColor:'magnitude',deepBrackets:true}),/Violet brackets: >300 km/);
+ assert.doesNotMatch(eventMarkerLegend({eventColor:'depth',deepBrackets:false}),/Violet brackets/);
+ points.geometry.dispose();points.material.dispose();
+});
+
 
 test('section marker builder preserves projected positions, type and selection order',()=>{
  const earth=Object.assign(Object.create(Earth.prototype),{asOf:86400000,container:{clientHeight:900},renderer:{getPixelRatio:()=>1},camera:{fov:35},glow:new THREE.Texture()});

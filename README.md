@@ -16,6 +16,10 @@ You can also type **Fly to the Americas** or **Focus on the Pacific Plate** in t
 
 ### Reading the rings
 
+On desktop, hover over a live event or focus its row with the keyboard. A north-up globe centers the epicenter and shows its magnitude, depth and UTC time. A matching reticle appears on the main globe when the event is in view. Press **Esc** to dismiss the preview.
+
+On desktop or mobile, open **Fly to…** and choose **Strongest**, **Deepest** or **Newest**. Each shortcut uses the current filters and time cutoff across both hemispheres. Violet brackets mark earthquakes deeper than 300 km in the cinematic surface view.
+
 On the cinematic globe, select a magnitude label to open its earthquake. The app gives priority to the strongest visible M4+ events, fitting up to five labels on desktop and three on compact screens. **Layers → Magnitude labels** saves your preference on this device. Labels are interactive controls and stay out of exported figures and videos.
 
 When several epicenters project onto the same area, the outer rings of smaller events soften. Zoom in to separate them. Every event keeps its catalog position and remains available for selection. Scientific mode keeps the standard marker opacity.
@@ -37,6 +41,8 @@ When several markers overlap, tap or click the cluster. The nearest marker opens
 Select the expand icon beside Settings to give the globe the full workspace. The timeline and layer controls stay available. Press **Esc** or tap the restore icon to return.
 
 Under **Layers**, turn on **Timeline sunlight** to follow day and night at the displayed UTC time using [NOAA’s approximate solar position equations](https://gml.noaa.gov/grad/solcalc/solareqns.PDF). **Orbital twilight** is the default. It moves the light with the camera so the day–night boundary stays in view as you rotate. For fixed studio lighting, turn both options off. The app remembers your lighting choice on this device. Cloud shadows, city lights, atmospheric glow and ocean reflections share the selected light direction. The terrain shading follows mountain ridges and seafloor slopes. Clouds gain depth as you orbit. Clouds and city lights use static imagery. The star field is illustrative. Toggle **Clouds** to reveal the surface, or choose **Scientific** for an unlit view.
+
+On supported desktops, **Layers → 8K Earth** switches the night lights and clouds between 4096 and 8192 pixels wide. The day map stays at 8192 pixels. The app remembers the setting. The optional [Solar System Scope textures](https://www.solarsystemscope.com/textures/) install with `npm run setup`. For an existing installation, `node scripts/setup-orbital.mjs` downloads just these two maps and checks their SHA-256 digests.
 
 ### Follow an earthquake to its model targets
 

@@ -1,7 +1,36 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from '../public/vendor/three.module.js';
-import {surfaceLayout,placeMagnitudes} from '../public/surface-markers.js';
+import {surfaceLayout,surfaceScale,placeMagnitudes,eventDestinations} from '../public/surface-markers.js';
+
+test('earthquake shortcuts follow the supplied catalog and prefer the newer of equal values',()=>{
+ const quake={type:'earthquake',mag:5,depth:47,time:11,lat:12,lon:-95};
+ const large={...quake,mag:6,time:10},deep={...quake,depth:487,time:8};
+ const rows=[{...quake,type:'explosion',mag:7,time:18,depth:520},{...large,time:4},deep,quake,large];
+ const before=structuredClone(rows);
+ assert.deepEqual(eventDestinations(rows),{strongest:large,deepest:deep,newest:quake});
+ assert.deepEqual(eventDestinations([deep]),{strongest:deep,deepest:deep,newest:deep});
+ assert.deepEqual(eventDestinations([rows[0]]),{strongest:null,deepest:null,newest:null});
+ assert.deepEqual(rows,before);
+});
+
+test('a small projected planet gets compact rings until regional zoom',()=>{
+ const camera=new THREE.PerspectiveCamera(35,1,.01,100);
+ camera.position.z=5;
+ assert.equal(surfaceScale(camera,420),.63);
+ camera.position.z=1.6;
+ assert.equal(surfaceScale(camera,420),1);
+});
+
+test('a strong quake near the bottom rim can use a gap beyond a plate label on a phone',()=>{
+ const visible=[{x:118,y:308,r:12,index:0,space:1},{x:165,y:248,r:8,index:1,space:1}];
+ const bounds={left:0,right:320,top:59,bottom:337};
+ const obstacles=[{left:66,right:158,top:264,bottom:282}];
+ const [first]=placeMagnitudes(visible,[{mag:5.9},{mag:4.6}],bounds,obstacles,true);
+ assert.equal(first.index,0);
+ assert.ok(first.cx>=27&&first.cx<=293&&first.cy<=315);
+ assert.ok(first.cx+27<66||first.cx-27>158||first.cy-22>282||first.cy+22<264);
+});
 
 test('crowded surface rings yield to stronger neighbors without moving or hiding any catalog point',()=>{
  const camera=new THREE.PerspectiveCamera(35,1,.01,100);

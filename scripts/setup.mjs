@@ -15,6 +15,7 @@ const files=[
  ['public/assets/plates.json','https://raw.githubusercontent.com/fraxen/tectonicplates/master/GeoJSON/PB2002_boundaries.json']
 ];
 for(const [file,url] of files){await mkdir(file.slice(0,file.lastIndexOf('/')),{recursive:true});const r=await fetch(url,{signal:AbortSignal.timeout(60000)});if(!r.ok)throw new Error(`${file}: HTTP ${r.status}`);await writeFile(file,Buffer.from(await r.arrayBuffer()));console.log(`Saved ${file}`);}
+await import('./setup-orbital.mjs');
 await import('./setup-geology.mjs');
 await import('./setup-relief.mjs');
 await import('./setup-faults.mjs');

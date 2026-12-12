@@ -6,6 +6,12 @@ The goal remains active. Do not describe this research build as the complete six
 
 ## Verified implementation
 
+### 2026-12-12 orbital imagery and earthquake navigation
+
+Desktop Edge at 1440 × 960 reported 8192-pixel day, night and cloud maps. Switching **8K Earth** off and on changed both optional maps to 4096 and back to 8192. A simulated missing 8K cloud file recovered with both standard maps and a visible explanation. Windows WebKit at 320 × 690 used three 4096-pixel maps. Solar System Scope imagery is static. The optional files are checksum-verified by `scripts/setup-orbital.mjs`.
+
+The 72-hour view showed the M5.9 label in both browsers. The Americas view included rings along both continents and an M5.2 label near Alaska. **Deepest** opened the same 601.7 km Fiji event in X-ray on both layouts. In Edge, hover and keyboard focus opened the north-up locator. The California event changed from “Far side” to “In view” after the camera moved to the Americas. Escape dismissed the card. The browser checks reported no WebGL errors. All 359 automated tests passed. Physical phone and headset checks remain open.
+
 The December 12, 2026 NASA EONET snapshot contained 37 open volcano events. The 30-day filter displayed four and the nine-day filter displayed one. Only the December 8 Karangtang point pulsed. The SHA-256 of the downloaded original matched the saved receipt in Edge at 1440 × 960 and Windows WebKit at 320 × 690. A query one millisecond before the first receipt returned no NASA data. Both browsers opened the local 3D terrain, paused at the first nearby earthquake, scrubbed to the second and played through the final frame. In reduced-motion WebKit the globe markers remained static and the manual time control worked. [Source and display limits](VOLCANO-ACTIVITY.md#nasa-eonet)
 
 All four Slab2 supplements now support optional globe interpolation and a dedicated fold inspector with 50 km contours, a moving depth highlight, zoom scale, node inspection and JSON export. The display connects 293,654 source nodes into 581,538 triangles. Two Solomon Islands nodes remain isolated points. Read [the geometry limits](SLAB-SURFACES.md#overturned-branches) before interpreting the display.

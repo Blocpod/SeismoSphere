@@ -1,11 +1,37 @@
 import {eventColor,markerMode} from './event-colors.js';
 
-// The main point buffer is sorted strongest first. Only compare a center
-// against stronger neighbors. A fixed cell size keeps crowded swarms cheap.
+// Use the exact rendered catalog, so a jump cannot silently escape the
+// current observation cutoff, search, magnitude or depth filter.
+const criteria=[['strongest','mag'],['deepest','depth'],['newest','time']];
+export function eventDestinations(events){
+ const result={strongest:null,deepest:null,newest:null};
+ for(const event of events){
+   if(event.type!=='earthquake'||!Number.isFinite(event.mag)||!Number.isFinite(event.depth)||
+      !Number.isFinite(event.time)||!Number.isFinite(event.lat)||!Number.isFinite(event.lon))continue;
+   for(const [name,field] of criteria){
+     const other=result[name];
+     if(!other||event[field]>other[field]||event[field]===other[field]&&event.time>other.time)result[name]=event;
+   }
+ }
+ return result;
+}
+
+// Keep the marker footprint in CSS pixels. A small phone can still fill the
+// screen with a regional view, so use projected Earth size, not device type.
+export function surfaceScale(camera,height){
+ const d2=camera.position.lengthSq();
+ const diameter=height*camera.projectionMatrix.elements[5]/Math.sqrt(Math.max(.01,d2-1));
+ return Math.min(1,Math.max(.63,diameter/570));
+}
+
+// The main point buffer is sorted strongest first. Compare with the leading
+// earthquake in each nearby cell. The size calculation follows eventPoints.
 export function surfaceLayout(points,camera,width,height){
  const {position,eventKind,pointSize,emphasis}=points.geometry.attributes;
  const project=camera.projectionMatrix.clone().multiply(camera.matrixWorldInverse).elements;
- const eye=camera.position,grid=new Map(),visible=[],cell=16,cols=Math.ceil(width/cell)+4;
+ const scale=surfaceScale(camera,height),focal=height*camera.projectionMatrix.elements[5]*.5;
+ const eye=camera.position,grid=new Map(),visible=[],cell=24,cols=Math.ceil(width/cell)+6;
+ const separationLimit=16+32*Math.min(1,Math.max(0,(eye.length()-1.5)/1.5));
  emphasis.array.fill(1);
  for(let i=0;i<position.count;i++){
    const x=position.getX(i),y=position.getY(i),z=position.getZ(i);
@@ -16,15 +42,21 @@ export function surfaceLayout(points,camera,width,height){
    if(w<=0||Math.abs(u)>1||Math.abs(v)>1)continue;
    const px=(1+u)*width/2,py=(1-v)*height/2;
    const id=Math.floor(px/cell)+Math.floor(py/cell)*cols;
-   let d2=cell*cell;
-   for(let j=-1;j<=1;j++)for(let k=-1;k<=1;k++){
-     const p=grid.get(id+j*cols+k);
-     if(p)d2=Math.min(d2,(p.x-px)**2+(p.y-py)**2);
-   }
-   const weight=Math.min(1,Math.sqrt(d2)/cell);
-   emphasis.setX(i,weight);
    const size=pointSize.getX(i);
-   const point={x:px,y:py,index:i,space:weight,r:Math.min(36,Math.max(6,(size-.02)*700)),other:eventKind.getX(i)!==0};
+   const t=Math.max(0,Math.min(1,(size-.029)/.031)),strength=t*t*(3-2*t);
+   const diameter=Math.min(14+270*size+38*strength,Math.max(8+31*strength,size*focal/w*(1+.82*strength)));
+   const radius=diameter*(1+(scale-1)*(.55+.45*strength))*.49;
+   let weight=1;
+   for(let j=-2;j<=2;j++)for(let k=-2;k<=2;k++){
+     const p=grid.get(id+j*cols+k);
+     if(p){
+       const spacing=Math.min(separationLimit,Math.max(12*scale,.92*(radius+p.r)));
+       weight=Math.min(weight,((p.x-px)**2+(p.y-py)**2)/(spacing*spacing));
+     }
+   }
+   weight=Math.sqrt(weight);
+   emphasis.setX(i,weight);
+   const point={x:px,y:py,index:i,space:weight,r:Math.max(4,radius*(.48+.52*weight)),other:eventKind.getX(i)!==0};
    if(eventKind.getX(i)===0){
      if(!grid.has(id))grid.set(id,point);
    }
@@ -34,20 +66,40 @@ export function surfaceLayout(points,camera,width,height){
  return visible;
 }
 
+// Probe the diagonals first, then the open space around the outside of
+// dense clusters. Keep the full 54 × 44 tap target clear, including near
+// the limb where much of the available room lies beyond the globe.
+const directions=[[1,-1],[-1,-1],[1,1],[-1,1],[1,0],[-1,0],[0,-1],[0,1]];
+for(const radius of [1.35,1.72,2.08]){
+ for(let i=0;i<24;i++){
+   const angle=i*Math.PI/12;
+   directions.push([radius*Math.cos(angle),radius*Math.sin(angle)]);
+ }
+}
 export function placeMagnitudes(visible,events,bounds,obstacles,mobile){
  const placed=[],boxes=obstacles.slice(),limit=mobile?3:5;
  for(const p of visible){
    const event=events[p.index];
    if(event.mag<4||placed.length===limit)break;
-   if(p.other||p.space<.8||p.x<bounds.left||p.x>bounds.right||p.y<bounds.top||p.y>bounds.bottom)continue;
+   if(p.other||p.space<.67||p.x<bounds.left||p.x>bounds.right||p.y<bounds.top||p.y>bounds.bottom)continue;
    if(placed.some(q=>Math.hypot(p.x-q.x,p.y-q.y)<(mobile?82:108)))continue;
-   const offset=Math.round(p.r*.8+16);
-   for(const [dx,dy] of [[1,-1],[-1,-1],[1,1],[-1,1]]){
-     const cx=Math.round(p.x+dx*(offset+25)),cy=Math.round(p.y+dy*offset);
-     const left=cx-31,right=cx+31,top=cy-22,bottom=cy+22;
+   const offset=Math.round(p.r+10);
+   for(const [dx,dy] of directions){
+     const cx=Math.round(p.x+dx*(offset+30)),cy=Math.round(p.y+dy*(offset+17));
+     if(Math.hypot(cx-p.x,cy-p.y)>(mobile?95:132))continue;
+     const left=cx-28,right=cx+28,top=cy-22,bottom=cy+22;
      if(left<bounds.left||right>bounds.right||top<bounds.top||bottom>bounds.bottom)continue;
      if(boxes.some(b=>b.left<right&&b.right>left&&b.top<bottom&&b.bottom>top))continue;
      if(visible.some(q=>q.x+q.r>left&&q.x-q.r<right&&q.y+q.r>top&&q.y-q.r<bottom))continue;
+     // Never draw a leader through another magnitude badge or through a
+     // different prominent epicenter. The end of a line is hidden by its label.
+     const x=cx-p.x,y=cy-p.y,d=x*x+y*y;
+     const crosses=(a,b,r)=>{
+       const u=((a-p.x)*x+(b-p.y)*y)/d;
+       return u>0&&u<1&&(a-p.x-u*x)**2+(b-p.y-u*y)**2<r*r;
+     };
+     if(placed.some(q=>crosses(q.cx,q.cy,29))||
+        visible.some(q=>q!==p&&q.space>.5&&crosses(q.x,q.y,Math.min(8,q.r*.46))))continue;
      placed.push({...p,event,cx,cy});
      boxes.push({left,right,top,bottom});
      break;
@@ -92,10 +144,16 @@ export class SurfaceMarkers{
    (this.view??=camera.matrixWorld.clone()).copy(camera.matrixWorld);
    (this.projection??=camera.projectionMatrix.clone()).copy(camera.projectionMatrix);
    const visible=surfaceLayout(points,camera,width,height);
+   e.orbitalScale=surfaceScale(camera,height);
    if(!show){this.root.hidden=true;return;}
    const bounds={...e.labelBounds};
-   bounds.top+=e.mobile?48:12;bounds.bottom-=e.mobile?26:6;
+   bounds.top+=e.mobile?7:12;bounds.bottom-=e.mobile?4:6;
    const obstacles=[],point=camera.position.clone();
+   if(e.mobile){
+     const box=e.coordinates?.parentElement;
+     if(box?.offsetWidth)obstacles.push({left:box.offsetLeft,right:box.offsetLeft+box.offsetWidth,
+       top:box.offsetTop,bottom:box.offsetTop+box.offsetHeight});
+   }
    if(filtered)bounds.top=Math.max(bounds.top,118);
    for(const positions of volcanoes)for(let i=0;i<positions.count;i++){
      point.fromBufferAttribute(positions,i);
@@ -107,7 +165,9 @@ export class SurfaceMarkers{
    if(e.labelsEnabled&&e.plates.visible)for(const {p} of e.labelPoints){
      if(p.dot(camera.position)<=1.32)continue;
      const v=p.clone().project(camera),x=(1+v.x)*width/2,y=(1-v.y)*height/2;
-     obstacles.push({left:x-59,right:x+59,top:y-15,bottom:y+15});
+     if(x<bounds.left+52||x>bounds.right-52||y<bounds.top+12||y>bounds.bottom-12)continue;
+     const halfWidth=e.mobile?46:59,halfHeight=e.mobile?9:14;
+     obstacles.push({left:x-halfWidth,right:x+halfWidth,top:y-halfHeight,bottom:y+halfHeight});
    }
    const placements=placeMagnitudes(visible,points.userData.events,bounds,obstacles,e.mobile);
    this.root.hidden=!placements.length;
@@ -126,6 +186,7 @@ export class SurfaceMarkers{
      if(button.event!==event){
        button.event=event;
        button.lastChild.textContent='M'+event.mag.toFixed(1);
+       button.toggleAttribute('data-deep',event.depth>300);
        const title=button.lastChild.textContent+' · '+event.place+' · '+event.depth.toFixed(1)+' km deep';
        button.title=title;button.setAttribute('aria-label','Inspect '+title);
      }

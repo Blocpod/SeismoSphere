@@ -1,5 +1,6 @@
 import {eventKeys,markerMode} from './event-colors.js';
-import {SurfaceMarkers} from './surface-markers.js';
+import {setupEventPreview} from './event-preview.js';
+import {SurfaceMarkers,eventDestinations} from './surface-markers.js';
 export function setupWorkbench(earth){
   const toolbar=document.querySelector('.globe-toolbar');if(!earth){toolbar.querySelectorAll('button').forEach(b=>b.disabled=true);return;}
   const groups={layers:[['Earth & observations',['event-depth-toggle','twilight-toggle','sunlight-toggle','clouds-toggle','relief-open','plates-toggle','plate-labels-toggle','slabs-toggle','slab-surfaces-open','lithosphere-open','section-toggle','faults-open','cratons-open','gnss-open','instruments-open','mechanisms-open','volcanoes-open','volcano-activity-open','weekly-volcanoes-open','nasa-volcanoes-open']],['Calculated stress',['stress-open']],['Experimental hypotheses',['paths-toggle','field-toggle','watches-toggle','field-inspect']]],tools:[['Explore',['routes-open','pacific-view','orbit-toggle','sound-toggle','sound-settings','flight-open','spatial-view-open']],['Inspect & export',['section-tools','figure-open','recording-open']]]};
@@ -20,6 +21,29 @@ export function setupWorkbench(earth){
   sunlight.onclick=()=>light(earth.followTime?'studio':'utc');
   clouds.onclick=()=>{earth.cloudsEnabled=earth.cloudsEnabled===false;earth.syncPresentation();sync();};
   toolbar.append(twilight,sunlight,clouds);
+  if(earth.canUseUltra){
+    const quality=document.createElement('button');
+    quality.id='ultra-toggle';quality.innerHTML='&#9672; <span>8K Earth</span>';
+    groups.layers[0][1].splice(groups.layers[0][1].indexOf('clouds-toggle')+1,0,quality.id);
+    toolbar.append(quality);
+    const refresh=earth.onMapQuality=()=>{
+      const note=earth.mapWarning||(earth.loadingMaps?'Loading maps…':
+        'Use 8K night lights and static clouds alongside the 8K day map. Turn off to save graphics memory.');
+      descriptions[quality.id]=note;
+      const label=document.getElementById(quality.id+'-description');
+      if(label)label.textContent=note;
+      quality.disabled=earth.loadingMaps;
+      quality.classList.toggle('active',!!earth.ultra);
+      quality.setAttribute('aria-pressed',String(!!earth.ultra));
+    };
+    quality.onclick=async()=>{
+      const task=earth.setUltra(!earth.ultra);
+      refresh();
+      await task;
+      if(!earth.mapWarning)try{localStorage.setItem('seismosphere-ultra',earth.ultra?'on':'off');}catch{}
+    };
+    refresh();
+  }
   const depth=document.createElement('button');
   depth.id='event-depth-toggle';
   depth.innerHTML='◉ <span>Color by depth</span>';
@@ -31,6 +55,7 @@ export function setupWorkbench(earth){
   };
   toolbar.append(depth);
   const markers=earth.surfaceMarkers=new SurfaceMarkers(earth);
+  setupEventPreview(earth);
   const magnitudes=document.createElement('button');
   magnitudes.id='magnitude-labels-toggle';
   magnitudes.innerHTML='M <span>Magnitude labels</span>';
@@ -56,7 +81,7 @@ export function setupWorkbench(earth){
   for(const [name,sections]of Object.entries(groups)){
     const button=document.createElement('button');button.id=name+'-open';button.setAttribute('popovertarget',name+'-panel');button.setAttribute('aria-label',name==='layers'?'Earth layers':'Earth tools');button.innerHTML=`<svg class="orbit-icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-${name}"/></svg> <span>${name==='layers'?'Layers':'Tools'}</span>`;
     const panel=document.createElement('section');panel.id=name+'-panel';panel.className='workbench-panel';panel.setAttribute('popover','auto');panel.setAttribute('aria-labelledby',name+'-heading');panel.innerHTML=`<header class="workbench-heading"><div><span class="eyebrow">YOUR EARTH WORKSPACE</span><h2 id="${name}-heading">${name==='layers'?'Layers & sources':'Explore & export'}</h2></div><button class="icon-btn" aria-label="Close ${name}" popovertarget="${name}-panel" popovertargetaction="hide">×</button></header><div class="workbench-body"></div>`;
-    const body=panel.querySelector('.workbench-body');for(const [title,ids]of sections){const section=document.createElement('section');section.className='workbench-section';const heading=document.createElement('h3');heading.textContent=title;section.append(heading);const grid=document.createElement('div');grid.className='workbench-grid';section.append(grid);for(const id of ids){const control=controls.get(id);if(!control)continue;const row=document.createElement('div');row.className='workbench-control';const note=document.createElement('small');note.id=id+'-description';note.textContent=descriptions[id];control.setAttribute('aria-describedby',note.id);control.classList.add('workbench-action');if(!['event-depth-toggle','magnitude-labels-toggle','twilight-toggle','sunlight-toggle','clouds-toggle','plates-toggle','plate-labels-toggle','slabs-toggle','section-toggle','paths-toggle','path-network-toggle','field-toggle','watches-toggle','orbit-toggle','sound-toggle'].includes(id))control.dataset.workbenchClose='true';row.append(control,note);grid.append(row);}body.append(section);}
+    const body=panel.querySelector('.workbench-body');for(const [title,ids]of sections){const section=document.createElement('section');section.className='workbench-section';const heading=document.createElement('h3');heading.textContent=title;section.append(heading);const grid=document.createElement('div');grid.className='workbench-grid';section.append(grid);for(const id of ids){const control=controls.get(id);if(!control)continue;const row=document.createElement('div');row.className='workbench-control';const note=document.createElement('small');note.id=id+'-description';note.textContent=descriptions[id];control.setAttribute('aria-describedby',note.id);control.classList.add('workbench-action');if(!['event-depth-toggle','magnitude-labels-toggle','twilight-toggle','sunlight-toggle','clouds-toggle','ultra-toggle','plates-toggle','plate-labels-toggle','slabs-toggle','section-toggle','paths-toggle','path-network-toggle','field-toggle','watches-toggle','orbit-toggle','sound-toggle'].includes(id))control.dataset.workbenchClose='true';row.append(control,note);grid.append(row);}body.append(section);}
     // Give a modal opened from this panel a visible return target, including Safari's mouse-focus behavior.
     panel.addEventListener('click',e=>{if(e.target.closest('[data-workbench-close]')&&panel.matches(':popover-open')){panel.hidePopover();button.focus({preventScroll:true});}},true);
     panel.addEventListener('beforetoggle',e=>{if(e.newState==='open'){sync();position(panel,button);}});panel.addEventListener('toggle',()=>button.classList.toggle('active',panel.matches(':popover-open')));
@@ -71,13 +96,14 @@ export function setupWorkbench(earth){
     <dl>
       <dt class="event-key-label"></dt><dd class="event-key-bands"></dd>
       <dt>◇ Other event</dt><dd>Non-earthquake or unknown catalog type</dd>
+      <dt>Deep earthquake</dt><dd>Violet brackets and a violet underline on magnitude labels mark earthquakes deeper than 300 km on the cinematic globe. Choose Fly to → Deepest to inspect one in 3D.</dd>
       <dt>Depth shell</dt><dd>The blue grid marks the center depth. Bright events fall within the chosen range. Lines connect events deeper than 300 km to the reference surface. Next visits matching events in descending magnitude. The shell hides when exaggeration reaches the core clamp.</dd>
       <dt><i class="ring"></i> Model watch</dt><dd>Overlapping targets appear fainter in cinematic view. Tap an amber area or earthquake to compare watches covering that point, nearest center first. Spatial overlap alone does not establish a hit.</dd>
       <dt>◎ Watch source</dt><dd>A gold rim around an earthquake links it to a displayed model watch. Select the earthquake and choose a linked target to trace its path.</dd>
       <dt>Plate boundaries</dt><dd>Pink traces mark PB2002 boundaries tagged as subduction. Blue traces show the remaining boundaries. Both are static reference geometry. Ocean shading uses the NOAA ETOPO 2022 seafloor grid when available.</dd>
       <dt>Model paths</dt><dd>Arrows follow the saved route or converge on its midpoint from both ends. Diamonds mark waypoints. Select a line to inspect the hypothesis. Animation speed is illustrative.</dd>
       <dt>Model intensity contours</dt><dd>In Contours and Scientific views, lines mark 0.25, 0.50 and 0.75 on the unitless watch field. Nearby watches can overlap.</dd>
-      <dt>△ Volcano</dt><dd>Peach marks a reference volcano. USGS status markers use aviation colors. Teal marks a Smithsonian activity report.</dd>
+      <dt>△ Volcano</dt><dd>Peach marks a reference volcano. USGS status markers use aviation colors. Teal marks a Smithsonian activity report and violet marks a NASA EONET location.</dd>
     </dl>
     <p>Size shows relative magnitude. A brief pulse marks a new catalog observation or replay arrival. Rings show location, independent of shaking distance. Color uses the reported value before rounding.</p>`;
   panels.layers.panel.querySelector('.workbench-body').prepend(key);
@@ -136,7 +162,7 @@ export function setupWorkbench(earth){
   // Camera presets only move the viewpoint. Keep the active cutoff, filters and overlays.
   const camera=document.createElement('select');
   camera.id='camera-destination';
-  camera.setAttribute('aria-label','Fly to a region or tectonic plate');
+  camera.setAttribute('aria-label','Fly to a region, tectonic plate or earthquake');
   camera.add(new Option('Fly to…',''));
   const destinations=[];
   function addViews(label,views){
@@ -167,7 +193,32 @@ export function setupWorkbench(earth){
   addViews('Tectonic plates',earth.labelPoints.map(({el,lat,lon})=>({
     name:el.textContent.toLowerCase().replace(/\b\w/g,c=>c.toUpperCase()),lat,lon,global:true
   })));
+  const quakes=document.createElement('optgroup');
+  quakes.label='Inspect filtered earthquakes';
+  camera.insertBefore(quakes,camera.querySelector('optgroup'));
+  for(const field of ['strongest','deepest','newest'])quakes.append(new Option(field,field));
+  earth.updateDestinations=()=>{
+    const picks=eventDestinations(earth.events);
+    const section=earth.geology?.section||earth.geology?.curvedPath;
+    quakes.disabled=!!section||!!earth.spatialLayer?.active||!picks.strongest;
+    for(const option of quakes.children){
+      const key=option.value,event=picks[key];
+      const label=key[0].toUpperCase()+key.slice(1);
+      const value=event&&(key==='deepest'?Math.round(event.depth)+' km':key==='strongest'?'M'+event.mag.toFixed(1):
+        new Date(event.time).toISOString().slice(11,16)+' UTC');
+      const title=event?label+' · '+value+' · '+event.place:label;
+      if(option.text!==title)option.text=title;
+    }
+  };
+  earth.updateDestinations();
+  camera.addEventListener('focus',earth.updateDestinations);
   camera.onchange=()=>{
+    if(camera.selectedOptions[0]?.parentElement===quakes){
+      const event=eventDestinations(earth.events)[camera.value];
+      camera.value='';
+      if(event&&!earth.geology?.section&&!earth.geology?.curvedPath&&!earth.spatialLayer?.active)earth.onSelect(event);
+      return;
+    }
     const view=destinations[camera.value];
     if(!view)return;
     earth.focus(view,view.global?earth.baseDistance:1+(earth.baseDistance-1)*0.46,false,{regional:true});
