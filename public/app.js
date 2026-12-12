@@ -570,6 +570,13 @@ function selectEvent(e,pointIds=[]){
  ${earth&&e.type==='earthquake'&&e.depth>=0&&e.depth<=800&&!state.future&&deviceRole!=='viewer'?'<button class="secondary full" id="event-rays">Trace seismic rays in 3D ↗</button>':''}
  ${earth?.geology?`<section id="event-section">
   <div class="section-heading"><h3>Cross-section</h3><button data-bearing="90" aria-label="West to east">W–E</button><button data-bearing="0" aria-label="South to north">S–N</button></div>
+  <button type="button" class="section-turn secondary full" aria-expanded="false" aria-controls="section-orientation">Rotate profile on Earth</button>
+  <div id="section-orientation" hidden>
+    <small>Tap Earth to aim from the epicenter</small>
+    <label>Direction<input type="range" min="0" max="359" value="90" aria-label="Profile bearing clockwise from north"><output>90°</output></label>
+    <label>Width ±<input type="range" min="10" max="500" value="100" step="10" aria-label="Profile half-width in kilometers"><output>100 km</output></label>
+    <div><span>Start</span><span>End</span><button type="button">Fit area</button></div>
+  </div>
   <div class="section-plot"></div>
   <div class="section-scale"><button type="button" data-depth-range hidden>Full depth</button><span></span></div>
   <details class="section-sources"><summary>Profile data &amp; scale</summary><p class="section-description"></p></details>

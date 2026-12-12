@@ -2,8 +2,16 @@ import {sectionRelief,paintRelief,crustBands} from './section-relief.js';
 import {eventColor} from './event-colors.js';
 import {makeSection,sectionCoordinates,sectionSlabs} from './section-geometry.js';
 
-export function eventSection(event,events,bearing,features){
-  const frame=makeSection({lat:event.lat,lon:event.lon,bearing,lengthKm:1600,halfWidthKm:100});
+// Initial great-circle course, including when a pick crosses the date line.
+export function profileBearing(origin,target){
+  const rad=Math.PI/180,a=origin.lat*rad,b=target.lat*rad,d=(target.lon-origin.lon)*rad;
+  const east=Math.sin(d)*Math.cos(b);
+  const north=Math.cos(a)*Math.sin(b)-Math.sin(a)*Math.cos(b)*Math.cos(d);
+  return Math.hypot(east,north)<1e-10?null:(Math.round(Math.atan2(east,north)/rad)+360)%360;
+}
+
+export function eventSection(event,events,bearing,features,halfWidthKm=100){
+  const frame=makeSection({lat:event.lat,lon:event.lon,bearing,lengthKm:1600,halfWidthKm});
   const points=[];
   for(const row of events){
     const {inside,alongKm}=sectionCoordinates(row,frame);
@@ -28,7 +36,9 @@ export function drawEventSection({points,slabs,frame},selected,{samples=[],shall
   const paths=slabs.map(({depth,a,b})=>`M${fmt(x(a.alongKm))} ${fmt(y(depth))}H${fmt(x(b.alongKm))}`).join('');
   const dots=points.map(({row,alongKm},i)=>row.id===selected.id||row.depth>high||row.depth<low?'':`<circle data-neighbor="${i}" cx="${fmt(x(alongKm))}" cy="${fmt(y(row.depth))}" r="${Math.max(2,Math.min(6,2.5*10**((row.mag-4)*.14)))}" fill="${eventColor(row,'depth')}"/>`).join('');
   const d=y(selected.depth),label=selected.depth.toFixed(1)+' km',color=eventColor(selected,'depth');
-  const bearing=frame.bearing===90?'west to east':'south to north';
+  const axis=frame.bearing,back=(axis+180)%360;
+  const direction=deg=>['N','NE','E','SE','S','SW','W','NW'][Math.round(deg/45)%8];
+  const bearing=axis===90?'west to east':axis===0?'south to north':back+'° to '+axis+'°';
   const count=detail?points.filter(p=>p.row.depth>=low&&p.row.depth<=high).length+' of '+points.length:points.length;
   const above=d>128,callout=d+(above?-26:26);
   return `<svg viewBox="0 0 328 222" data-low="${low}" data-high="${high}" role="img" aria-label="Cross-section from ${bearing}. Selected catalog depth ${label}. Depth range ${low} to ${high} km. Filtered observations in range, ${count}.">
@@ -46,8 +56,8 @@ export function drawEventSection({points,slabs,frame},selected,{samples=[],shall
       <path d="${paths}" stroke="#68cafa" stroke-width="2.2" stroke-linecap="round" opacity=".92"/>
     </g>
     <g text-anchor="end" class="depth-grid">${ticks.join('')}</g>
-    <g class="profile-axis"><text x="12" y="20">${frame.bearing===90?'W':'S'} −800</text>
-    <text x="316" y="20" text-anchor="end">+800 ${frame.bearing===90?'E':'N'}</text>
+    <g class="profile-axis"><text x="12" y="20">${direction(back)} −800</text>
+    <text x="316" y="20" text-anchor="end">+800 ${direction(axis)}</text>
     <text x="169" y="20" text-anchor="middle">Epicenter</text></g>
     <path d="M169 25V${d}" stroke="${color}" stroke-width="5" opacity=".23"/>
     <path d="M169 25V${d}" stroke="#edfcff" stroke-dasharray="2 3"/>
@@ -71,7 +81,39 @@ export function setupEventSection(event,earth,selectEvent){
   const root=document.querySelector('#event-section');
   if(!root||!earth?.geology)return;
   const geology=earth.geology;
-  let bearing=90,section;
+  let bearing=90,halfWidthKm=100,section,timer;
+  const panel=root.closest('#selection'),turn=root.querySelector('.section-turn');
+  const controls=root.querySelector('#section-orientation');
+  const [direction,width]=controls.querySelectorAll('input');
+  const [start,end]=controls.querySelectorAll('span');
+  const fit=controls.querySelector('button');
+  const heading=panel.querySelector('.selection-header span'),title=heading.textContent;
+  function previewCount(){
+    if(!controls.hidden)heading.textContent=bearing+'° · ±'+halfWidthKm+' km · '+section.points.length+' in corridor';
+  }
+  root.endGuide=()=>{
+    heading.textContent=title;
+    controls.hidden=true;
+    turn.setAttribute('aria-expanded','false');
+    turn.textContent='Rotate profile on Earth · '+bearing+'°';
+  };
+  const preview=()=>!controls.hidden&&!panel.hidden&&!geology.section&&!geology.curvedPath;
+  const key=()=>bearing+'/'+halfWidthKm;
+  function aim(target){
+    const course=profileBearing(event,target);
+    if(course===null)return;
+    direction.value=course;
+    direction.oninput();
+  }
+  // Closing the inspector hides it without discarding the selected event.
+  const observer=new MutationObserver(()=>{
+    if(!root.isConnected||panel.hidden){
+      clearTimeout(timer);
+      if(geology.previewOwner===root)geology.clearPreview();
+      observer.disconnect();
+    }
+  });
+  observer.observe(panel,{childList:true,attributes:true,attributeFilter:['hidden']});
   const cache=new Map();
   const graph=root.querySelector('.section-plot'),status=root.querySelector('.section-description');
   const nearby=root.querySelector('select');
@@ -93,19 +135,21 @@ export function setupEventSection(event,earth,selectEvent){
       entry.profile=await response.json();
       entry.samples=entry.profile.samples;
     }catch{entry.samples=[];}
-    if(root.isConnected&&axis===bearing)draw();
+    if(root.isConnected&&!panel.hidden&&cache.get(key())===entry)draw();
     return entry.profile;
   }
   function draw(){
     if(!root.isConnected)return;
     const features=geology.slabsEnabled?geology.features:null;
-    const saved=cache.get(bearing)??{};
+    clearTimeout(timer);
+    const saved=cache.get(key())??{};
     const cached=saved.slabs&&saved.features===features;
-    section=eventSection(event,earth.events,bearing,cached?null:features);
+    section=eventSection(event,earth.events,bearing,cached?null:features,halfWidthKm);
     if(cached)section.slabs=saved.slabs;
     else Object.assign(saved,{features,slabs:section.slabs});
-    if(!cache.has(bearing)){
-      cache.set(bearing,saved);
+    if(!cache.has(key())){
+      if(cache.size>=6)cache.delete(cache.keys().next().value);
+      cache.set(key(),saved);
       saved.pending=loadProfile(saved,section.frame);
     }
     if(!saved.canvas&&earth.relief?.grid){
@@ -114,6 +158,7 @@ export function setupEventSection(event,earth,selectEvent){
       paintRelief(canvas,sectionRelief(section.frame,earth.relief.grid));
       saved.canvas=canvas;
     }
+    previewCount();
     graph.innerHTML=drawEventSection(section,event,{samples:saved.samples,shallow});
     if(saved.canvas)graph.prepend(saved.canvas);
     const scrub=document.querySelector('#probe-depth');
@@ -123,7 +168,7 @@ export function setupEventSection(event,earth,selectEvent){
     caption.textContent=center?'Moho at center · '+center.layers[8].topDepthKm.toFixed(1)+' km':
       samples?'Crust data unavailable':'Loading crust…';
     const regions=[...new Set(section.slabs.map(s=>s.region).filter(Boolean))];
-    status.textContent='Events within 100 km of either side. The depth axis is linear and independent of globe exaggeration. '+
+    status.textContent='Events within '+halfWidthKm+' km of either side. The depth axis is linear and independent of globe exaggeration. '+
       (saved.canvas?'The top shows shaded ETOPO relief with exaggerated height on a separate scale. ':'')+
       (center?'Colored bands show static CRUST1.0 one-degree averages sampled every 50 km. Moho is the model crust–mantle boundary below sea level. ':'')+
       'Background shading is decorative. '+(section.slabs.length?
@@ -139,10 +184,54 @@ export function setupEventSection(event,earth,selectEvent){
     nearby.hidden=nearby.options.length===1;
     root.querySelectorAll('[data-bearing]').forEach(button=>button.setAttribute('aria-pressed',String(Number(button.dataset.bearing)===bearing)));
   }
-  root.querySelectorAll('[data-bearing]').forEach(button=>button.onclick=()=>{bearing=Number(button.dataset.bearing);draw();});
+  function point(fitArea=false){
+    direction.value=bearing;width.value=halfWidthKm;
+    turn.textContent=controls.hidden?'Rotate profile on Earth · '+bearing+'°':'Hide profile guide';
+    direction.nextElementSibling.textContent=bearing+'°';
+    direction.setAttribute('aria-valuetext',bearing+' degrees clockwise from north');
+    width.nextElementSibling.textContent=halfWidthKm+' km';
+    width.setAttribute('aria-valuetext',halfWidthKm+' kilometers each side');
+    start.textContent=(bearing+180)%360+'°';end.textContent=bearing+'°';
+    if(preview()){
+      geology.previewOwner=root;
+      geology.previewPick=aim;
+      geology.previewProfile(section.frame,fitArea);
+      previewCount();
+    }else geology.clearPreview();
+  }
+  turn.onclick=()=>{
+    controls.hidden=!controls.hidden;
+    turn.setAttribute('aria-expanded',String(!controls.hidden));
+    if(!controls.hidden){
+      if(geology.section)geology.exitCutaway();
+      if(geology.curvedPath)geology.clearCurvedSection(true);
+    }
+    draw();point(true);
+    if(!controls.hidden)controls.scrollIntoView({block:earth.mobile?'start':'nearest'});
+    else if(earth.xray&&event.depth>300)earth.focusDepth(event);
+  };
+  fit.onclick=()=>point(true);
+  direction.oninput=width.oninput=()=>{
+    bearing=direction.valueAsNumber;halfWidthKm=width.valueAsNumber;
+    // Rotate immediately. Avoid reprojecting the entire Slab2 catalog and
+    // requesting crust columns for every intermediate slider position.
+    clearTimeout(timer);
+    section=eventSection(event,earth.events,bearing,null,halfWidthKm);
+    point();
+    graph.innerHTML=drawEventSection(section,event,{shallow});
+    const scrub=document.querySelector('#probe-depth');
+    if(scrub&&!scrub.parentElement.hidden)root.showProbe(scrub.valueAsNumber);
+    root.querySelectorAll('[data-bearing]').forEach(button=>button.setAttribute('aria-pressed',String(Number(button.dataset.bearing)===bearing)));
+    nearby.hidden=true;caption.textContent='Updating geology…';
+    status.textContent='Updating corridor and reference layers…';
+    timer=setTimeout(draw,180);
+  };
+  root.querySelectorAll('[data-bearing]').forEach(button=>button.onclick=()=>{bearing=Number(button.dataset.bearing);draw();point();});
   nearby.onchange=()=>{if(nearby.value!=='')selectEvent(section.points[Number(nearby.value)].row);};
   graph.onclick=e=>{const i=e.target.dataset.neighbor;if(i!==undefined)selectEvent(section.points[Number(i)].row);};
   root.querySelector('.open-cutaway').onclick=()=>{
+    if(!cache.has(key()))draw();
+    clearTimeout(timer);
     const {frame}=section;
     // A slow contour download may outlive the inspector. Only this exact
     // section can inherit the pending overlay when its data arrives.
@@ -152,7 +241,7 @@ export function setupEventSection(event,earth,selectEvent){
     geology.setSection(true,event);
     earth.selectEvent(event);
     geology.focusProfile();
-    void geology.showCrustProfile(cache.get(bearing).pending);
+    void geology.showCrustProfile(cache.get(key()).pending);
     if(pending){
       const active=geology.frame;
       pending.then(()=>{

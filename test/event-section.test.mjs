@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {drawEventSection,eventSection} from '../public/event-section.js';
+import {drawEventSection,eventSection,profileBearing} from '../public/event-section.js';
 import {SECTION_EARTH_KM as R,sectionVector,sectionCoordinates} from '../public/section-geometry.js';
 import {sectionLocation,sectionRelief,crustBands} from '../public/section-relief.js';
 
@@ -75,4 +75,31 @@ test('crust colors respect measured boundaries and do not bridge absent strata',
  const bands=crustBands(samples,x=>x+50,y=>y*2);
  assert.match(bands,/M0 -4H25V8H0ZM75 -4H100V8H75Z/);
  assert.equal(crustBands([],x=>x,y=>y),'');
+});
+
+test('profile aiming follows great circles at the date line and near the poles',()=>{
+ for(const origin of [focus,{lat:89.5,lon:-179.98},{lat:-88,lon:175}]){
+   for(const bearing of [0,35,90,149,180,233,359]){
+     const {frame}=eventSection(origin,[],bearing,null,80);
+     assert.equal(profileBearing(origin,frame.end),bearing);
+     assert.equal(profileBearing(origin,frame.start),(bearing+180)%360);
+   }
+ }
+ assert.equal(profileBearing(focus,focus),null);
+ assert.equal(profileBearing(focus,{lat:0,lon:-.2}),null);
+});
+
+test('oblique profile width controls both catalog membership and contour clipping',()=>{
+ const {frame}=eventSection(focus,[],35,null,80);
+ const point=(id,offset)=>({...focus,id,...sectionLocation(frame,400,offset)});
+ const a=point('inside',80),b=point('outside',80.1),c=point('opposite',-80.1);
+ const contour=[{properties:{depth:345},geometry:{type:'LineString',coordinates:[b,c].map(p=>[p.lon,p.lat])}}];
+ const result=eventSection(focus,[focus,a,b,c],35,contour,80);
+ assert.deepEqual(result.points.map(p=>p.row.id),['hypo','inside']);
+ assert.equal(result.slabs.length,1);
+ assert.ok(Math.abs(result.slabs[0].a.crossKm-80)<1e-7);
+ assert.ok(Math.abs(result.slabs[0].b.crossKm+80)<1e-7);
+ const svg=drawEventSection(result,focus);
+ assert.match(svg,/SW −800/);assert.match(svg,/\+800 NE/);assert.match(svg,/215° to 35°/);
+ assert.throws(()=>eventSection(focus,[],35,null,501));
 });

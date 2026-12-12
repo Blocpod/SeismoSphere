@@ -136,6 +136,98 @@ export class Geology {
     }
     document.querySelector('#view-label').textContent=this.section?'GEOLOGICAL SECTION':this.earth.xray?'SUBSURFACE · X-RAY':'ORBITAL VIEW';
   }
+  clearPreview(){
+    if(!this.preview)return;
+    const e=this.earth;
+    e.clear(this.preview);
+    this.preview.removeFromParent();
+    this.previewOwner?.endGuide?.();
+    this.preview=this.previewOwner=this.previewFrame=this.previewPick=null;
+    if(e.depthFrame?.guide){
+      e.targetCamera=null;e.cameraMove=null;
+      e.resetDepthFrame();
+    }
+    e.needsFrame=true;
+  }
+  previewProfile(frame,refit=false){
+    const e=this.earth;
+    this.previewFrame=frame;
+    // A spherical strip with constant cross-track width. Follow the same
+    // great circle and normal as the profile membership and cutaway.
+    const rows=8,cols=64,stride=cols+1;
+    if(!this.preview){
+      const group=this.preview=new THREE.Group();
+      e.scene.add(group);
+      const mesh=new THREE.BufferGeometry(),triangles=[];
+      mesh.setAttribute('position',new THREE.BufferAttribute(new Float32Array((rows+1)*stride*3),3));
+      for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
+        const p=j*stride+i;
+        triangles.push(p,p+1,p+stride,p+1,p+stride,p+stride+1);
+      }
+      mesh.setIndex(triangles);
+      const surface=new THREE.Mesh(mesh,new THREE.MeshBasicMaterial({
+        color:0x50f0ee,side:THREE.DoubleSide,transparent:true,opacity:.18,depthWrite:false,forceSinglePass:true
+      }));
+      surface.renderOrder=3;group.add(surface);
+      // Keep the same GPU buffers while dragging the profile.
+      const trace=(paths,color,alpha)=>{
+        const ribbon=e.ribbon(paths.map(path=>path.map(()=>new THREE.Vector3())),color,alpha);
+        ribbon.userData.paths=paths;ribbon.renderOrder=4;
+        group.add(ribbon);
+      };
+      const across=i=>Array.from({length:rows+1},(_,j)=>j*stride+i);
+      const along=j=>Array.from({length:stride},(_,i)=>j*stride+i);
+      trace([along(0),along(rows)],0x57fffa,.96);
+      trace([along(rows/2)],0xf0ffff,1);
+      trace([across(0)],0x64ffbe,1);
+      trace([across(cols),[cols-3+stride*2,cols+stride*4,cols-3+stride*6]],0xffba5c,1);
+    }
+    const [surface,...lines]=this.preview.children;
+    const points=surface.geometry.attributes.position;
+    const n=new THREE.Vector3().fromArray(frame.normal),v=new THREE.Vector3();
+    for(let i=0;i<=cols;i++){
+      const axis=new THREE.Vector3().fromArray(sectionVector(frame.lengthKm*(i/cols-.5),0,frame));
+      for(let j=0;j<=rows;j++){
+        const t=(j*2/rows-1)*frame.halfWidthKm/R;
+        v.copy(axis).multiplyScalar(Math.cos(t)).addScaledVector(n,Math.sin(t)).multiplyScalar(1.004);
+        e.relief?.liftVector(v);
+        points.setXYZ(j*stride+i,v.x,v.y,v.z);
+      }
+    }
+    points.needsUpdate=true;surface.geometry.computeBoundingSphere();
+    const prev=new THREE.Vector3(),next=new THREE.Vector3();
+    for(const mesh of lines){
+      const {position,along}=mesh.geometry.attributes;
+      let index=0;
+      for(const path of mesh.userData.paths)for(let i=0;i<path.length;i++){
+        next.fromBufferAttribute(points,path[Math.min(path.length-1,i+1)]);
+        next.sub(prev.fromBufferAttribute(points,path[Math.max(0,i-1)])).normalize();
+        for(let j=0;j<2;j++,index++){
+          position.copyAt(index,points,path[i]);along.setXYZ(index,next.x,next.y,next.z);
+        }
+      }
+      position.needsUpdate=along.needsUpdate=true;
+      mesh.geometry.computeBoundingSphere();
+    }
+    if(refit)this.fitPreview();
+    e.needsFrame=true;
+  }
+  fitPreview(){
+    const e=this.earth,frame=this.previewFrame;
+    const {left,right,top,bottom}=e.labelBounds,view=e.container.getBoundingClientRect();
+    const card=this.previewOwner.closest('#selection').getBoundingClientRect();
+    let l=left,r=right,t=top,b=bottom;
+    if(card.top-view.top>(top+bottom)/2)b=Math.min(b,card.top-view.top);
+    else if(card.right-view.left<(left+right)/2)l=Math.max(l,card.right-view.left);
+    else if(card.left-view.left>(left+right)/2)r=Math.min(r,card.left-view.left);
+    const focal=e.container.clientHeight/(2*Math.tan(e.camera.fov*RAD/2));
+    const half=Math.max(48,Math.min(r-l,b-t)*.41);
+    // Fit the swept extent so turning the slider never moves the camera.
+    const span=Math.hypot(frame.lengthKm/2,500)/R;
+    const distance=Math.min(e.controls.maxDistance,Math.max(1.24,1.025+focal*span/half));
+    const depthFrame={guide:true,event:e.selected,shiftX:(left+right-l-r)/2,shiftY:(top+bottom-t-b)/2};
+    e.focus(frame,distance,false,{regional:true,depthFrame});
+  }
   focusProfile(close=true){
     if(!this.section)return;
     const e=this.earth,frame=this.frame;
@@ -182,6 +274,7 @@ export class Geology {
     if(event)earth.selectEvent(event,{autoDepth:false});
   }
   setSection(value,anchor){
+    this.clearPreview();
     const earth=this.earth;
     if(this.crustGroup){earth.clear(this.crustGroup);this.crustGroup.removeFromParent();this.crustGroup=null;}this.crustProfile=null;
     if(value){this.clearCurvedSection?.(true);earth.onExternalFocus?.();earth.spatialLayer?.clear();}

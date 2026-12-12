@@ -536,7 +536,17 @@ export class Earth {
     canvas.addEventListener('pointerup',e=>{
       const down=start;cancelPick();
       if(this.spatialView?.active||!down||down.id!==e.pointerId||Math.hypot(e.clientX-down.x,e.clientY-down.y)>6)return;
-      const rect=container.getBoundingClientRect();const pointer=new THREE.Vector2((e.clientX-rect.left)/rect.width*2-1,-(e.clientY-rect.top)/rect.height*2+1);this.raycaster.setFromCamera(pointer,this.camera);if(this.onSurfacePick){const p=this.relief?.enabled?this.raycaster.intersectObject(this.surface,true).find(h=>!this.geology?.section||!this.geology.planes.every(plane=>plane.distanceToPoint(h.point)<0))?.point:this.raycaster.ray.intersectSphere(new THREE.Sphere(new THREE.Vector3(),1),new THREE.Vector3());if(p)this.onSurfacePick({lat:Math.asin(p.y/p.length())/RAD,lon:Math.atan2(-p.z,p.x)/RAD});return;}
+      const rect=container.getBoundingClientRect();
+      const pointer=new THREE.Vector2((e.clientX-rect.left)/rect.width*2-1,-(e.clientY-rect.top)/rect.height*2+1);
+      this.raycaster.setFromCamera(pointer,this.camera);
+      const pickSurface=this.onSurfacePick??(this.geology?.preview?.visible&&this.geology.previewPick);
+      if(pickSurface){
+        const p=this.relief?.enabled?this.raycaster.intersectObject(this.surface,true)
+          .find(h=>!this.geology?.section||!this.geology.planes.every(plane=>plane.distanceToPoint(h.point)<0))?.point:
+          this.raycaster.ray.intersectSphere(new THREE.Sphere(new THREE.Vector3(),1),new THREE.Vector3());
+        if(p)pickSurface.call(this,{lat:Math.asin(p.y/p.length())/RAD,lon:Math.atan2(-p.z,p.x)/RAD});
+        return;
+      }
       if(this.stressLayer?.pick(e))return;
       const hit=this.nearestEarthquake(e,rect);
       if(this.pickVolcano(e,hit?.distance))return;
@@ -641,7 +651,8 @@ export class Earth {
     if(this.depthFrame){
       const {event,section}=this.depthFrame;
       this.depthFrame=null;
-      if(section&&this.geology?.section&&this.geology.frame===section)this.geology.focusProfile();
+      if(this.geology?.previewFrame&&this.geology.previewOwner?.isConnected)this.geology.fitPreview();
+      else if(section&&this.geology?.section&&this.geology.frame===section)this.geology.focusProfile();
       else if(this.xray&&event===this.selected)this.focusDepth(event);
     }
     this.scene?.traverse(child=>{
@@ -818,6 +829,7 @@ export class Earth {
   }
   clear(group,{retainLens=false}={}){
     if(group===this.selectionGroup){
+      this.geology?.clearPreview?.();
       if(!retainLens)this.resetDepthFrame();
       this.deepFocus=null;this.probeFraction=1;
       delete group.userData.reviewEvent;this.resolvedWatch=null;
@@ -1869,6 +1881,7 @@ export class Earth {
       if(local){regional.showPatch(false);this.relief.drapeOverlays();}
       if(mix)mix.value=0;
       this.capturing=true;
+      if(this.geology?.preview)this.geology.preview.visible=false;
       renderer.setRenderTarget(target);renderer.render(this.scene,camera);
       const pixels=new Uint8Array(width*height*4);
       renderer.readRenderTargetPixels(target,0,0,width,height,pixels);
@@ -1887,6 +1900,7 @@ export class Earth {
       if(local){regional.showPatch(true);this.relief.drapeOverlays();}
       if(mix)mix.value=previousMix;
       this.capturing=false;
+      if(this.geology?.preview)this.geology.preview.visible=!this.onRecordingFrame;
       for(const [material,size] of sizes)material.size=size;
       for(const [uniform,value] of scales)uniform.value=value;
       renderer.setRenderTarget(previous);target.dispose();
@@ -2057,10 +2071,10 @@ export class Earth {
     const distance=this.camera.position.length();
     // Track perspective during the approach and manual zoom. A fixed lens
     // shift at orbital distance would move the entire planet off screen.
-    const ratio=frame?1/(distance-frame.z)+frame.radius/(distance-frame.radius*frame.z):0;
+    const ratio=frame&&!frame.guide?1/(distance-frame.z)+frame.radius/(distance-frame.radius*frame.z):0;
     const departure=from?Math.min(1,(from.distance-1)/(distance-1)):0;
-    const x=THREE.MathUtils.lerp((from?.x??0)*departure,frame?frame.x*ratio:0,t);
-    const y=THREE.MathUtils.lerp((from?.y??0)*departure,frame?frame.y*ratio:0,t);
+    const x=THREE.MathUtils.lerp((from?.x??0)*departure,frame?.guide?frame.shiftX:frame?frame.x*ratio:0,t);
+    const y=THREE.MathUtils.lerp((from?.y??0)*departure,frame?.guide?frame.shiftY:frame?frame.y*ratio:0,t);
     const {fullWidth:w,fullHeight:h}=view;
     this.camera.setViewOffset(w,h,(w-left-right)/2+x,(h-top-bottom)/2+y,w,h);
     this.depthOffset=x||y?{x,y,distance}:null;
@@ -2315,6 +2329,7 @@ export class Earth {
     const spatial=this.spatialView?.active;
     if(!spatial){
       if(this.paused||this.lithosphere?.diving||this.raySectionOpen||this.terrainOpen)return;
+      if(this.geology?.preview)this.geology.preview.visible=!this.onRecordingFrame;
       this.corridors?.sync();
       this.flight?.tick(time);
       const dt=this.lastOrbitTick==null?1/60:Math.min(.1,Math.max(0,(time-this.lastOrbitTick)/1000));

@@ -6,6 +6,12 @@ The goal remains active. Do not describe this research build as the complete six
 
 ## Verified implementation
 
+### Interactive cross-section orientation
+
+**Rotate profile on Earth** uses an epicenter-centered great circle. The 1,600 km strip follows constant cross-track distances on the sphere. Its surface lift is for visibility. The profile, Slab2 clip, crust request, cutaway and section evidence share the same bearing and half-width. Surface taps choose a heading to the nearest degree. The start and end are always 800 km from the center. The temporary guide is excluded from publication imagery. Turning the guide updates the event count immediately, then refreshes the more expensive reference overlays after 180 ms of inactivity.
+
+Run `node scripts/event-profile-check.mjs --oblique` to exercise surface aiming, control changes, cached geometry, projected footprint, catalog membership and transfer into the fitted cutaway on Edge and mobile WebKit. The default check exercises the original 90° workflow. `test/event-section.test.mjs` covers polar and date-line bearings, coincident and antipodal picks, and width boundaries for catalog points and contour intersections.
+
 ### Local terrain lighting
 
 The cinematic local terrain shader samples the same ETOPO grid as the mesh. It approximates directional shadows with 28 samples out to about 67 mesh intervals and adds local shading from eight directions. Both respect the current cut and height multiplier. The half-precision elevation texture serves lighting only. The 100 m and 500 m contours follow unscaled elevations. Shadows are illustrative, including on exposed seafloor. Scientific mode keeps the unlit elevation colors and reduced motion leaves manual lighting controls available.

@@ -283,7 +283,11 @@ Open **Layers → Depth shell** to sweep the visible catalog in X-ray. The blue 
 
 ### From an epicenter to a 3D cross-section
 
-Select an event and open **Cross-section**. The chart spans 800 km on either side of the epicenter and includes visible catalog events within 100 km of the centerline. Choose **W–E** or **S–N** to turn the profile. For shallow events, switch between the upper 80 km and full depth. A neighboring dot or its entry in the list opens that observation.
+Select an event and open **Cross-section**. The chart spans 800 km on either side of the epicenter and defaults to visible catalog events within 100 km of the centerline. Choose **W–E** or **S–N** to turn the profile. For shallow events, switch between the upper 80 km and full depth. A neighboring dot or its entry in the list opens that observation.
+
+Choose **Rotate profile on Earth** to aim the section. Tap the globe to point the amber arrow from the epicenter toward a feature, or adjust **Direction** in one-degree steps clockwise from north. **Width ±** sets how far to each side the section includes earthquakes, from 10 to 500 km. The count above the controls includes the full depth range. **Fit area** recenters the guide. Choose **Hide profile guide** to resume picking events.
+
+![An oblique cross-section through a deep Fiji earthquake with a 35° bearing and an 80 km half-width](docs/images/oblique-preview.png)
 
 The shaded terrain strip uses the local ETOPO grid with exaggerated relief. The depth chart below uses a separate linear axis. Colored bands show CRUST1.0 columns from one-degree cells, sampled every 50 km. The center readout gives the model depth of the crust–mantle boundary. These static references remain separate from the catalog and forecast models.
 
