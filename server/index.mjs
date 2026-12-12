@@ -103,7 +103,7 @@ function analysisAt(asOf=Date.now(),mode='catalog-replay'){
   const strict=mode==='strict';
   const events=researchEvents({asOf,strict});
   const frozenWatches=store.ledger();
-  const key=hash({asOf:Math.floor(asOf/60000),mode,config,routeVersion:routes.version,last:feed.fetchedAt,count:events.length,ledgerCount:frozenWatches.length});
+  const key=hash({asOf,mode,config,routeVersion:routes.version,last:feed.fetchedAt,count:events.length,ledgerCount:frozenWatches.length});
   if(cache?.key===key)return cache.value;
   const value=generate(events,asOf,config,routes,boundaries);
   for(const swarm of value.swarms)swarm.assessment=assessSwarm(swarm,events,frozenWatches,routes,asOf);
