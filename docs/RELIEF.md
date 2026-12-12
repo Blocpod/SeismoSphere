@@ -98,14 +98,25 @@ The checked-in pin is `config/relief-source.json`; raw files live under ignored 
 
 Bilinear interpolation wraps longitude. Polar caps converge to the mean of the last retained latitude ring; these means are not observations at the poles. Heights are placed radially on a sphere of radius 6,371,008.8 m. There is no EGM2008-to-WGS84-ellipsoid conversion. Below-datum values are flattened to zero unless exposed. Positive displayed land lifts surface overlays; ocean markers remain projected above the reference datum. True hypocenter coordinates and depths are unchanged.
 
-The global mesh contains 525,825 vertices on desktop and 131,841 on mobile. Normals come from the displaced geometry; the decorative normal map is disabled. Cinematic relief adds a camera-following inspection light and moves decorative cloud/atmosphere shells outward to clear raised land. These are display choices, not solar or atmospheric measurements. Scientific mode remains unlit. The outer edge of each section's schematic crust face follows true-scale relief; its existing 35 km inner boundary is still schematic, not a measured local Moho.
+The standard global mesh contains 525,825 vertices on desktop and 131,841 on mobile. Normals come from the displaced geometry; the decorative normal map is disabled. Cinematic relief adds a camera-following inspection light and moves decorative cloud/atmosphere shells outward to clear raised land. These are display choices, not solar or atmospheric measurements. Scientific mode remains unlit. The outer edge of each section's schematic crust face follows true-scale relief; its existing 35 km inner boundary is still schematic, not a measured local Moho.
 
 Figures and recordings retain the source pin, actual and requested scales, below-datum setting, color mode, vertex count, lighting description and selected source sample. Changing relief settings ends a recording and preserves its original scene evidence. Static reference geometry may be viewed with historical catalogs, with its source date disclosed. The AI rejects a cutoff before source reception and withholds late responses after the user moves to an earlier cutoff.
 
 At the Tonga query −22°, −174°, the nearest retained cell is −21.975°, −174.075°, rounded to −7,823 m; the interpolated value is approximately −8,399 m. The extra reported decimal places do not imply survey precision. Actual local Qwen and subscription-backed Astra explain these separate values, the geoid, point sampling and display-only exaggeration without issuing model actions.
 
+## High-detail global displacement
+
+**Layers → Terrain & seafloor → High detail** loads a 12,960,000-byte global grid on demand. The setup script averages each 6 × 6 block of metre-rounded ETOPO 2022 60″ cells and rounds the mean to metres. The resulting 3600 × 1800 grid covers the entire globe. The worker checks the regional manifest and the global grid SHA-256 before building the surface. If validation fails, standard relief stays available. Run `node scripts/setup-regional-relief.mjs` to upgrade an older asset installation.
+
+| Display | Standard vertices | High-detail vertices | High-detail angular spacing |
+| --- | ---: | ---: | ---: |
+| Desktop | 525,825 | 2,100,225 | 10.55′ |
+| Phone | 131,841 | 525,825 | 21.09′ |
+
+Grid resolution and vertex spacing differ. The mesh samples the 6′ grid bilinearly. At close range, regional detail can replace a portion with a separate mesh from 1′ samples. The download is optional on both devices. The coordinate inspector, AI and global shading keep their 9′ reference. Figure metadata records the displacement source, both hashes, sampling method and mesh dimensions in `display.globalDisplacement`.
+
 ## Verification and limits
 
 `node --test` covers parser rejection, interpolation, poles, longitude wrapping, source/display separation and historical evidence guards. `scripts/relief-check.mjs` checks eight fresh Chrome/WebKit layouts, actual GPU surface pixels, source-derived vertex radii, unchanged hypocenters, exact overlay restoration, section scale, scientific capture and downloaded source/figure hashes. Its measured frame-interval medians were 16–17 ms on this machine; this is not physical-phone performance evidence. `scripts/relief-ai-check.mjs` exercises both real brains and invalid/mixed API context rejection. `scripts/relief-integration-check.mjs` covers raised-terrain station picking, numerical section edges, recording scene changes and delayed AI cutoff behavior.
 
-This static global grid can miss small islands, narrow trenches and individual peaks. It is not a local survey, tide model, crust-thickness model or stress input. Full-globe resolution and physical-device acceptance remain open. The existing Windows WebKit resize/compositing limitation also remains; fresh viewport checks do not establish real Safari rotation support.
+This static global grid can miss small islands, narrow trenches and individual peaks. It is not a local survey, tide model, crust-thickness model or stress input. Physical-device acceptance remains open. The existing Windows WebKit resize/compositing limitation also remains; fresh viewport checks do not establish real Safari rotation support.

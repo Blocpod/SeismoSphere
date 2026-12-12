@@ -101,7 +101,7 @@ export class RegionalRelief{
    const detail=regionalDetail(distance,e.watchInspection&&e.forecastGroup.visible,focal,e.baseDistance);
    if(!allowed||!detail||this.failed){
      if(this.current||this.target)this.release();
-     this.report(this.failed?'Regional grid unavailable. Using 9′ reference. Run node scripts/setup-regional-relief.mjs to restore detail.':
+     this.report(this.failed?'Regional grid unavailable. Using global relief. Run node scripts/setup-regional-relief.mjs to restore detail.':
        !this.checkbox.checked?'Regional detail off.':!allowed?'Regional shading paused in this view.':'Zoom in to load local 1′ terrain detail.');
      return;
    }

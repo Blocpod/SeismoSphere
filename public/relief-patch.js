@@ -3,12 +3,12 @@ import {RELIEF_RADIUS_M} from './relief-grid.js';
 // The patch replaces whole cells of the original indexed SphereGeometry.
 // Keep longitude continuous across the date line. The map wraps in the GPU.
 export function patchPlan(lat,lon,width){
- const step=360/width,half=width===1024?14:7,snap=width===1024?4:2;
+ const step=360/width,half=Math.round(width*14/1024),snap=Math.round(width/256);
  const x=Math.round((lon+180)/step/snap)*snap%width;
  const y=Math.round((90-lat)/step/snap)*snap;
  // Leave the pole fans intact. Their UVs do not follow the rectangular grid.
  const top=Math.max(1,Math.min(width/2-1-2*half,y-half));
- const left=x-half,side=half*2,sub=width===1024?21:24;
+ const left=x-half,side=half*2,sub=width===512?24:Math.round(21600/width);
  return {key:[width,x,top].join('/'),width,left,top,side,sub,west:left*step-180,north:90-top*step,
    span:side*step,segments:side*sub,spacing:step/sub};
 }
@@ -90,8 +90,9 @@ export function buildPatch(plan,region,bytes,base,scale,seafloor){
 // Sample the displayed triangle for point markers and label anchors.
 export function patchHeight(plan,positions,lat,lon){
  const x=((lon-plan.west+360)%360)/plan.spacing,y=(plan.north-lat)/plan.spacing,n=plan.segments;
- if(x>=n||y<0||y>=n)return null;
- const col=Math.floor(x),row=Math.floor(y),fx=x-col,fy=y-row;
+ const rows=plan.rows??n;
+ if(x>=n||y<0||y>rows||(!plan.rows&&y===rows))return null;
+ const col=Math.floor(x),row=Math.min(rows-1,Math.floor(y)),fx=x-col,fy=y-row;
  const tl=(row*(n+1)+col)*3,br=tl+3*(n+2),other=tl+(fx>fy?3:3*(n+1));
  let lengthSq=0;
  for(let d=0;d<3;d++){

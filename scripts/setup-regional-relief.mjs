@@ -48,6 +48,20 @@ for(let y=0;y<1200;y++)for(let x=0;x<2400;x++){
  if(grid[(y*9+4)*width+x*9+4]!==coarse.readInt16LE((y*2400+x)*2))throw new Error('Regional and global ETOPO grids disagree');
 }
 const hashes=[];
+// Retain the whole Earth at 6′ for the optional dense mesh. Average each
+// 6 × 6 block of metre-rounded source cells before reducing resolution.
+const globalGrid=Buffer.alloc(3600*1800*2);
+for(let y=0;y<height;y+=6)for(let x=0;x<width;x+=6){
+ let sum=0;
+ for(let dy=0;dy<6;dy++){
+  const start=(y+dy)*width+x;
+  for(let dx=0;dx<6;dx++)sum+=grid[start+dx];
+ }
+ globalGrid.writeInt16LE(Math.round(sum/36),2*(y/6*3600+x/6));
+}
+await writeFile(output+'/global.bin.tmp',globalGrid);
+await rename(output+'/global.bin.tmp',output+'/global.bin');
+console.log('6′ global relief SHA-256',digest(globalGrid));
 const packed=Buffer.alloc(size*size*2);
 for(let ty=0;ty<height/size;ty++)for(let tx=0;tx<width/size;tx++){
  for(let y=0;y<size;y++){
@@ -62,6 +76,10 @@ for(let ty=0;ty<height/size;ty++)for(let tx=0;tx<width/size;tx++){
 const manifest={source:url,sha256,receivedAt:(await stat(file)).mtime.toISOString(),
  size,arcSeconds:60,encoding:'uint16 little-endian, metres + 12000, south to north, west to east',hashes};
 await verifyRegionManifest(manifest);
-await writeFile(output+'/manifest.json.tmp',JSON.stringify(manifest));
-await rename(output+'/manifest.json.tmp',output+'/manifest.json');
+const manifestPath=output+'/manifest.json',serialized=JSON.stringify(manifest);
+const previous=await readFile(manifestPath,'utf8').catch(error=>{if(error.code!=='ENOENT')throw error;});
+if(previous!==serialized){
+ await writeFile(manifestPath+'.tmp',serialized);
+ await rename(manifestPath+'.tmp',manifestPath);
+}
 console.log('Verified all 2,880,000 shared cells. Prepared '+hashes.length+' regional ETOPO tiles.');

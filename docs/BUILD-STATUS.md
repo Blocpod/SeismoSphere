@@ -6,6 +6,8 @@ The goal remains active. Do not describe this research build as the complete six
 
 ## Verified implementation
 
+High-detail global relief uses a pinned 6′ derivative of the verified 60″ ETOPO source. Edge rendered 2,100,225 vertices globally and 2,480,914 with a Himalayan patch. Phone-sized WebKit rendered 525,825 and 872,746 respectively. Both restored standard relief and the original sphere with zero WebGL errors. A deliberately corrupted response retained the standard mesh. A 640 × 480 figure capture retained the dense grid digest. All 332 automated tests passed. Physical phone testing remains open.
+
 Saved assessment replay uses the same geographic volume and great-circle ruler as matched comparisons. Edge at 1440 × 960 displayed a New Zealand hit and a Peru miss. WebKit at 390 × 844 displayed a Philippines partial hit. The label and perimeter cleared the inspector, and a miss produced no event marker. Browser checks covered replay, reopening the inspector and returning to result history. The 330 automated tests passed.
 
 USGS earthquake location errors are available in the local terrain inspector. The app verifies the selected revision and source bytes. Complete origin ellipsoids use the published dimensions and orientation. This covers event location uncertainty only. Independent fault surfaces, subsurface model uncertainty and forecast calibration remain separate work.

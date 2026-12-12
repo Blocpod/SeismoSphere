@@ -1,4 +1,7 @@
 export const RELIEF_RADIUS_M=6371008.8;
+export const denseGrid={width:3600,height:1800,latitudeStart:-89.95,longitudeStart:-179.95,
+ latitudeStep:.1,longitudeStep:.1,sha256:'d57148643b6fec909ca9728f685b0df27a8176eab88986ca20d6b639be33b84b',
+ method:'Mean of each 6 × 6 block of rounded ETOPO 60″ cells, rounded to metres. South to north, west to east.'};
 // Encode depth, east and north rise, and convexity once per grid. Filtering
 // the signed channels at each mip level keeps broad ranges at orbital zoom.
 // The original south-to-north signed grid remains the measurement source.
@@ -21,7 +24,7 @@ export function terrainPixels(values,width,height){
 }
 export function reliefGrid(bytes,metadata){
  const {width,height,latitudeStart,longitudeStart,latitudeStep,longitudeStep}=metadata;
- if(!Number.isInteger(width)||!Number.isInteger(height)||width<2||height<2||width*height>4000000||bytes.byteLength!==width*height*2||![latitudeStart,longitudeStart,latitudeStep,longitudeStep].every(Number.isFinite)||latitudeStep<=0||longitudeStep<=0||Math.abs(width*longitudeStep-360)>1e-7||Math.abs(height*latitudeStep-180)>1e-7)throw new Error('Invalid relief grid dimensions or global coverage.');
+ if(!Number.isInteger(width)||!Number.isInteger(height)||width<2||height<2||width*height>4000000&&!(width===denseGrid.width&&height===denseGrid.height)||bytes.byteLength!==width*height*2||![latitudeStart,longitudeStart,latitudeStep,longitudeStep].every(Number.isFinite)||latitudeStep<=0||longitudeStep<=0||Math.abs(width*longitudeStep-360)>1e-7||Math.abs(height*latitudeStep-180)>1e-7)throw new Error('Invalid relief grid dimensions or global coverage.');
  const view=new DataView(bytes),values=new Int16Array(width*height);let south=0,north=0;for(let i=0;i<values.length;i++){values[i]=view.getInt16(i*2,true);if(values[i]<-12000||values[i]>10000)throw new Error('Invalid relief elevation.');}for(let x=0;x<width;x++){south+=values[x]/width;north+=values[(height-1)*width+x]/width;}
  const wrap=x=>(x%width+width)%width;
  function indices(lat,lon){if(!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180)throw new Error('Enter latitude −90…90 and longitude −180…180.');return {x:((lon-longitudeStart)/longitudeStep%width+width)%width,y:(lat-latitudeStart)/latitudeStep};}
