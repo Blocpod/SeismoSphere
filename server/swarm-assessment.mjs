@@ -49,3 +49,24 @@ export function assessSwarm(swarm,events,forecasts,network,asOf){
  }
  return {asOf,routeVersion:network.version,targets,movement,routeChanges:swarmRouteChanges(swarm,network),limitations:'Uses only retained lookback members and watches already issued at this cutoff. No overlap is not a miss; older swarm members may be outside this lookback. Magnitude-equivalent sums assume Mw and are not an individual earthquake or a revised forecast.'};
 }
+
+// Match the retained revisions, even when a later feed corrects an origin.
+export function swarmSnapshot(draft,index){
+ if(!draft)throw new Error('Analysis expired. Reopen clusters after refreshing the analysis.');
+ const {analysis,mode}=draft;
+ const swarm=Number.isInteger(index)&&index>=0&&analysis.swarms?.[index];
+ if(!swarm)throw new Error('Unknown cluster index');
+ const provider=draft.config.catalogProvider??'USGS';
+ const ids=new Set(swarm.eventIds),members=new Map();
+ for(const e of draft.events){
+   if(!ids.has(e.id)||e.type!=='earthquake'||e.status==='deleted'||(e.provider??'USGS')!==provider)continue;
+   if(!(e.time>=swarm.rate.start&&e.time<=swarm.rate.end&&e.time<=analysis.asOf))continue;
+   if(mode==='strict'&&e.observedAt>analysis.asOf)continue;
+   if(members.has(e.id))throw new Error('Ambiguous cluster revision');
+   members.set(e.id,e);
+ }
+ if(ids.size!==swarm.count||members.size!==swarm.count||swarm.eventIds.length!==swarm.count)
+   throw new Error('Incomplete cluster. Refresh the analysis.');
+ const {analysisId,asOf,engineVersion}=analysis;
+ return {schema:'seismosphere.swarm.v1',analysisId,asOf,mode,engineVersion,provider,swarm,events:swarm.eventIds.map(id=>members.get(id))};
+}

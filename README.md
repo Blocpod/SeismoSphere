@@ -16,6 +16,14 @@ Use **Fly to…** to center the Americas, a region or a tectonic plate while kee
 
 You can also type **Fly to the Americas** or **Focus on the Pacific Plate** in the command bar. Use **Show the deepest earthquake**, **Show the strongest earthquake** or **Show the latest earthquake** to inspect a matching observation in the filtered catalog. These controls run locally without an AI request.
 
+### Explore earthquake clusters in 3D
+
+Open **Events → 3D clusters** and choose a group. Sort by event count, change in daily rate or maximum magnitude. **Focus** brings the central group closer. Select an earthquake to see its depth relative to zero, or use **Cutaway** to inspect a section. Drag across the magnitude chart to jump to the nearest origin time. **Replay** steps through distinct times at equal intervals. The chart preserves actual UTC spacing.
+
+![Northern California cluster on 3D terrain with elevation contours, depth scale and magnitude timeline](docs/images/cluster-terrain.png)
+
+The analysis keeps up to 20 of the busiest 2° bins with at least five earthquakes from one catalog, before the live list filters. The two diamonds mark mean locations and depths for the first and second halves of the full window. Their separation does not establish a moving rupture. **Save JSON** exports the full group and its analysis identifiers even when the cutaway shows fewer events.
+
 ### Reading the rings
 
 On desktop, hover over a live event or focus its row with the keyboard. A north-up globe centers the epicenter and shows its magnitude, depth and UTC time. A matching reticle appears on the main globe when the event is in view. Press **Esc** to dismiss the preview.

@@ -25,12 +25,23 @@ export function terrainFrame(center){
  return {location,project,radial,east,north};
 }
 
+export function swarmTerrainCenter({swarm,events},place){
+ const frame=terrainFrame(swarm.center);
+ let depth=0,extent=0;
+ for(const row of events){
+   const {x,z}=frame.project(row);
+   depth=Math.max(depth,row.depth);
+   extent=Math.max(extent,Math.abs(x),Math.abs(z),Math.abs(row.depth)*.62);
+ }
+ return {...swarm.center,place,cluster:true,depth,blockWidth:Math.max(12,Math.ceil(extent*2.45))};
+}
+
 // Smaller fault blocks oversample the 1′ grid. Accumulate bilinear weights
 // by tile, including adjacent cells across tile boundaries and the date line.
 export function terrainPlan(event,steps=180){
- const frame=terrainFrame(event),width=event.fault?.width??Math.max(320,Math.ceil((event.depth??0)/100)*200);
+ const frame=terrainFrame(event),width=event.blockWidth??event.fault?.width??Math.max(320,Math.ceil((event.depth??0)/100)*200);
  const stride=steps+1,spacing=width/steps,tiles=new Map();
- const interpolate=!!event.fault&&spacing<1.8;
+ const interpolate=!!(event.fault||event.cluster)&&spacing<1.8;
  function sample(index,x,y,weight){
    if(!weight)return;
    x=(x+21600)%21600;y=Math.max(0,Math.min(10799,y));

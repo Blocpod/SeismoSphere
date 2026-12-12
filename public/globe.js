@@ -2255,7 +2255,7 @@ export class Earth {
   animate(time=performance.now(),frame){
     const spatial=this.spatialView?.active;
     if(!spatial){
-      if(this.paused||this.lithosphere?.diving||this.raySectionOpen)return;
+      if(this.paused||this.lithosphere?.diving||this.raySectionOpen||this.terrainOpen)return;
       this.corridors?.sync();
       this.flight?.tick(time);
       const dt=this.lastOrbitTick==null?1/60:Math.min(.1,Math.max(0,(time-this.lastOrbitTick)/1000));
