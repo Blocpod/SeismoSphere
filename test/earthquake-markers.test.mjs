@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import * as THREE from '../public/vendor/three.module.js';
 import {eventColor,markerMode} from '../public/event-colors.js';
 import {eventMarkerLegend} from '../public/figure.js';
-import {measureWatch,watchAxis} from '../public/watch-geometry.js';
+import {measureWatch,watchAxis,coveringWatches} from '../public/watch-geometry.js';
 import {pulseForecasts} from '../public/forecast-pulse.js';
 
 // Exercise the real geometry builder without constructing a browser/WebGL renderer.
@@ -815,6 +815,72 @@ test('radius checks handle poles, date line, exact boundary and antipodal points
   assert.throws(()=>measureWatch(f,{lat:NaN,lon:90}),RangeError);
 });
 
+test('overlapping targets retain independent boundaries, even at the dateline',()=>{
+ const point={lat:0,lon:-180};
+ const a={center:{lat:0,lon:179},radiusKm:2*Math.PI*6371.0088/360};
+ const b={center:{lat:0,lon:-179.8},radiusKm:100};
+ const c={center:{lat:0,lon:-179.8},radiusKm:10};
+ const rows=coveringWatches([a,b,c],point);
+ assert.deepEqual(rows.map(row=>row.watch),[b,a]);
+ assert.equal(rows[1].marginKm,0);
+ assert.ok(Math.abs(rows[0].km-22.239)<.001);
+ assert.deepEqual(coveringWatches([c],point),[]);
+ assert.deepEqual(coveringWatches([],point),[]);
+});
+
+test('the comparison arc measures to the pin and dotted remainder stops at the actual radius',()=>{
+ const forecast={center:{lat:0,lon:179},radiusKm:400};
+ const earth=Object.assign(Object.create(Earth.prototype),{forecastGroup:new THREE.Group(),watchInspection:{forecast}});
+ const probe=point=>earth.showWatchProbe({...point,...measureWatch(forecast,point)});
+ probe({lat:0,lon:-179});
+ const {probeGroup}=earth.watchInspection;
+ const [marker,line,gap]=probeGroup.children;
+ const km=(mesh,i)=>{
+  const pos=mesh.geometry.attributes.position;
+  const v=new THREE.Vector3().fromBufferAttribute(pos,i<0?pos.count-1:i);
+  return v.angleTo(new THREE.Vector3(-Math.cos(Math.PI/180),0,-Math.sin(Math.PI/180)))*6371.0088;
+ };
+ assert.ok(marker.isMesh);
+ assert.ok(km(line,0)<.001);
+ assert.ok(Math.abs(km(line,-1)-earth.watchInspection.probe.km)<.001);
+ assert.ok(km(gap,0)>km(line,-1));
+ assert.ok(Math.abs(km(gap,-1)-400)<.001);
+ probe({lat:0,lon:-170});
+ assert.equal(probeGroup.parent,null);
+ assert.equal(earth.watchInspection.probeGroup.children.length,2);
+ probe(forecast.center);
+ assert.equal(earth.watchInspection.probeGroup.children.length,1);
+ earth.showWatchSource(null);
+ assert.equal(earth.forecastGroup.children.length,0);
+});
+
+test('the comparison camera keeps the entire watch radius clear of a phone sheet',()=>{
+ const previous=globalThis.document;
+ const panel={hidden:false,getBoundingClientRect:()=>({top:442,left:0,right:390})};
+ globalThis.document={querySelector:id=>id==='#selection'?panel:null};
+ try{
+  const camera=new THREE.PerspectiveCamera(35,390/844,.01,100);
+  const box={left:0,right:390,top:52,bottom:496};
+  camera.setViewOffset(390,844,0,(844-box.top-box.bottom)/2,390,844);
+  const forecast={center:{lat:-3,lon:179},radiusKm:400};
+  const earth=Object.assign(Object.create(Earth.prototype),{camera,scientific:true,
+    container:{clientHeight:844,getBoundingClientRect:()=>({top:63,left:0})},labelBounds:box,
+    controls:{maxDistance:8},watchInspection:{forecast}});
+  for(const point of [{lat:-6,lon:-180},{lat:-10,lon:-179}]){
+   earth.watchInspection.probe={...point,...measureWatch(forecast,point)};
+   earth.focusProbe();
+   camera.lookAt(0,0,0);camera.updateMatrixWorld();
+   const rim=earth.ring(forecast.center,forecast.radiusKm,0xffffff,1.045);
+   const pos=rim.geometry.attributes.position;
+   for(let i=0;i<pos.count;i++){
+    const v=new THREE.Vector3().fromBufferAttribute(pos,i).project(camera);
+    const y=63+(1-v.y)*422;
+    assert.ok(y<442&&y>63+52&&Math.abs(v.x)<1);
+   }
+  }
+ }finally{globalThis.document=previous;}
+});
+
 test('globe picking selects the visible watch and respects the Earth, filters and layer toggle',()=>{
   const selected=[];
   const earth=Object.assign(Object.create(Earth.prototype),{
@@ -844,14 +910,17 @@ test('globe picking selects the visible watch and respects the Earth, filters an
   earth.previewWatch=frozen;
   earth.setForecasts([back,front]);
   assert.equal(earth.previewWatch,null);
+  assert.deepEqual(earth.watchPick(),{lat:0,lon:-90});
   assert.equal(earth.pickForecast(),true);
   assert.deepEqual(selected,[front]);
   earth.forecastGroup.visible=false;
+  assert.equal(earth.watchPick(),null);
   assert.equal(earth.pickForecast(),false);
   earth.forecastGroup.visible=true;
   earth.setForecasts([back]);
   assert.equal(earth.pickForecast(),false);
   earth.xray=true;
+  assert.equal(earth.watchPick(),null);
   assert.equal(earth.pickForecast(),true);
   earth.setForecasts([]);
   assert.equal(earth.pickForecast(),false);

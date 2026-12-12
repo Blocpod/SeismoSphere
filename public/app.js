@@ -5,7 +5,7 @@ import {setupAnalogueReplay,replaySearchStillCurrent} from './analogue-replay.js
 import {setupModelComparison} from './model-comparison.js';
 import {setupWatchMaps} from './watch-map.js';
 import {forecastSources,forecastRoutes,replaySources,watchLayout,watchDiagram} from './forecast-sources.js';
-import {measureWatch} from './watch-geometry.js';
+import {measureWatch,coveringWatches} from './watch-geometry.js';
 import {showDeepContext,sourceWatches,refreshedTarget} from './deep-context.js';
 import {showCrustContext} from './crust-context.js';
 import {depthRuler} from './depth-ruler.js';
@@ -152,9 +152,44 @@ function visibleWatches(){
  const active=state.future?futureWatches(candidates,state.issuedWatches,state.displayTime,state.asOf,state.status.config.catalogProvider):candidates;
  return filterWatches(active,state.watchFilter);
 }
+// Compare the same physical location after switching targets. Rebuild the
+// choices against the visible catalog so a refresh cannot issue a stale draft.
+function updateCoverage(){
+ const box=$('#watch-coverage');
+ if(!box)return;
+ const point=box.point??state.selectedEvent;
+ const selected=state.selectedForecast;
+ const rows=point&&earth?.forecastGroup.visible?coveringWatches(earth.forecasts,point):[];
+ const current=rows.findIndex(({watch})=>selected&&(selected.id?watch.id===selected.id:watch.key===selected.key&&watch.asOf===selected.asOf));
+ box.hidden=rows.length<=(current<0?0:1);
+ if(box.hidden)return;
+ const select=box.querySelector('select');
+ const where=selected?'this point':'this epicenter';
+ box.querySelector('span').textContent=rows.length+' '+(rows.length===1?'watch covers ':'watches cover ')+where;
+ const lat=Math.abs(point.lat).toFixed(2)+'°'+(point.lat<0?'S':'N');
+ const lon=Math.abs(point.lon).toFixed(2)+'°'+(point.lon<0?'W':'E');
+ box.querySelector('small').textContent=lat+' · '+lon+' · spatial overlap only';
+ const options=rows.map(({watch,km},i)=>{
+   const name=earth.watchRegion?.(watch)??watch.region;
+   const range='M'+watch.magnitude.min.toFixed(1)+'–'+watch.magnitude.max.toFixed(1);
+   return new Option((i+1)+'. '+km.toFixed(1)+' km · '+name+' · '+range+' · '+(watch.id?'frozen':watch.tracked?'tracking':'draft'),String(i));
+ });
+ select.replaceChildren(...(current<0?[new Option('Choose a watch…','')]:[]),...options);
+ select.value=current<0?'':String(current);
+ select.onchange=()=>{
+   if(select.value===''||!box.isConnected)return;
+   const row=rows[Number(select.value)];
+   if(!row||!earth.forecasts.includes(row.watch))return;
+   selectForecast(row.watch,{compareAt:point});
+   const next=$('#watch-coverage');
+   if(!next.hidden)next.querySelector('select').focus({preventScroll:true});
+ };
+}
+const coverageBox=`<label id="watch-coverage" hidden><span></span><select aria-label="Compare watches by distance to center"></select><small></small></label>`;
 function updateSourcePaths(){
  const root=$('#source-paths'),event=state.selectedEvent;
  if(!root||!event||!earth)return;
+ updateCoverage();
  const linked=sourceWatches(earth.forecasts??[],event);
  const all=sourceWatches(state.track?.candidates??state.analysis?.candidates??[],event);
  root.hidden=!linked.length;
@@ -249,6 +284,7 @@ function renderForecasts(sourceTarget=null){
    };
    const notice=$('#watch-snapshot');
    if(notice)notice.hidden=selected.asOf===state.asOf;
+   updateCoverage();
  }else{
    earth?.highlightSourceForecasts(watches,state.selectedEvent,sourceTarget);
    updateSourcePaths();
@@ -449,6 +485,7 @@ function selectEvent(e,pointIds=[]){
  <h2>${esc(e.place)}</h2>
  <div class="event-measures"><b>M${e.mag.toFixed(1)} <small>${esc(e.magType.toUpperCase())}</small></b><b>${e.depth.toFixed(1)} km</b><span>${e.depth>300?'Deep':e.depth>=70?'Intermediate':'Shallow'}</span></div>
  <p class="event-origin">${date(e.time)} · ${e.lat.toFixed(3)}°, ${e.lon.toFixed(3)}°</p>
+ ${coverageBox}
  ${earth?'<section id="source-paths" hidden><label for="source-target"></label><select id="source-target"></select><p role="status"></p><div><button class="secondary" data-trace>Trace top path</button><button class="secondary" data-target>Inspect target</button></div></section>':''}
  ${pointIds.length>1?'<label id="point-choices"><span></span><select></select></label>':''}
  ${earth?.geology?`<section id="event-section">
@@ -515,7 +552,7 @@ async function replayCatalogEvent(event,mode){
   });
  }catch(error){toast(error.message,true);}
 }
-function selectForecast(f,{replayed=false,framePath=false}={}){
+function selectForecast(f,{replayed=false,framePath=false,pick=null,compareAt=null}={}){
  if(!f)return;
  setTimelinePlaying(false);
  const {resolution,latestResolution,reviewId,reviewCount,lastReviewedAt,...prediction}=f;
@@ -537,6 +574,7 @@ function selectForecast(f,{replayed=false,framePath=false}={}){
   <h2>${esc(f.region)}</h2>
   ${region?'<p class="watch-note">'+esc(region.name)+' · Flinn–Engdahl '+region.number+'<br>Approximate region of the target center</p>':''}
   <div class="watch-range"><b>M${f.magnitude.min.toFixed(1)}–${f.magnitude.max.toFixed(1)}</b><span>${f.radiusKm} km radius</span></div>
+  ${coverageBox}
   <p class="watch-window">${coordinates(f.center)}<br>${new Date(f.validFrom).toISOString().slice(0,10)} – ${new Date(f.validUntil).toISOString().slice(0,10)} UTC</p>
   ${f.modelMatch==null?'<p class="watch-note">Matched control · no model score</p>':`<div class="watch-score"><span>Model match</span><b>${match}/100</b></div>
   <p class="watch-note">Rule score, not an earthquake probability.</p>`}
@@ -574,6 +612,10 @@ function selectForecast(f,{replayed=false,framePath=false}={}){
  if(mayIssue)$('#issue-selected').onclick=e=>issue([f.key],e.currentTarget,f.previewAnalysisId);
  $('#clear-watch').onclick=()=>{clearSelection();earth?.renderer.domElement.focus({preventScroll:true});};
  const form=$('#watch-probe'),probeReading=form.querySelector('output');
+ const coverage=$('#watch-coverage');
+ const anchor=compareAt??pick??f.center;
+ coverage.point={lat:anchor.lat,lon:anchor.lon};
+ updateCoverage();
  const diagram=$('.watch-diagram svg'),pin=diagram?.querySelector('.measure-pin');
  const mapReading=$('.watch-diagram output'),mapHint=mapReading?.textContent;
  watchMaps.inspect(diagram,f.center,layout.extent,p=>{
@@ -586,7 +628,9 @@ function selectForecast(f,{replayed=false,framePath=false}={}){
    const input=name=>form.elements[name].value===form.elements[name].defaultValue?f.center[name]:form.elements[name].valueAsNumber;
    measureLocation({lat:input('lat'),lon:input('lon')},false);
  };
- function measureLocation(point,fromMap){
+ function measureLocation(point,fromMap,scroll=true){
+   coverage.point=point;
+   updateCoverage();
    const {km,marginKm,bearing}=measureWatch(f,point);
    if(pin){
     const r=km*67/layout.extent,a=bearing*Math.PI/180;
@@ -598,7 +642,7 @@ function selectForecast(f,{replayed=false,framePath=false}={}){
    const margin=marginKm===0?'on boundary':Math.abs(marginKm).toFixed(2)+' km '+(marginKm>0?'inside':'outside');
    probeReading.textContent=coordinates(point)+' · '+km.toFixed(2)+' km from center · '+margin+(bearing==null?'':' · '+(bearing.toFixed(1)%360).toFixed(1)+'° from north');
    if(mapReading)mapReading.textContent=km.toFixed(2)+' km from center · '+margin;
-   (fromMap?mapReading:probeReading).scrollIntoView({block:'nearest'});
+   if(scroll)(fromMap?mapReading:probeReading).scrollIntoView({block:'nearest'});
    if(!earth)return;
    if(!earth.forecastGroup.visible)$('#watches-toggle').click();
    if(earth.geology?.section||earth.geology?.curvedPath||earth.xray)earth.setXray(false);
@@ -606,7 +650,7 @@ function selectForecast(f,{replayed=false,framePath=false}={}){
    $$('.watch-diagram [data-source]').forEach(el=>el.classList.remove('active'));
    if($('#watch-reading'))$('#watch-reading').textContent='';
    earth.showWatchProbe({...point,km,marginKm,bearing});
-   earth.focus(point,Math.min(earth.baseDistance,1.65+km/4000),false,{regional:true});
+   earth.focusProbe();
  }
  if(earth){
   $('#watch-camera').onclick=()=>{
@@ -616,6 +660,8 @@ function selectForecast(f,{replayed=false,framePath=false}={}){
     form.requestSubmit();
   };
   const focus=(index,trace=false)=>{
+    coverage.point=f.center;
+    updateCoverage();
     probeReading.textContent='';
     if(mapReading)mapReading.textContent=mapHint;
     pin?.setAttribute('visibility','hidden');
@@ -648,8 +694,14 @@ function selectForecast(f,{replayed=false,framePath=false}={}){
     focus(i);
     $$('.watch-stops button')[i]?.scrollIntoView({block:'nearest'});
   });
-  if(framePath&&path)focus(-1,true);
-  else earth.focusWatch(f);
+  if(compareAt||pick&&!framePath&&!coverage.hidden){
+    form.elements.lat.value=coverage.point.lat.toFixed(7);
+    form.elements.lon.value=coverage.point.lon.toFixed(7);
+    measureLocation(coverage.point,false,false);
+  }else if(framePath&&path){
+    focus(-1,true);
+    if(pick){coverage.point=pick;updateCoverage();}
+  }else earth.focusWatch(f);
   if(!earth.forecastGroup.visible)$('#watch-target').textContent='Show target';
  }
  $('.close-selection').focus({preventScroll:true});
@@ -1039,6 +1091,7 @@ if(earth)setupFieldExplorer(earth,{
 });
 if(earth)setupDepthShell(earth,selectEvent);
 setupWorkbench(earth);
+$('#watches-toggle')?.addEventListener('click',updateCoverage);
 setupRandomizationLab({api,toast});
 setupCalibration({api});
 // Give each native dialog its visible heading as an accessible name.

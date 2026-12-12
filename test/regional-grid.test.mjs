@@ -2,7 +2,16 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {gzipSync} from 'node:zlib';
-import {regionAt,regionSample,decodeTile,packRegion,tileSize} from '../public/regional-grid.js';
+import {regionAt,regionSample,decodeTile,packRegion,tileSize,regionalDetail} from '../public/regional-grid.js';
+
+test('watch terrain resolves by projected detail while a phone sheet is open',()=>{
+ assert.equal(regionalDetail(2.36,true,2000,7.42),1);
+ assert.equal(regionalDetail(2.36,false,2000,7.42),0);
+ assert.equal(regionalDetail(2.36,true,900,7.42),0);
+ assert.equal(regionalDetail(4.2,true,6000,4.2),0);
+ assert.equal(regionalDetail(1.48,false,1000,4.2),1);
+ assert.ok(regionalDetail(3,true,2000,7.42)>0&&regionalDetail(3,true,2000,7.42)<1);
+});
 
 test('regional windows wrap longitude, clamp at poles and reuse six neighbors',()=>{
  const east=regionAt(-20,179.9),west=regionAt(-20,-179.9);

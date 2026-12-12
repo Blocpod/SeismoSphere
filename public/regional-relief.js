@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {patchPlan,patchRows,coarsePatch,patchHeight} from './relief-patch.js';
-import {regionAt,regionSample,loadTiles,packRegion,regionalSource,sourceHash,regionalManifest} from './regional-grid.js';
+import {regionAt,regionSample,loadTiles,packRegion,regionalSource,sourceHash,regionalManifest,regionalDetail} from './regional-grid.js';
 const fragment=`
   uniform sampler2D regionalGrid;
   uniform vec2 regionalOrigin;
@@ -97,14 +97,16 @@ export class RegionalRelief{
    const camera=e.camera.position,distance=camera.length();
    const allowed=this.checkbox.checked&&!e.xray&&!e.geology?.section&&!e.geology?.curvedPath&&!e.spatialView?.active;
    if(e.onRecordingFrame&&allowed){this.report('Regional terrain is fixed during recording.');return;}
-   if(!allowed||distance>=2.15||this.failed){
+   const focal=e.renderHeight*e.renderer.getPixelRatio()/(2*Math.tan(e.camera.fov*Math.PI/360));
+   const detail=regionalDetail(distance,e.watchInspection&&e.forecastGroup.visible,focal,e.baseDistance);
+   if(!allowed||!detail||this.failed){
      if(this.current||this.target)this.release();
      this.report(this.failed?'Regional grid unavailable. Using 9′ reference. Run node scripts/setup-regional-relief.mjs to restore detail.':
        !this.checkbox.checked?'Regional detail off.':!allowed?'Regional shading paused in this view.':'Zoom in to load local 1′ terrain detail.');
      return;
    }
    u.regionalColors.value=e.relief.enabled&&e.relief.colors;
-   u.regionalMix.value=this.current?THREE.MathUtils.smoothstep(2.15-distance,0,.65)*
+   u.regionalMix.value=this.current?detail*
      (e.reduced||e.scientific?1:Math.min(1,(now-this.loadedAt)/420)):0;
    if(e.targetCamera||e.controls.autoRotate){this.report('Regional detail loads when the camera settles.');return;}
    const lat=Math.asin(camera.y/distance)*180/Math.PI,lon=Math.atan2(-camera.z,camera.x)*180/Math.PI;

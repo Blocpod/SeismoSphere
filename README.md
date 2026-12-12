@@ -73,6 +73,14 @@ Select a watch to inspect its target radius, magnitude range, UTC window and sou
 
 When a saved path crosses the target center, the raised oval follows that path. Its long and short radii are fixed at 55% and 25% of the watch radius for legibility. The oval conveys orientation only. It has no calibrated confidence level. Scientific mode hides the raised oval, and reduced motion keeps it still. The full circle determines spatial scoring. The match score measures how closely the inputs fit the model rules and does not estimate earthquake probability.
 
+### Compare overlapping watches
+
+![Two overlapping model watches over Indonesia with a fixed measurement point, target radius and regional seafloor relief](docs/images/watch-overlap.png)
+
+Tap an amber area on the globe, select an earthquake, or measure a location on a watch map. With **Watch volumes** enabled, the inspector lists other visible watches covering that point in order of distance to their centers. Switch watches to keep the same coordinates pinned while Earth frames the new target. The solid mint arc runs from the center to the pin. For an interior point, the dashed amber line continues to the boundary.
+
+**Spatial overlap alone does not establish a hit.** A watch can contain the epicenter of an earlier earthquake or an event outside its magnitude range. Use the forecast ledger to review scored outcomes.
+
 ### Compare a watch with its controls
 
 Open **Forecast ledger** or tap **Watches → Results** on a phone. Choose historical or prospective results, select a watch and press **Compare in 3D**. Switch among **DS**, **Recent-rate** and **Null** to visit each saved target at the same window end.

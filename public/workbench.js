@@ -72,7 +72,7 @@ export function setupWorkbench(earth){
       <dt class="event-key-label"></dt><dd class="event-key-bands"></dd>
       <dt>◇ Other event</dt><dd>Non-earthquake or unknown catalog type</dd>
       <dt>Depth shell</dt><dd>The blue grid marks the center depth. Bright events fall within the chosen range. Lines connect events deeper than 300 km to the reference surface. Next visits matching events in descending magnitude. The shell hides when exaggeration reaches the core clamp.</dd>
-      <dt><i class="ring"></i> Model watch</dt><dd>Overlapping watches appear fainter in cinematic view. Select an amber area to inspect its magnitude range, time window and evidence.</dd>
+      <dt><i class="ring"></i> Model watch</dt><dd>Overlapping targets appear fainter in cinematic view. Tap an amber area or earthquake to compare watches covering that point, nearest center first. Spatial overlap alone does not establish a hit.</dd>
       <dt>◎ Watch source</dt><dd>A gold rim around an earthquake links it to a displayed model watch. Select the earthquake and choose a linked target to trace its path.</dd>
       <dt>Plate boundaries</dt><dd>Pink traces mark PB2002 boundaries tagged as subduction. Blue traces show the remaining boundaries. Both are static reference geometry. Ocean shading uses the NOAA ETOPO 2022 seafloor grid when available.</dd>
       <dt>Model paths</dt><dd>Arrows follow the saved route or converge on its midpoint from both ends. Diamonds mark waypoints. Select a line to inspect the hypothesis. Animation speed is illustrative.</dd>

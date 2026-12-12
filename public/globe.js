@@ -400,8 +400,10 @@ export class Earth {
             float line=(1.-smoothstep(0.,gradient*1.4,ridge))*smoothstep(.10,.20,intensity);
             line*=1.-smoothstep(.90,.99,intensity);
             color=mix(vec3(.015,.67,.95),vec3(1.,.38,.09),smoothstep(.15,.9,intensity));
-            color=mix(color,vec3(1.,.93,.67),line*.85);
-            opacity=.27*intensity+.30*light+.48*line;
+            // Keep the field distinct from amber watch perimeters. Soften
+            // the broad wash at saturation, where several targets coincide.
+            color=mix(color,vec3(.71,.94,1.),line*.72);
+            opacity=.19*intensity+.23*light+.41*line;
           }else if(contours){
             float distanceToLevel=min(abs(field-0.25),min(abs(field-0.5),abs(field-0.75)));
             float width=clamp(fwidth(field),0.001,0.06);
@@ -1060,7 +1062,13 @@ export class Earth {
           float rim=h>0.0?crest*0.32:boundary;
           float opacity=h>0.0?0.048:0.052;
           if(cinematic){
-            opacity+=h>0.0?0.10*pow(1.0-h,3.0):0.24*exp(-9.0*(1.0-r))+0.18*exp(-6.0*r);
+            // Keep the center transparent over catalog markers. The glass
+            // edge and raised core carry the volume at orbital distance.
+            if(!selected){
+              rim*=h>0.0?.52:.82;
+              opacity=h>0.0?.016:.012;
+            }
+            opacity+=h>0.0?0.07*pow(1.0-h,3.0):0.19*exp(-14.0*(1.0-r))+0.09*exp(-8.0*r);
             if(!aligned)opacity+=inner*0.19;
             if(selected){
               // Emphasize the stored perimeter without changing the model radius.
@@ -1113,9 +1121,10 @@ export class Earth {
       for(let j=0;j<centers.length;j++){
         if(i===j)continue;
         const span=f.radiusKm+forecasts[j].radiusKm;
-        if(span>0)density+=Math.max(0,1-centers[i].angleTo(centers[j])*R/span);
+        // Also account for the glow just beyond a neighboring rim.
+        if(span>0)density+=Math.max(0,1-centers[i].angleTo(centers[j])*R/(1.25*span));
       }
-      return [f,Math.max(.28,1/Math.pow(density,.74))];
+      return [f,Math.max(.22,1/density)];
     }));
     const {targets,targetCount}=this.field.material.uniforms;
     // The field represents the current model run. Frozen ledger overlays retain their own geometry.
@@ -1147,8 +1156,16 @@ export class Earth {
       const [surfaceHit]=this.raycaster.intersectObject(this.surface,true);
       if(surfaceHit&&surfaceHit.distance<hit.distance)return false;
     }
-    this.onSelectForecast(hit.object.userData.forecast);
+    const pick=this.watchPick();
+    this.onSelectForecast(hit.object.userData.forecast,{pick});
     return true;
+  }
+  watchPick(){
+    if(this.xray||!this.forecastGroup.visible||this.geology?.section||this.geology?.curvedPath)return null;
+    const p=this.relief?.enabled?this.raycaster.intersectObject(this.surface,true)[0]?.point.clone().normalize():
+      this.raycaster.ray.intersectSphere(new THREE.Sphere(new THREE.Vector3(),1),new THREE.Vector3());
+    if(!p)return null;
+    return {lat:Math.asin(THREE.MathUtils.clamp(p.y,-1,1))/RAD,lon:Math.atan2(-p.z,p.x)/RAD};
   }
   pickPath(pointer,rect){
     if(!this.pathGroup.visible||!this.onSelectForecast||this.geology?.section||this.geology?.curvedPath)return false;
@@ -1192,7 +1209,7 @@ export class Earth {
       }
     }
     if(!match)return false;
-    this.onSelectForecast(match,{framePath:true});
+    this.onSelectForecast(match,{framePath:true,pick:this.watchPick()});
     return true;
   }
   drawForecastPath(group,path,color=0x54ffe1,opacity=.86,kind=null){
@@ -1323,18 +1340,55 @@ export class Earth {
     this.showWatchSource(null);
     view.probe=probe;
     const group=view.probeGroup=new THREE.Group(),f=view.forecast;
-    group.add(this.ring(probe,Math.max(15,Math.min(65,f.radiusKm*.1)),0x78ffdf,1.036,1));
+    const radius=Math.max(15,Math.min(65,f.radiusKm*.1));
+    const circle=Array.from({length:65},(_,i)=>position(dest(probe,i*360/64,radius),1.036));
+    const marker=this.ribbon([circle],0x78ffdf,1);
+    marker.renderOrder=5;
+    group.add(marker);
     if(probe.bearing!=null){
-      const count=Math.max(2,Math.ceil(probe.km/75)),points=[];
       const center=position(f.center),axis=center.clone().cross(position(probe)).normalize();
-      for(let i=0;i<=count;i++)points.push(center.clone().applyAxisAngle(axis,probe.km/R*i/count).multiplyScalar(1.036));
-      group.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(points),new THREE.LineBasicMaterial({color:0x78ffdf})));
+      const at=km=>center.clone().applyAxisAngle(axis,km/R).multiplyScalar(1.036);
+      const count=Math.max(2,Math.ceil(probe.km/75));
+      const points=Array.from({length:count+1},(_,i)=>at(probe.km*i/count));
+      const line=this.ribbon([points],0x78ffdf,1);
+      line.userData.inspection=true;
+      line.renderOrder=4;
+      group.add(line);
+      // Show the remaining gap to the scoring boundary without changing the
+      // measured arc or extending a very distant probe around the planet.
+      if(probe.marginKm>1e-3){
+        const steps=Math.ceil(probe.marginKm/48);
+        const ticks=Array.from({length:steps},(_,i)=>[
+          at(probe.km+probe.marginKm*(i+.45)/steps),at(probe.km+probe.marginKm*(i+1)/steps)
+        ]);
+        const gap=this.ribbon(ticks,0xffdc91,.96);
+        gap.renderOrder=4;
+        group.add(gap);
+      }
     }
     this.forecastGroup.add(group);
+  }
+  focusProbe(){
+    const {forecast:f,probe}=this.watchInspection;
+    const axis=position(f.center);
+    // Center on the watch for interior points. For exterior points frame
+    // both the perimeter and the measured location on the near hemisphere.
+    if(probe.marginKm<0){
+      if(probe.km>R*2.4){
+        this.focus(probe,this.baseDistance,false,{regional:true});
+        return;
+      }
+      axis.add(position(probe)).normalize();
+    }
+    this.frameWatch(f,axis,[position(probe,1.036),position(f.center,1.036)]);
   }
   focusWatch(f,source=null){
     if(this.geology?.section||this.geology?.curvedPath||this.xray)this.setXray(false);
     this.showWatchSource(source);
+    if(!source&&this.watchInspection?.forecast===f){
+      this.frameWatch(f,position(f.center),[]);
+      return;
+    }
     const {left,right,top,bottom}=this.labelBounds;
     const focal=this.container.clientHeight/(2*Math.tan(this.camera.fov*RAD/2));
     const extent=Math.max(90,Math.min(right-left,bottom-top)*.32);
@@ -1369,6 +1423,9 @@ export class Earth {
       const pos=line.geometry.attributes.position;
       for(let i=0;i<pos.count;i+=2)anchors.push(new THREE.Vector3().fromBufferAttribute(pos,i));
     }
+    this.frameWatch(watch,axis,anchors);
+  }
+  frameWatch(watch,axis,anchors){
     for(let bearing=0;bearing<360;bearing+=10)anchors.push(position(dest(watch.center,bearing,watch.radiusKm),1.045));
     const right=new THREE.Vector3(axis.z,0,-axis.x);
     if(right.lengthSq()<1e-8)right.set(1,0,0);
@@ -1672,7 +1729,10 @@ export class Earth {
     this.flowClock=time/3200%1;
     const context=this.points?.material?.uniforms?.contextAlpha;
     if(context)context.value=this.resolvedWatch?.review.basis&&this.selectionGroup.visible&&!this.scientific ? .28 : 1;
-    this.field.material.uniforms.contextOpacity.value=this.watchOpacity();
+    // The field is additive. Reduce its brightness under the volume layer
+    // without modifying field samples, contour levels or scientific views.
+    const layered=this.forecastGroup.visible&&this.forecasts?.length&&!this.scientific&&this.activeFieldMode()==='waves';
+    this.field.material.uniforms.contextOpacity.value=this.watchOpacity()*(layered?.52:1);
     const {waves,phase}=this.field.material.uniforms;
     if(waves?.value&&this.field.visible)phase.value=(time%6000)/6000*Math.PI*2;
     pulseForecasts(this.forecastGroup.children,time,this.watchDisplayTime??this.asOf,!this.scientific&&!this.reduced,f=>this.watchOpacity(f));

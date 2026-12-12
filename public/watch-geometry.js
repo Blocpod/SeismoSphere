@@ -13,6 +13,17 @@ export function measureWatch({center,radiusKm},point){
   return {km,marginKm,bearing:size<1e-10?null:degrees(east,north)};
 }
 
+// Spatial membership alone. A watch can contain an event that predates its
+// window, or whose magnitude is outside the model's estimated range.
+export function coveringWatches(watches,point){
+  const rows=[];
+  for(const watch of watches){
+    const {km,marginKm}=measureWatch(watch,point);
+    if(marginKm>=0)rows.push({watch,km,marginKm});
+  }
+  return rows.sort((a,b)=>a.km-b.km);
+}
+
 // Use only a retained minor arc through the target. At a bend the first
 // matching segment is the incoming leg. The ellipse is a drawing convention.
 export function watchAxis(f){

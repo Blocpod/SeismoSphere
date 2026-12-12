@@ -1,4 +1,15 @@
 export const tileSize=900,span=15;
+// A phone may need a higher orbit to fit a target above its bottom sheet.
+// Use the rendered sampling density for watch inspections. Never request
+// extra detail at the whole-Earth framing or during ordinary global browsing.
+export function regionalDetail(distance,watch,focalPixels,overview){
+ const smooth=x=>{const t=Math.max(0,Math.min(1,x));return t*t*(3-2*t);};
+ const local=smooth((2.15-distance)/.65);
+ if(!watch||distance>=overview)return local;
+ const density=focalPixels/Math.max(.1,distance-1);
+ const zoom=smooth((overview-distance)/Math.max(.1,overview-1)*2);
+ return Math.max(local,smooth((density-720)/650)*zoom);
+}
 export const sourceHash='9d27d4b8ea8e76977e2988bca667d7c8fa68b927355feffcddd6b4875a7fd08e';
 export const tileListHash='72a3b9ae154c21a97567390496e0f93efb9727b105e9333bb320015c6c2c1c41';
 export const regionalSource='https://www.ngdc.noaa.gov/mgg/global/relief/ETOPO2022/data/60s/60s_surface_elev_gtif/ETOPO_2022_v1_60s_N90W180_surface.tif';

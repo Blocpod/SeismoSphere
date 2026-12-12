@@ -41,6 +41,10 @@ The outer 14% along each edge blends into the original global triangles. The las
 
 ![A selected earthquake near Cobb on a mobile viewport at 1× relief](images/regional-event-mobile.png)
 
+When inspecting a watch, the camera fits its perimeter above the phone sheet. The renderer uses the projected detail at the center of the screen to decide when to load the 1′ regional grid, even when the camera must pull back to keep the radius visible. Disabling regional detail still suppresses tile loading. The watch radius and distance measurements use spherical coordinates independently of terrain shading.
+
+![A phone comparing overlapping watches over Sulawesi with regional terrain shading and a pinned location](images/watch-overlap-mobile.png)
+
 The regional layer is a static reference even during historical replay. X-ray, cross-sections and spatial viewing use the global grid. Recording holds the terrain patch fixed and includes its source, bounds and spacing in the scene evidence. A full-globe figure temporarily restores the global triangles and overlay heights, then returns to the local view.
 
 `node scripts/setup-regional-relief.mjs` restores the optional regional layer after the global grid is installed. The source and tiles together occupy approximately 751 MB of disk space. A failed download leaves the global view available. Data Saver disables automatic regional loading until explicitly requested.

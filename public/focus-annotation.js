@@ -105,6 +105,22 @@ export class FocusAnnotation{
     obstacles.push({left:x-14,right:x+14,top:y-14,bottom:y+14});
    }
   }
+  if(p.watch?.probe){
+   // Keep the readout off the measured arc and its endpoints. Prefer a
+   // position just beyond the perimeter when the viewport allows it.
+   const {center,radiusKm}=p.watch.forecast;
+   const v=new Vector3().setFromSphericalCoords(1.036,(90-center.lat)*rad,(90+center.lon)*rad);
+   const r=radiusKm/R*height/(2*Math.tan(e.camera.fov*rad/2)*v.distanceTo(e.camera.position));
+   v.project(e.camera);
+   const x=(1+v.x)*width/2,y=(1-v.y)*height/2;
+   candidates.unshift([x-w/2,y-r-h-12],[x+r+12,y-h/2],[x-w-r-12,y-h/2],[x-w/2,y+r+12]);
+   if(Math.abs(v.z)<1){
+    for(let i=0;i<=4;i++){
+     const u=x+(p.x-x)*i/4,t=y+(p.y-y)*i/4;
+     obstacles.push({left:u-9,right:u+9,top:t-9,bottom:t+9});
+    }
+   }
+  }
   const fit=candidates.find(([x,y])=>x>=8&&x+w<=width-8&&y>=8&&y+h<=height-8&&!obstacles.some(r=>x<r.right+6&&x+w>r.left-6&&y<r.bottom+6&&y+h>r.top-6));
   if(!fit){if(!this.root.hidden)this.root.hidden=true;return;}const [x,y]=fit;if(this.root.hidden)this.root.hidden=false;this.button.style.transform=`translate(${x}px,${y}px)`;this.button.style.width=w+'px';
   const endX=Math.max(x,Math.min(x+w,p.x)),endY=Math.max(y,Math.min(y+h,p.y));const path=this.root.querySelector('path'),line=`M${p.x},${p.y} L${endX},${endY}`;
