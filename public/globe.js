@@ -95,7 +95,7 @@ export class Earth {
   }
   ring(center,km,color,radius=1.012,opacity=.8){const points=[];for(let i=0;i<=96;i++)points.push(position(dest(center,i/96*360,km),radius));return new THREE.Line(new THREE.BufferGeometry().setFromPoints(points),new THREE.LineBasicMaterial({color,transparent:true,opacity,depthWrite:false}));}
   showMidpoint(a,b,center){this.clear(this.selectionGroup);const x=position(a),y=position(b),angle=x.angleTo(y),points=[];for(let n=0;n<=100;n++){const t=n/100;points.push(x.clone().multiplyScalar(Math.sin((1-t)*angle)).addScaledVector(y,Math.sin(t*angle)).normalize().multiplyScalar(1.035));}this.selectionGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(points),new THREE.LineBasicMaterial({color:0x9ffff0,transparent:true,opacity:.95})),this.ring(center,90,0xffffff,1.04,.9));this.focus(center,this.mobile?this.baseDistance:3.3);}
-  setForecasts(forecasts){this.forecasts=forecasts;this.clear(this.forecastGroup);this.clear(this.pathGroup);this.field.material.uniforms.centers.value=Array.from({length:16},(_,i)=>forecasts[i]?position(forecasts[i].center):new THREE.Vector3());this.field.material.uniforms.weights.value=Array.from({length:16},(_,i)=>(forecasts[i]?.modelMatch??0)/100);for(const f of forecasts){
+  setForecasts(forecasts){this.routeHighlights=[];this.forecasts=forecasts;this.clear(this.forecastGroup);this.clear(this.pathGroup);this.field.material.uniforms.centers.value=Array.from({length:16},(_,i)=>forecasts[i]?position(forecasts[i].center):new THREE.Vector3());this.field.material.uniforms.weights.value=Array.from({length:16},(_,i)=>(forecasts[i]?.modelMatch??0)/100);for(const f of forecasts){
     this.forecastGroup.add(this.ring(f.center,f.radiusKm,0xecc18c,1.013,.8),this.ring(f.center,f.radiusKm*.55,0xecc18c,1.034,.4));
     const beacon=new THREE.Sprite(new THREE.SpriteMaterial({map:this.glow,color:0xffb45d,blending:THREE.AdditiveBlending,transparent:true,opacity:.85,depthWrite:false}));beacon.position.copy(position(f.center,1.035));beacon.scale.setScalar(.04);beacon.userData.forecastPulse={from:f.validFrom,until:f.validUntil,opacity:.85};this.forecastGroup.add(beacon);
     const wall=[];for(let n=0;n<96;n++){const p1=dest(f.center,n/96*360,f.radiusKm),p2=dest(f.center,(n+1)/96*360,f.radiusKm),a=position(p1,1.013),b=position(p2,1.013),c=position(p1,1.038),d=position(p2,1.038);wall.push(...a.toArray(),...b.toArray(),...c.toArray(),...b.toArray(),...d.toArray(),...c.toArray());}const wg=new THREE.BufferGeometry();wg.setAttribute('position',new THREE.Float32BufferAttribute(wall,3));this.forecastGroup.add(new THREE.Mesh(wg,new THREE.MeshBasicMaterial({color:0xffb969,transparent:true,opacity:.07,side:THREE.DoubleSide,depthWrite:false})));
@@ -107,7 +107,27 @@ export class Earth {
   }
   highlightSourceForecasts(watches,event){
     if(!event||event.depth<=300)return;
-    for(const watch of watches)if(watch.sources?.includes(event.id))this.highlightForecast(watch);
+    for(const watch of watches){
+      if(!watch.sources?.includes(event.id))continue;
+      const first=this.pathGroup.children.length;
+      this.highlightForecast(watch);
+      if(!['deep-cascade','craton-progression','reflection'].includes(watch.kind))continue;
+      const segments=this.pathGroup.children.slice(first);
+      if(segments.length)(this.routeHighlights??=[]).push(segments);
+    }
+    this.advanceRouteHighlights();
+  }
+  advanceRouteHighlights(now=performance.now()){
+    if(!this.routeHighlights?.length)return;
+    const progress=this.scientific||this.reduced||!Number.isFinite(this.routeHighlightStart)
+      ?1:Math.min(1,Math.max(0,(now-this.routeHighlightStart)/2200));
+    for(const segments of this.routeHighlights){
+      segments.forEach((line,index)=>{
+        const fraction=Math.min(1,Math.max(0,progress*segments.length-index));
+        line.geometry.setDrawRange(0,Math.ceil(line.geometry.attributes.position.count*fraction));
+      });
+    }
+    if(progress===1)this.routeHighlights=[];
   }
   highlightForecast(f){
     this.forecastGroup.add(this.ring(f.center,f.radiusKm,0xffefbd,1.045,1));
@@ -175,7 +195,7 @@ export class Earth {
     if(t===1)this.deepFocus=null;
   }
   selectEvent(e){
-    this.selected=e;this.clear(this.selectionGroup);
+    this.selected=e;this.routeHighlightStart=performance.now();this.clear(this.selectionGroup);
     if(this.geology?.section||this.geology?.curvedPath){
       if(this.geology.section&&!this.geology.locked)this.geology.setSection(true,e);const projected=this.geology.projectEvent(e);if(!projected)return;
       const {point,surface}=projected;
@@ -197,6 +217,7 @@ export class Earth {
     this.syncPresentation();
   }
   syncPresentation(){
+    this.advanceRouteHighlights();
     pulseForecasts(this.forecastGroup.children,performance.now(),this.asOf,!this.scientific&&!this.reduced);
     this.lithosphere?.sync();
     const transparent=this.surfaceMaterial.opacity<1;if(this.surfaceMaterial.transparent!==transparent){this.surfaceMaterial.transparent=transparent;this.surfaceMaterial.needsUpdate=true;}
@@ -213,5 +234,5 @@ export class Earth {
   }
   presentationEvidence(){return {plateLabels:this.labelsEnabled!==false,style:this.scientific?'scientific':'cinematic',surfaceMaterial:this.surfaceMaterial.type,clouds:this.clouds.visible,atmosphere:this.atmosphere.visible,halo:this.halo.visible,stars:this.stars.visible,markers:this.scientific?'solid earthquake discs and non-earthquake diamonds with alpha compositing':'outlined earthquake sprites and non-earthquake diamonds',eventTypePolicy:'Surface, X-ray and section markers distinguish provider-classified non-earthquake/unknown events with diamonds. Original classifications are retained in event records.',surfaceAppearance:this.relief?.enabled&&this.relief.colors?'ETOPO elevation colors':'Illustrative day imagery',lighting:this.scientific?'Unlit surface; no night-light, normal-map or specular shading':this.relief?.enabled||this.geology?.section?'Camera-following inspection light plus cinematic scene lighting':'Illustrative day/night composites with cinematic directional lighting',forecastAnimation:!this.scientific&&!this.reduced?'Active watch beacons pulse in opacity every 4.5 seconds; fixed target geometry':'Static forecast markers',automaticCameraMotionAllowed:!this.scientific&&!this.reduced};}
   setDepth(value){if(this.geology?.section||this.geology?.curvedPath)return;this.depthScale=value;this.deepFocus=null;for(const child of this.selectionGroup.children)if(child.userData.inspectionCursor&&this.selected)child.position.copy(position(this.selected,Math.max(.04,1-this.selected.depth/R*value)));for(const child of this.selectionGroup.children)if(child.userData.inspectionDepthLine&&this.selected){const endpoint=position(this.selected,Math.max(.04,1-this.selected.depth/R*value));child.geometry.attributes.position.setXYZ(1,...endpoint.toArray());child.geometry.attributes.position.needsUpdate=true;child.geometry.computeBoundingSphere();}this.mechanisms?.update();this.setEvents(this.events,this.asOf);this.geology?.drawSlabs();this.geology?.updateCaption();}
-  animate(time,frame){if(this.paused&&!this.spatialView?.active)return;this.advanceDeepFocus();pulseForecasts(this.forecastGroup.children,time??performance.now(),this.asOf,!this.scientific&&!this.reduced);this.geology?.advanceSlabFade();this.stressLayer?.sync();this.relief?.sync();this.slabSurfaces?.sync();this.volcanoActivity?.sync();this.weeklyVolcanoes?.sync();if(this.spatialView?.active){this.spatialView.render(time,frame);return;}this.advanceCamera();this.controls.update();this.renderer.render(this.scene,this.camera);this.focusAnnotation?.update();this.onRecordingFrame?.(performance.now());if(this.labelPoints){for(const {el,p} of this.labelPoints){const v=p.clone().project(this.camera),visible=this.labelsEnabled!==false&&this.plates.visible&&!this.xray&&!this.geology?.section&&p.dot(this.camera.position)>1.08&&Math.abs(v.x)<.92&&Math.abs(v.y)<.9;el.hidden=!visible;if(visible){el.style.left=`${(v.x*.5+.5)*this.container.clientWidth}px`;el.style.top=`${(-v.y*.5+.5)*this.container.clientHeight}px`;}}}const coord=document.querySelector('#coordinates');if(coord){const p=this.camera.position.clone().normalize();coord.textContent=`${(Math.asin(p.y)/RAD).toFixed(1)}° LAT / ${(Math.atan2(-p.z,p.x)/RAD).toFixed(1)}° LON`;}}
+  animate(time,frame){if(this.paused&&!this.spatialView?.active)return;this.advanceRouteHighlights();this.advanceDeepFocus();pulseForecasts(this.forecastGroup.children,time??performance.now(),this.asOf,!this.scientific&&!this.reduced);this.geology?.advanceSlabFade();this.stressLayer?.sync();this.relief?.sync();this.slabSurfaces?.sync();this.volcanoActivity?.sync();this.weeklyVolcanoes?.sync();if(this.spatialView?.active){this.spatialView.render(time,frame);return;}this.advanceCamera();this.controls.update();this.renderer.render(this.scene,this.camera);this.focusAnnotation?.update();this.onRecordingFrame?.(performance.now());if(this.labelPoints){for(const {el,p} of this.labelPoints){const v=p.clone().project(this.camera),visible=this.labelsEnabled!==false&&this.plates.visible&&!this.xray&&!this.geology?.section&&p.dot(this.camera.position)>1.08&&Math.abs(v.x)<.92&&Math.abs(v.y)<.9;el.hidden=!visible;if(visible){el.style.left=`${(v.x*.5+.5)*this.container.clientWidth}px`;el.style.top=`${(-v.y*.5+.5)*this.container.clientHeight}px`;}}}const coord=document.querySelector('#coordinates');if(coord){const p=this.camera.position.clone().normalize();coord.textContent=`${(Math.asin(p.y)/RAD).toFixed(1)}° LAT / ${(Math.atan2(-p.z,p.x)/RAD).toFixed(1)}° LON`;}}
 }

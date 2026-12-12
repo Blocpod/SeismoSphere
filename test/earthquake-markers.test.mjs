@@ -110,6 +110,28 @@ test('watch highlights use retained geometry and honor existing layer visibility
  earth.clear(earth.forecastGroup);earth.clear(earth.pathGroup);earth.highlightSourceForecasts([linked],{id:'deep',depth:300});earth.highlightSourceForecasts([other],{id:'deep',depth:602});assert.equal(earth.forecastGroup.children.length,0);
 });
 
+test('deep-source highlights follow saved route order and complete immediately in static modes',()=>{
+ const watch={kind:'reflection',sources:['source'],center:{lat:1,lon:160},radiusKm:400,
+  path:[{lat:0,lon:179},{lat:2,lon:-179},{lat:1,lon:160}]};
+ for(const mode of ['cinematic','scientific','reduced']){
+  const earth=Object.assign(Object.create(Earth.prototype),{pathGroup:new THREE.Group(),forecastGroup:new THREE.Group(),
+   routeHighlightStart:performance.now(),scientific:mode==='scientific',reduced:mode==='reduced'});
+  earth.highlightSourceForecasts([watch],{id:'source',depth:500});
+  const [first,second]=earth.pathGroup.children;
+  const count=first.geometry.attributes.position.count;
+  if(mode==='cinematic'){
+   earth.advanceRouteHighlights(earth.routeHighlightStart+550);
+   assert.equal(first.geometry.drawRange.count,Math.ceil(count/2));assert.equal(second.geometry.drawRange.count,0);
+   earth.advanceRouteHighlights(earth.routeHighlightStart+1650);
+   assert.equal(first.geometry.drawRange.count,count);assert.equal(second.geometry.drawRange.count,Math.ceil(count/2));
+   earth.advanceRouteHighlights(earth.routeHighlightStart+2200);
+  }
+  assert.equal(first.geometry.drawRange.count,count);assert.equal(second.geometry.drawRange.count,count);
+  assert.deepEqual(earth.routeHighlights,[]);
+  earth.clear(earth.forecastGroup);earth.clear(earth.pathGroup);
+ }
+});
+
 test('catalog and timeline changes refresh section evidence after projecting the current events',()=>{
  globalThis.document={querySelector:()=>null};
  try{
