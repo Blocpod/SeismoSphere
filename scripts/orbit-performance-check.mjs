@@ -58,6 +58,17 @@ for(const phone of [false,true]){
   await page.waitForFunction(()=>!document.body.classList.contains('orbit-glass'),null,{timeout:5000});
   await page.screenshot({path:'artifacts/orbit-'+name+'.png'});
   await page.locator('#layers-open').click();
+  for(const enabled of [false,true]){
+   await page.locator('#clouds-toggle').click();
+   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+   const state=await page.evaluate(()=>{
+    const e=window.globeCheck,u=e.halo.material.uniforms;
+    return {visible:e.clouds.visible,shadow:u.cloudShadow.value,
+      map:u.cloudMap.value===e.clouds.material.uniforms.cloudMap.value,
+      sun:u.sunDirection.value===e.localSun.value};
+   });
+   assert.deepEqual(state,{visible:enabled,shadow:Number(enabled),map:true,sun:true});
+  }
   const toggle=page.locator('#adaptive-toggle');
   await toggle.click();
   assert.equal(await toggle.getAttribute('aria-pressed'),'false');

@@ -337,21 +337,23 @@ export class Earth {
     const skyVertex=`
       varying vec3 viewPoint;
       varying vec3 viewCenter;
-      varying vec3 skySun;
+      varying vec3 skySun,localRay,localPoint;
       varying float globeRadius;
       uniform vec3 sunDirection;
       void main(){
         vec4 p=modelViewMatrix*vec4(position,1.0);
         viewPoint=p.xyz;
+        localPoint=position;
         viewCenter=modelViewMatrix[3].xyz;
         globeRadius=length(modelViewMatrix[0].xyz);
+        localRay=vec3(dot(p.xyz,modelViewMatrix[0].xyz),dot(p.xyz,modelViewMatrix[1].xyz),dot(p.xyz,modelViewMatrix[2].xyz));
         skySun=normalize(mat3(modelViewMatrix)*sunDirection);
         gl_Position=projectionMatrix*p;
       }`;
     const skyHeader=`
       varying vec3 viewPoint;
       varying vec3 viewCenter;
-      varying vec3 skySun;
+      varying vec3 skySun,localRay,localPoint;
       varying float globeRadius;
       // Both shells use the same solar angle at the tangent point. The
       // outer shell's front face would otherwise shift sunrise toward the eye.
@@ -377,7 +379,7 @@ export class Earth {
         return air*mix(vec3(.46,.60,.86),vec3(1.),upper)+belt*vec3(.86,.25,.044);
       }
     `;
-    const skyUniforms={sunDirection:this.localSun};
+    const skyUniforms={sunDirection:this.localSun,cloudMap:{value:cloudMap},cloudShadow:this.cloudShadow};
     const atmosphereMaterial=new THREE.ShaderMaterial({
       uniforms:skyUniforms,vertexShader:skyVertex,fragmentShader:skyHeader+`
         void main(){
@@ -386,12 +388,25 @@ export class Earth {
           vec3 normalAtGround=offset-normalize(viewPoint)*sqrt(max(0.0,1.0-r*r));
           float solar=dot(normalAtGround,skySun);
           float rim=0.23*pow(r,5.0)+0.40*pow(r,18.0)+0.37*pow(r,68.0);
-          gl_FragColor=vec4(scattering(solar,pow(r,115.0),0.),rim*mix(0.42,0.80,smoothstep(-0.35,0.32,solar)));
+          vec3 haze=scattering(solar,pow(r,115.0),0.);
+          // Keep the silhouette blue under the sunlit cloud deck.
+          haze*=mix(vec3(1.),vec3(.56,.78,1.),smoothstep(.12,.56,solar));
+          gl_FragColor=vec4(haze,rim*mix(0.42,0.73,smoothstep(-0.35,0.32,solar)));
         }`,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending
     });
     this.atmosphere=new THREE.Mesh(new THREE.SphereGeometry(1.002,128,80),atmosphereMaterial);
     const haloMaterial=new THREE.ShaderMaterial({
       uniforms:skyUniforms,vertexShader:skyVertex,fragmentShader:skyHeader+`
+        uniform vec3 sunDirection;
+        uniform sampler2D cloudMap;
+        uniform float cloudShadow;
+        // Project the same clouds used by the surface onto the grazing
+        // sunlight path. Explicit mip levels avoid a seam at 180 degrees.
+        float cloudAt(vec3 p,float mip){
+          p=normalize(p);
+          vec2 uv=vec2(atan(-p.z,p.x),asin(clamp(p.y,-1.,1.)))/vec2(6.2831853,3.14159265)+.5;
+          return smoothstep(.08,.74,textureLod(cloudMap,uv,mip).b);
+        }
         void main(){
           vec3 offset=rayOffset();
           float altitude=length(offset)-1.0;
@@ -404,6 +419,29 @@ export class Earth {
           float dawn=exp(-abs(solar+.022)*27.-altitude*51.);
           air=mix(air,air*vec3(.24,.7,1.28),smoothstep(.004,.044,altitude));
           air+=vec3(1.,.44,.06)*dawn;
+          if(cloudShadow>0.&&altitude<.082){
+            vec3 ray=normalize(localRay);
+            vec3 tangent=localPoint-ray*dot(localPoint,ray);
+            float mip=max(0.,log2(float(textureSize(cloudMap,0).x)/2304.));
+            float fade=1.-smoothstep(.05,.082,altitude);
+            float bank=cloudAt(tangent,mip)*fade;
+            float veil=cloudAt(tangent,mip+2.)*fade;
+            float edge=exp(-altitude*85.);
+            float light=smoothstep(-.22,.14,solar);
+            air*=1.-edge*(.27*bank+.14*veil);
+            air+=vec3(.33,.71,1.)*light*(bank*.58+veil*.55)*exp(-altitude*39.);
+            // Behind the terminator the sun ray can strike a cloud before
+            // reaching the top of the atmosphere. Fade across the tangent.
+            float h=dot(tangent,sunDirection);
+            float disc=h*h+1.010025-dot(tangent,tangent);
+            if(h<0.&&disc>0.&&altitude>.005){
+              vec3 p=tangent+sunDirection*(-h-sqrt(disc));
+              float beam=smoothstep(.005,.014,altitude)*(1.-smoothstep(.045,.082,altitude));
+              beam*=smoothstep(0.,.003,disc)*(1.-smoothstep(.012,.06,disc));
+              float transmission=1.-cloudAt(p,mip+1.);
+              air+=vec3(1.,.49,.16)*beam*(1.9*transmission-.65);
+            }
+          }
           gl_FragColor=vec4(air,density*mix(.48,.95,smoothstep(-.35,.32,solar)));
         }`,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending
     });
