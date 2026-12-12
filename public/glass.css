@@ -1537,3 +1537,22 @@ html[data-render-style=scientific] #workspace:has(#section-configure) .section-l
  .vd-actions button{font-size:13px;padding:6px}
  #volcano-directory footer{padding:0 14px 12px}
 }
+
+
+#globe canvas.over-event{cursor:pointer}
+.globe-readout,.globe-readout-pin{position:absolute;top:0;left:0;z-index:5;pointer-events:none}
+.globe-readout:not([hidden]){
+ display:grid;grid-template-columns:auto 1fr;align-items:center;gap:4px 10px;
+ width:min(238px,80vw);padding:11px 14px;color:#eefbff;
+ border:1px solid color-mix(in srgb,var(--tone) 56%,#174058);border-radius:15px;
+ background:linear-gradient(145deg,#194059ec,#021324f5 67%);
+ box-shadow:inset 0 1px #ffffff38,0 9px 25px #0009;backdrop-filter:blur(14px);
+ font:500 13px/1.3 system-ui;font-variant-numeric:tabular-nums
+}
+.globe-readout b{color:var(--tone);font-size:17px}
+.globe-readout span{justify-self:end;color:#c6e5f8;font-size:12px}
+.globe-readout strong,.globe-readout small{grid-column:1/-1;overflow-wrap:anywhere}
+.globe-readout strong{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.globe-readout small{font-size:11px;color:#9ccce4}
+.globe-readout-pin{width:28px;height:28px;border:2px solid white;border-block-color:transparent;border-radius:50%;filter:drop-shadow(0 1px 2px #001022)}
+.globe-readout-pin::after{content:"";position:absolute;inset:-5px;border:2px solid var(--tone);border-inline-color:transparent;border-radius:50%}

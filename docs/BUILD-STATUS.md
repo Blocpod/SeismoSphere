@@ -6,6 +6,12 @@ The goal remains active. Do not describe this research build as the complete six
 
 ## Verified implementation
 
+### Orbital earthquake rings and direct inspection
+
+The cinematic globe projects prominent earthquake rings into ellipses while preserving the catalog centers, palette and circular scientific markers. A direct epicenter or volcano hit takes priority over the outer band. Hover and touch hold show catalog details without moving the camera. The card closes when the camera, catalog or mode changes.
+
+The lighting check measures rendered alpha coverage at the center and limb, checks far-side occlusion, and selects a real earthquake by its outer ring on desktop Edge and touch WebKit. The separate `scripts/globe-touch-check.mjs` check sends a held touch to mobile-emulated Edge and verifies that releasing it preserves the camera and a subsequent tap selects the record. Physical device acceptance remains open.
+
 ### Volcano source comparison and relief
 
 The Live events directory joins displayed records by Smithsonian GVP number, preserves individual report positions and dates, and distinguishes publication age from retrieval age. Selecting a shared marker opens comparison. A catalog location explicitly focused from its source can reopen that record. The terrain preview uses verified ETOPO tiles, bilinear sampling, horizon shading and an orbiting camera. Its sides show the edge of the mesh and carry no geological interpretation.

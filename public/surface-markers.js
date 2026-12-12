@@ -1,5 +1,5 @@
 import {overlappingEvents,setupGroupInspector} from './orbit-groups.js';
-import {eventColor,markerMode} from './event-colors.js';
+import {eventColor,markerMode,ringTilt} from './event-colors.js';
 
 // Use the exact rendered catalog, so a jump cannot silently escape the
 // current observation cutoff, search, magnitude or depth filter.
@@ -47,7 +47,8 @@ export function surfaceLayout(points,camera,width,height){
    const t=Math.max(0,Math.min(1,(size-.029)/.031)),strength=t*t*(3-2*t);
    const diameter=Math.min(14+270*size+38*strength,Math.max(8+31*strength,size*focal/w*(1+.82*strength)));
    const lens=Math.min(1,Math.max(0,(size-.037)/.011));
-   const spread=eventKind.getX(i)===0?1+.23*lens*lens*(3-2*lens):1;
+   const amount=eventKind.getX(i)===0?lens*lens*(3-2*lens):0;
+   const spread=1+.23*amount;
    const radius=diameter*(1+(scale-1)*(.55+.45*strength))*spread*.49;
    let weight=1;
    for(let j=-2;j<=2;j++)for(let k=-2;k<=2;k++){
@@ -62,6 +63,21 @@ export function surfaceLayout(points,camera,width,height){
    const point={x:px,y:py,index:i,space:weight,r:Math.max(4,radius*(.48+.52*weight)),other:eventKind.getX(i)!==0};
    if(eventKind.getX(i)===0){
      if(!grid.has(id))grid.set(id,point);
+     // Keep the ellipse in CSS pixels alongside the existing label layout.
+     // In camera space p = normal * length(position) + origin. Removing
+     // the component parallel to p projects that normal into the image.
+     if(amount>.2&&weight>.35&&radius>9){
+       const m=camera.matrixWorldInverse.elements;
+       const a=m[0]*x+m[4]*y+m[8]*z,b=m[1]*x+m[5]*y+m[9]*z,c=m[2]*x+m[6]*y+m[10]*z;
+       const vx=a+m[12],vy=b+m[13],vz=c+m[14];
+       const dot=a*vx+b*vy+c*vz,v2=vx*vx+vy*vy+vz*vz;
+       const facing=Math.min(1,Math.max(0,-dot/Math.sqrt((a*a+b*b+c*c)*v2)));
+       const ax=a-vx*dot/v2,ay=b-vy*dot/v2;
+       const tilt=amount*(1-facing)*ringTilt;
+       const k=Math.sqrt(tilt/(1-tilt))/Math.max(.001*Math.hypot(a,b,c),Math.hypot(ax,ay));
+       const u=Math.min(1,Math.max(0,(weight-.08)/.87));
+       point.ring={ax:ax*k,ay:-ay*k,diameter:radius/.49*(.65+.35*u*u*(3-2*u))};
+     }
    }
    visible.push(point);
  }
@@ -140,6 +156,26 @@ export class SurfaceMarkers{
    this.enabled=true;
    try{this.enabled=localStorage.getItem('seismosphere-magnitude-labels')!=='off';}catch{}
  }
+ pickRing(pointer,rect){
+   const e=this.earth;
+   if(!this.layout||this.layout!==e.points||!this.layout.visible||!e.eventGroup.visible||
+      e.xray||e.scientific||e.spatialView?.active||e.targetCamera||
+      !this.view.equals(e.camera.matrixWorld)||!this.projection.equals(e.camera.projectionMatrix))return null;
+   // This fallback runs only after all epicenter, volcano and station picks.
+   // Hit the painted bands, never the empty corners of a point sprite.
+   const pad=pointer.pointerType==='touch'?4:2.5;
+   const hits=[];
+   for(const p of this.rings){
+     const {ax,ay,diameter}=p.ring;
+     const x=pointer.clientX-rect.left-p.x,y=pointer.clientY-rect.top-p.y;
+     const r=Math.hypot(x,y,x*ax+y*ay);
+     const distance=Math.min(Math.abs(r-.32*diameter),Math.abs(r-.46*diameter));
+     if(distance<=pad)hits.push({event:this.layout.userData.events[p.index],distance});
+   }
+   if(!hits.length)return null;
+   hits.sort((a,b)=>a.distance-b.distance);
+   return {event:hits[0].event,ids:hits.map(hit=>hit.event.id)};
+ }
  toggleGroups(){
    this.groups=!this.groups;
    try{localStorage.setItem('seismosphere-overlap-labels',this.groups?'on':'off');}catch{}
@@ -172,6 +208,7 @@ export class SurfaceMarkers{
    (this.view??=camera.matrixWorld.clone()).copy(camera.matrixWorld);
    (this.projection??=camera.projectionMatrix.clone()).copy(camera.projectionMatrix);
    const visible=surfaceLayout(points,camera,width,height);
+   this.rings=visible.filter(p=>p.ring);
    e.orbitalScale=surfaceScale(camera,height);
    if(!show||inspecting){this.root.hidden=true;return;}
    const bounds={...e.labelBounds};

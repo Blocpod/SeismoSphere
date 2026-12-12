@@ -4,6 +4,8 @@ export const eventKeys={
   magnitude:[['#72eaff','M <4'],['#ffd257','M4–<5'],['#ff7841','M5–<6'],['#ff365b','M6+']],
   depth:[['#7ce4d1','Shallow <70 km'],['#ffb85f','Intermediate 70–300 km'],['#b89aff','Deep >300 km']]
 };
+// Cap projection compression for legibility at grazing angles.
+export const ringTilt=.66;
 export function eventColor(event,mode){
   const index=mode==='magnitude'?
     (event.mag>=6?3:event.mag>=5?2:event.mag>=4?1:0):

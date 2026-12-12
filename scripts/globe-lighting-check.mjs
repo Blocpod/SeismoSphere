@@ -70,9 +70,29 @@ for(const phone of [false,true]){
     object.material.dispose();
     return pixels.filter((v,i)=>i%4===3&&v>8).length;
    };
-   const samples=[];
+   const samples=[],footprints=[];
    try{
     r.setRenderTarget(target);
+    // Measure the alpha coverage of the actual shader, with the same
+    // event under the camera, at the horizon and in an unstyled capture.
+    for(const [angle,adapt] of [[0,1],[64,1],[64,0]]){
+     const a=angle*Math.PI/180,x=1.009*Math.sin(a),z=1.009*Math.cos(a);
+     camera.setViewOffset(256,256,128*x/(4-z)/Math.tan(Math.PI*35/360),0,256,256);
+     const marker=e.eventPoints([{time:e.asOf,mag:6,type:'earthquake'}],[x,0,z],true);
+     marker.material.uniforms.adaptRings.value=adapt;
+     marker.material.uniforms.pixelScale.value=900;
+     marker.onBeforeRender=()=>{marker.material.uniforms.density.value=1;};
+     count(marker);
+     marker.geometry.dispose();
+     let minX=256,minY=256,maxX=0,maxY=0;
+     for(let j=0;j<256*256;j++)if(pixels[j*4+3]>98){
+       const px=j%256,py=Math.floor(j/256);
+       minX=Math.min(px,minX);maxX=Math.max(px,maxX);
+       minY=Math.min(py,minY);maxY=Math.max(py,maxY);
+     }
+     footprints.push([maxX-minX+1,maxY-minY+1,pixels[(128*256+128)*4+3]]);
+    }
+    camera.clearViewOffset();
     for(const z of [.35,.22]){
      const p=[Math.sqrt(1.009**2-z*z),0,z],events=[{time:e.asOf,mag:6,type:'earthquake'}];
      const surface=e.eventPoints(events,p,true),depth=e.eventPoints(events,p,false);
@@ -81,7 +101,7 @@ for(const phone of [false,true]){
      surface.geometry.dispose();depth.geometry.dispose();
     }
    }finally{r.setRenderTarget(previous);target.dispose();}
-   return {checks,capture,samples,error:r.getContext().getError()};
+   return {checks,capture,samples,footprints,error:r.getContext().getError()};
   });
   assert.deepEqual(errors,[]);
   assert.deepEqual(result.checks,[[true,true,0],[false,true,0],[false,false,0],[false,false,0],
@@ -90,5 +110,37 @@ for(const phone of [false,true]){
   assert.ok(result.capture);
   assert.deepEqual(result.samples.map(row=>row.map(Boolean)),[[true,true,true],[false,false,true]]);
   console.log(name,result);
+  const [center,limb,plain]=result.footprints;
+  for(const [w,h,alpha] of result.footprints)assert.ok(w>12&&h>15&&alpha>180);
+  assert.ok(Math.abs(center[0]-center[1])<=2);
+  assert.ok(limb[0]<limb[1]*.86);
+  assert.ok(Math.abs(plain[0]-plain[1])<=2);
+
+  // Select a real event by its outer ring beyond the usual center hit area.
+  const id=await page.evaluate(()=>globeCheck.points.userData.events.find(e=>e.type==='earthquake'&&e.mag>=5.1).id);
+  await page.locator('#event-search').evaluate((input,id)=>{input.value=id;input.dispatchEvent(new Event('input'));},id);
+  await page.evaluate(()=>{
+   const e=globeCheck;
+   e.focus(e.points.userData.events[0],1.42,false,{regional:true});
+  });
+  await page.waitForFunction(()=>!globeCheck.targetCamera&&globeCheck.surfaceMarkers.rings?.length===1);
+  const hit=await page.evaluate(()=>{
+    const e=globeCheck,p=e.surfaceMarkers.rings[0],rect=e.renderer.domElement.getBoundingClientRect();
+    return {x:rect.left+p.x+.46*p.ring.diameter,y:rect.top+p.y,offset:.46*p.ring.diameter};
+  });
+  assert.ok(hit.offset>(phone?22:9));
+  if(!phone){
+   await page.mouse.move(hit.x,hit.y);
+   const tip=page.locator('.globe-readout');
+   await tip.waitFor({timeout:4000});
+   assert.equal(await tip.locator('strong').textContent(),await page.evaluate(()=>globeCheck.points.userData.events[0].place));
+   await page.screenshot({path:'artifacts/globe-hover.png'});
+   await page.keyboard.press('Escape');
+   assert.ok(await tip.isHidden());
+  }
+  if(phone)await page.touchscreen.tap(hit.x,hit.y);else await page.mouse.click(hit.x,hit.y);
+  await page.waitForFunction(id=>globeCheck.selected?.id===id,id,{timeout:5000});
+  assert.deepEqual(errors,[]);
+  console.log(name,'outer ring picked at',hit.offset.toFixed(1),'CSS px');
  }finally{await browser.close();}
 }

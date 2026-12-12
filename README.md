@@ -34,6 +34,10 @@ The analysis keeps up to 20 of the busiest 2° bins with at least five earthquak
 
 ### Reading the rings
 
+Hover over an earthquake on **Live Earth**, or hold a finger on its marker. A small card shows the place, magnitude, depth and UTC time while the camera stays put. Release to dismiss it after a few seconds. Tap once to inspect the event. You can also select the outer band of a large, distinct marker.
+
+The larger rings tilt toward the horizon as Earth turns. Their centers remain at the catalog coordinates. Ring sizes are visual symbols and carry no measurement of shaking distance or rupture area.
+
 On desktop, hover over a live event or focus its row with the keyboard. A north-up globe centers the epicenter and shows its magnitude, depth and UTC time. A matching reticle appears on the main globe when the event is in view. Press **Esc** to dismiss the preview.
 
 On desktop or mobile, open **Fly to…** and choose **Strongest**, **Deepest** or **Newest**. Each shortcut uses the current filters and time cutoff across both hemispheres. Violet brackets mark earthquakes deeper than 300 km in the cinematic surface view.
@@ -302,6 +306,8 @@ Choose **Locate mantle boundaries** to move the probe to the depth of a mantle l
 | **Responsive access** | Use dedicated mobile navigation and touch-friendly watch panels; launch the Windows workspace from its desktop icon. |
 
 ### Built for the smaller screen
+
+<img src="docs/images/globe-touch.png" alt="Holding an earthquake marker over Indonesia to read the depth, place and UTC time" width="320">
 
 <img src="docs/images/live-earth-mobile.png" alt="SeismoSphere on a phone with magnitude rings and the live timeline" width="320">
 <img src="docs/images/model-watches-mobile.png" alt="SeismoSphere mobile interface with Earth visible above the model-watch sheet and bottom navigation" width="320">

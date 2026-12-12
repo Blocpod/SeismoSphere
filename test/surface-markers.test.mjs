@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from '../public/vendor/three.module.js';
-import {surfaceLayout,surfaceScale,placeMagnitudes,eventDestinations} from '../public/surface-markers.js';
+import {SurfaceMarkers,surfaceLayout,surfaceScale,placeMagnitudes,eventDestinations} from '../public/surface-markers.js';
 
 test('earthquake shortcuts follow the supplied catalog and prefer the newer of equal values',()=>{
  const quake={type:'earthquake',mag:5,depth:47,time:11,lat:12,lon:-95};
@@ -144,4 +144,35 @@ test('overlap replay keeps the displayed cutoff, filter window and exact points 
  const center=swarmTerrainCenter(snapshot,'Overlapping earthquakes');
  const events=terrainObservations(terrainPlan(center),center,snapshot.events,snapshot.asOf);
  assert.deepEqual(events.map(p=>p.row),rows);
+});
+
+test('tilted rings pick only the rendered arcs and follow view offsets, zoom, and cutoff changes',()=>{
+ const camera=new THREE.PerspectiveCamera(35,1,.01,100);
+ camera.position.z=4;camera.setViewOffset(1000,1000,66,-45,1000,1000);camera.updateMatrixWorld();
+ const geometry=new THREE.BufferGeometry();
+ const xyz=[.91,0,.43,0,0,1,0,-.91,.43,0,0,-1];
+ for(const [name,array] of Object.entries({position:xyz,eventKind:[0,0,1,0],pointSize:[.06,.06,.06,.06],emphasis:[1,1,1,1]})){
+   geometry.setAttribute(name,new THREE.Float32BufferAttribute(array,name==='position'?3:1));
+ }
+ const points=new THREE.Points(geometry);
+ points.userData.events=['rim','center','other','far'].map(id=>({id}));
+ const rings=surfaceLayout(points,camera,1000,1000).filter(p=>p.ring);
+ const earth={camera,points,eventGroup:{visible:true}};
+ const markers=Object.assign(Object.create(SurfaceMarkers.prototype),{earth,layout:points,rings,
+   projection:camera.projectionMatrix.clone(),view:camera.matrixWorld.clone()});
+ assert.deepEqual(rings.map(p=>p.index),[0,1]);
+ const [p,q]=rings;
+ const hit=(dx,dy)=>markers.pickRing({pointerType:'mouse',clientX:17+p.x+dx,clientY:21+p.y+dy},{left:17,top:21});
+ const major=.46*p.ring.diameter;
+ assert.ok(p.ring.ax>.5&&Math.abs(p.ring.ay)<1e-6);
+ assert.equal(q.ring.ax,0);
+ assert.equal(hit(0,major).event.id,'rim');
+ assert.equal(hit(major/Math.hypot(p.ring.ax,1),0).event.id,'rim');
+ assert.equal(hit(major,0),null);
+ assert.equal(hit(major,major),null);
+ assert.equal(hit(0,0),null);
+ earth.scientific=true;assert.equal(hit(0,major),null);
+ earth.scientific=false;earth.points=null;assert.equal(hit(0,major),null);
+ earth.points=points;camera.position.z=3;camera.updateMatrixWorld();
+ assert.equal(hit(0,major),null);
 });
