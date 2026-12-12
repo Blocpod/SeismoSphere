@@ -250,6 +250,13 @@ test('small earthquakes retain outlined surface markers on both hemispheres',()=
       earth.forecastGroup=new THREE.Group();
       earth.updateSourceHalos();
       projected.onBeforeRender();
+      assert.equal(projected.material.uniforms.sheenTime.value>0,!scientific);
+      for(const flag of ['reduced','capturing']){
+        earth[flag]=true;
+        projected.onBeforeRender();
+        assert.equal(projected.material.uniforms.sheenTime.value,0);
+        earth[flag]=false;
+      }
       assert.deepEqual([...projected.geometry.attributes.watchSource.array],[1,0,0]);
       assert.equal(projected.material.uniforms.showSources.value,1);
       earth.forecastGroup.visible=false;

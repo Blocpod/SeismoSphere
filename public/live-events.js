@@ -51,7 +51,7 @@ export function setupLiveEvents({getState,selectEvent,onArrivals}){
   if(text.textContent!==message)text.textContent=message;
   panel.hidden=false;
  }
- return {update(){
+ return {hide,update(){
   update();
   onArrivals?.(liveMarkerArrivals(markerTracker,getState()));
  }};

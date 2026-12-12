@@ -347,7 +347,12 @@ export class Earth {
         vec3 ray=normalize(viewPoint);
         return (dot(viewCenter,ray)*ray-viewCenter)/globeRadius;
       }
-      vec3 scattering(float solar,float edge){
+      // Across the horizon, blue upper air remains sunlit after the
+      // tangent point below it has entered Earth's shadow.
+      vec3 scattering(float solar,float edge,float altitude){
+        float horizon=sqrt(max(0.,altitude*(2.+altitude)))/(1.+altitude);
+        float upper=smoothstep(-.09,.055,solar+horizon);
+        float belt=exp(-abs(solar+horizon*.78+.014)*25.);
         float day=smoothstep(-0.24,0.43,solar);
         float dusk=exp(-abs(solar)*9.0);
         vec3 air=mix(vec3(0.075,0.26,0.69),vec3(0.19,0.61,1.0),day);
@@ -356,7 +361,8 @@ export class Earth {
         float sunset=exp(-abs(solar+0.035)*31.0);
         air+=vec3(0.48,0.63,0.85)*arc*(0.18+edge);
         air+=vec3(0.95,0.38,0.05)*dusk*(0.25+edge);
-        return air+vec3(1.0,0.39,0.16)*sunset*(0.4+edge);
+        air+=vec3(.04,.21,.47)*upper*(1.-day)+vec3(1.,.39,.16)*sunset*(.4+edge);
+        return air*mix(vec3(.46,.60,.86),vec3(1.),upper)+belt*vec3(.86,.25,.044);
       }
     `;
     const skyUniforms={sunDirection:this.localSun};
@@ -368,7 +374,7 @@ export class Earth {
           vec3 normalAtGround=offset-normalize(viewPoint)*sqrt(max(0.0,1.0-r*r));
           float solar=dot(normalAtGround,skySun);
           float rim=0.23*pow(r,5.0)+0.40*pow(r,18.0)+0.37*pow(r,68.0);
-          gl_FragColor=vec4(scattering(solar,pow(r,115.0)),rim*mix(0.47,0.92,smoothstep(-0.35,0.32,solar)));
+          gl_FragColor=vec4(scattering(solar,pow(r,115.0),0.),rim*mix(0.47,0.92,smoothstep(-0.35,0.32,solar)));
         }`,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending
     });
     this.atmosphere=new THREE.Mesh(new THREE.SphereGeometry(1.002,128,80),atmosphereMaterial);
@@ -380,7 +386,7 @@ export class Earth {
           if(altitude<0.0)discard;
           float solar=dot(normalize(offset),skySun);
           float density=(0.57*exp(-altitude*87.0)+0.43*exp(-altitude*23.0))*(1.0-smoothstep(0.05,0.115,altitude));
-          gl_FragColor=vec4(scattering(solar,exp(-altitude*146.0)),density*mix(0.47,0.92,smoothstep(-0.35,0.32,solar)));
+          gl_FragColor=vec4(scattering(solar,exp(-altitude*146.0),altitude),density*mix(0.47,0.92,smoothstep(-0.35,0.32,solar)));
         }`,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending
     });
     this.halo=new THREE.Mesh(new THREE.SphereGeometry(1.115,128,80),haloMaterial);
@@ -797,9 +803,11 @@ export class Earth {
     }
     points.userData.started=performance.now();
     points.userData.pulseMs=Math.min(1650,frameMs);
+    points.userData.hasHighlights=ranked.some(e=>e.type==='earthquake'&&e.mag>=4);
     if(points.userData.hasArrivals)this.arrivalRings();
     points.onBeforeRender=(renderer=this.renderer)=>{
       points.material.uniforms.adaptRings.value=!this.capturing&&!this.spatialView?.active&&!this.scientific&&points.userData.projection?1:0;
+      points.material.uniforms.sheenTime.value=points.material.uniforms.adaptRings.value&&!this.reduced?performance.now()*.00084:0;
       points.material.uniforms.orbitSize.value=points.material.uniforms.adaptRings.value?this.orbitalScale??1:1;
       points.material.uniforms.density.value=this.capturing?1:renderer.getPixelRatio();
       points.material.uniforms.showSources.value=this.forecastGroup.visible?1:0;
@@ -926,6 +934,7 @@ export class Earth {
       uniforms:{
         elapsed:{value:2},
         adaptRings:{value:0},
+        sheenTime:{value:0},
         orbitSize:{value:1},
         surfaceOnly:{value:depthTest},
         density:{value:this.renderer.getPixelRatio()},
@@ -937,7 +946,8 @@ export class Earth {
         attribute vec3 color;
         attribute float pointSize,alpha,eventKind,watchSource,arrival,emphasis,depthFocus,deepEvent;
         varying float deep;
-        uniform float pixelScale,showSources,elapsed,density,adaptRings,orbitSize;
+        uniform float pixelScale,showSources,elapsed,density,adaptRings,orbitSize,sheenTime;
+        varying vec3 lens;
         uniform bool surfaceOnly;
         uniform float earthquakeOutline;
         varying float separation;
@@ -962,6 +972,11 @@ export class Earth {
           // are in CSS pixels, independent of the device backing resolution.
           float maximum=density*(14.0+270.0*pointSize+38.0*strength);
           float span=mix(1.0,orbitSize,.55+.45*strength);
+          // A moving reflection stays on the glass. Only actual arrivals
+          // get an expanding front. Offset the reflection by globe position.
+          float angle=sheenTime+dot(position,vec3(3.,-4.,2.));
+          lens=vec3(cos(angle),sin(angle),adaptRings*(1.-kind)*smoothstep(.037,.048,pointSize));
+          span*=1.+.23*lens.z;
           float crowd=1.0-smoothstep(.08,.95,separation);
           span*=1.0-.35*crowd*(1.0-step(0.,phase)*(1.0-step(1.,phase)));
           gl_PointSize=clamp(diameter*(1.0+0.82*strength),minimum,maximum)*span*scaleFactor;
@@ -971,6 +986,7 @@ export class Earth {
       fragmentShader:`
         uniform sampler2D sprite;
         uniform float earthquakeOutline,contextAlpha;
+        varying vec3 lens;
         varying float deep;
         varying float separation;
         varying vec3 tint;
@@ -1018,6 +1034,20 @@ export class Earth {
             color+=tint*(.48*spill+.16*halo)*(1.-outline);
             color=mix(color,vec3(1.),light*glint*glint*.56);
             alpha=max(alpha,spill*.66);
+            if(lens.z>0.){
+              float accent=lens.z*smoothstep(.14,.92,separation);
+              vec2 radial=centered/max(r,.001);
+              float lobe=clamp(dot(radial,lens.xy),0.,1.);
+              float catchlight=pow(lobe,22.);
+              float outer=abs(r-.46);
+              float ridge=1.-smoothstep(.006,.012+pixel,outer);
+              float dark=1.-smoothstep(.012+pixel,.02+2.*pixel,outer);
+              float bloom=exp(-13.*abs(r-.32))*(1.-outline);
+              color=mix(color,vec3(.002,.006,.019),accent*dark*(1.-ridge)*.93);
+              color=mix(color,tint*1.28,accent*ridge);
+              color+=accent*(tint*.42*bloom+vec3(.94,.98,1.)*catchlight*max(rim,ridge));
+              alpha=max(alpha,accent*max(max(.58*dark,.86*ridge),.72*bloom));
+            }
             float preserve=max(sphere,step(0.0,phase)*(1.0-step(1.0,phase)));
             alpha*=mix(0.09,1.0,max(clarity,preserve));
           }else if(earthquakeOutline>0.5){
@@ -1968,6 +1998,7 @@ export class Earth {
     if(!this.reduced&&!this.scientific){
       const points=this.points;
       if(points?.visible&&points.userData.hasArrivals&&now-points.userData.started<(points.userData.pulseMs??1650))return 0;
+      if(points?.visible&&points.userData.hasHighlights&&points.userData.projection&&this.eventGroup.visible)return 1000/30;
       if(this.sourcePulse?.playing||this.field?.visible&&this.fieldMode==='waves'&&this.fieldDrafts?.length||
          this.pathGroup.visible&&this.pathGroup.children.some(p=>p.visible&&p.userData.animatedPath)||
          this.forecastGroup.visible&&this.forecastGroup.children.some(p=>p.visible&&p.userData.forecastPulse)||

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {freshCatalog} from '../public/live-events.js';
+import {catalogDetails} from '../public/catalog-details.js';
 import {timeFrame,stepTarget} from '../public/time-navigation.js';
 test('relative replay and future windows keep the last live cutoff until return to live',()=>{
  const hour=3600000,start=Date.UTC(2026,0,5);
@@ -63,7 +64,7 @@ test('scrubbing during a live load renders only the latest requested historical 
  };
  const loadSource=source.slice(source.indexOf('let loadPending='),source.indexOf('function showSelection'));
  const load=new Function('state','api','renderEvents',`
-  const earth=null,previewIds=new Map(),setupLiveEvents=()=>({update(){}}),
+  const earth=null,previewIds=new Map(),renderCatalogBadge=()=>{},setupLiveEvents=()=>({update(){}}),
    updateStatus=()=>{},renderForecasts=()=>{},renderActivity=()=>{},updateTime=()=>{},toast=()=>{};
   ${loadSource}
   return load;
@@ -73,6 +74,48 @@ test('scrubbing during a live load renders only the latest requested historical 
  state.asOf=10;const last=load();release();
  assert.equal(await first,true);assert.equal(await last,true);
  assert.deepEqual(applied,[[10]]);assert.equal(queries.length,2);assert.equal(state.asOf,10);
+});
+test('catalog details separate observation, feed and replay times and respect provider',()=>{
+ const newest={type:'earthquake',time:15};
+ const state={asOf:25,live:true,status:{config:{catalogProvider:'USGS'},feed:{status:'live',generated:17,fetchedAt:20}},
+  events:[{type:'earthquake',time:40},{type:'explosion',time:22},newest,{type:'earthquake',time:3}]};
+ assert.equal(catalogDetails(state,30).event,newest);
+ assert.match(catalogDetails(state,900018).note,/freshness/);
+ state.catalogError='Load failed';
+ assert.match(catalogDetails(state).note,/reach the host/);
+ state.status.config.catalogProvider='EMSC';
+ assert.equal(catalogDetails(state).rows.length,2);
+ state.live=false;
+ assert.match(catalogDetails(state).note,/Replay/);
+ state.future=true;
+ assert.equal(catalogDetails(state).event,null);
+});
+test('preview skips analysis and repeated catalog notifications during load produce one more read',async()=>{
+ const state={live:true,mode:'strict'},renders=[];
+ let reads=0,calculations=0,release;
+ const gate=new Promise(resolve=>{release=resolve;});
+ const api=async url=>{
+  if(url==='status')return {feed:{fetchedAt:99}};
+  if(url.startsWith('events?'))return {events:[++reads],feed:{fetchedAt:reads}};
+  calculations++;
+  if(calculations===1)await gate;
+  return {asOf:Date.now(),candidates:[]};
+ };
+ const loadSource=source.slice(source.indexOf('let loadPending='),source.indexOf('function showSelection'));
+ const load=new Function('state','api','renderEvents',`
+  const earth=null,previewIds=new Map(),renderCatalogBadge=()=>{},setupLiveEvents=()=>({update(){}}),
+   updateStatus=s=>state.status=s,renderSwarmSummary=()=>{},renderForecasts=()=>{},renderActivity=()=>{},updateTime=()=>{},toast=()=>{};
+  ${loadSource}
+  return load;
+ `)(state,api,()=>renders.push(state.status.feed.fetchedAt));
+ assert.equal(await load({previewOnly:true}),true);
+ assert.equal(calculations,0);
+ const read=load();
+ load({afterPending:true});load({afterPending:true});
+ release();
+ assert.equal(await read,true);
+ assert.deepEqual(renders,[1,2,3]);
+ assert.equal(calculations,2);
 });
 test('first live catalog renders while analysis is pending and survives a model failure',async()=>{
  const state={live:true,mode:'strict',asOf:1,analysis:null};
@@ -88,7 +131,7 @@ test('first live catalog renders while analysis is pending and survives a model 
  };
  const loadSource=source.slice(source.indexOf('let loadPending='),source.indexOf('function showSelection'));
  const load=new Function('state','api','renderEvents','$',`
-  const earth=null,setupLiveEvents=()=>({update(){}}),
+  const earth=null,renderCatalogBadge=()=>{},setupLiveEvents=()=>({update(){}}),
    updateStatus=()=>{},renderActivity=()=>{},updateTime=()=>{},toast=()=>{};
   ${loadSource}
   return load;
@@ -105,7 +148,7 @@ const body=source.slice(source.indexOf('function renderCatalogBadge('),source.in
  source.slice(source.indexOf('async function refreshCatalogOnOpen(){'),source.indexOf("$('#refresh').onclick="));
 function harness({role='owner',pending=null,loaded=true,saved=true,feed={status:'live'}}={}){
  const elements={'#refresh':{disabled:false},'#feed-status':{set innerHTML(html){this.textContent=html.replace('<i></i> ','');}}},calls=[],messages=[];
- const create=new Function('state','deviceRole','loadPending','api','load','$','toast','freshCatalog','let catalogSyncing=false,lastCatalogSync=0;'+body+';return {run:refreshCatalogOnOpen,badge:renderCatalogBadge,synced:()=>lastCatalogSync};');
+ const create=new Function('state','deviceRole','loadPending','api','load','$','toast','freshCatalog','let catalogSyncing=false,lastCatalogSync=0,renderFeedDetails;'+body+';return {run:refreshCatalogOnOpen,badge:renderCatalogBadge,synced:()=>lastCatalogSync};');
  const state={live:true,status:{config:{catalogProvider:'USGS'},feed:saved?{fetchedAt:1}:{}}};
  const controller=create(state,role,pending,async()=>{calls.push('fetch');return feed;},async()=>{calls.push('load');return loaded;},s=>elements[s],s=>messages.push(s),freshCatalog);return {...controller,state,elements,calls,messages};
 }
@@ -135,7 +178,7 @@ test('launch refresh waits for older workspace requests and only marks rendered 
 });
 
 test('resuming a live workspace refreshes the owner feed and immediately reloads paired viewers',()=>{
- const hooks=source.slice(source.indexOf('function resumeLiveCatalog(){'),source.indexOf("load();if(deviceRole!=='viewer')"));
+ const hooks=source.slice(source.indexOf('function resumeLiveCatalog(){'),source.indexOf('renderFeedDetails=setupCatalogDetails('));
  function simulate(role){
   const handlers={},calls=[],state={live:true},doc={visibilityState:'visible',addEventListener:(key,fn)=>handlers[key]=fn};
   let now=100000;

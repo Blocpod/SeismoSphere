@@ -13,6 +13,7 @@ import {setupSourcePulse} from './source-pulse.js';
 import {setupDepthShell} from './depth-shell.js';
 import {setupEventSection} from './event-section.js';
 import {freshCatalog,setupLiveEvents} from './live-events.js';
+import {setupCatalogDetails} from './catalog-details.js';
 import {RadialSpacing} from './radial-spacing.js';
 import {discoverRadialSpacing} from './radial-geometry.js';
 import {setupCalibration} from './calibration.js';
@@ -69,7 +70,10 @@ async function api(url,body){
   const isolatedEvidence=['countPlanId','detectionReviewId','spatialQuestion','stressRecordId','calibrationId','protocolId','resolutionReviewId','weeklyVolcanoId','volcanoStatusId','crustPoint','slabPoint','reliefPoint','randomizationRunId','diagnosticRunId','instrumentRecordId','mechanismRecordId','volcanoId','cratonId','gnssRecordId','statisticalRunId','learnedRunId'].some(k=>body?.[k]);
   if(url==='chat'&&!isolatedEvidence&&earth?.geodesy?.group.visible&&earth.geodesy.selected&&!body?.analysisId&&!body?.forecastId&&/\b(?:gnss|gps|velocity|velocities|this station|selected station)\b/i.test(body?.message??''))body={...body,gnssRecordId:earth.geodesy.record.id,gnssStationId:earth.geodesy.selected.station.id,asOf:state.live?Date.now():state.asOf,mode:state.mode};
   if(url==='chat'&&!isolatedEvidence&&!body?.gnssRecordId)body={...body,analysisId:state.selectedForecast?.previewAnalysisId??previewIds.get(state.selectedForecast?.key)??state.analysis?.analysisId,forecastId:state.selectedForecast?.id??null,eventId:state.selectedEvent?.id??null,...(earth?.spatialLayer?.active?(earth.spatialLayer.report.family==='learned'?{learnedRunId:earth.spatialLayer.report.id,learnedModel:earth.spatialLayer.report.inference?.model??'graph'}:{statisticalRunId:earth.spatialLayer.report.id,horizonDays:earth.spatialLayer.days}):{})};
-  const r=await fetch('/api/'+url,body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}),j=await r.json();
+  const options=body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)};
+  if(url==='refresh')options.signal=AbortSignal.timeout(110000);
+  else if(url==='status'||url.startsWith('events?')||url.startsWith('analysis?'))options.signal=AbortSignal.timeout(60000);
+  const r=await fetch('/api/'+url,options),j=await r.json();
   if(!r.ok){if(r.status===401&&location.protocol==='https:')location.replace('/pair.html?expired=1');throw new Error(j.error??`HTTP ${r.status}`);}
   return j;
 }
@@ -301,7 +305,7 @@ function renderForecasts(sourceTarget=null){
  routeNote.hidden=state.live||state.future||state.mode!=='strict';
  if(!routeNote.hidden)routeNote.textContent=a.routeVersion?'Route revision at cutoff · '+a.routeVersion.slice(0,12):'No routes had been saved by this cutoff.';
 }
-function updateTime(){resolutionHistory?.sync();const heading=document.querySelector('.event-panel h2');heading.firstChild.textContent=state.live?'Live events ':state.future?'Observations ':'Historical events ';document.body.classList.toggle('replaying',!state.live);const display=state.future?state.displayTime:state.asOf;earth?.setSunlight(display);$('#timeline-slider').value=Math.round((display-timelineBase(state))/3600000);$('#timeline-slider').setAttribute('aria-label',state.timelineAnchor?'Timeline hours relative to replay cutoff':'Timeline hours relative to now');$('#timeline-slider').setAttribute('aria-valuetext',new Date(display).toISOString());$('#timeline-time').textContent=timelineDate(display);$('#timeline-time').title=new Date(display).toISOString();$('#timeline-mode').textContent=state.live?'LIVE CATALOG':state.future?'FUTURE · HYPOTHESES ONLY':state.mode==='strict'?'STRICT OBSERVATION REPLAY':'REVISED-CATALOG REPLAY';$('#scene-subtitle').textContent=state.live?'Global seismic activity, in depth.':state.future?'Future view contains model hypotheses only.':`Earth as of ${date(state.asOf)}`;$('[data-hours="0"]').textContent=state.timelineAnchor?'CUTOFF':'NOW';drawTimeline();}
+function updateTime(){resolutionHistory?.sync();if(!state.live)$('.event-panel h2').firstChild.textContent=state.future?'Observations ':'Historical events ';document.body.classList.toggle('replaying',!state.live);const display=state.future?state.displayTime:state.asOf;earth?.setSunlight(display);$('#timeline-slider').value=Math.round((display-timelineBase(state))/3600000);$('#timeline-slider').setAttribute('aria-label',state.timelineAnchor?'Timeline hours relative to replay cutoff':'Timeline hours relative to now');$('#timeline-slider').setAttribute('aria-valuetext',new Date(display).toISOString());$('#timeline-time').textContent=timelineDate(display);$('#timeline-time').title=new Date(display).toISOString();if(!state.live)$('#timeline-mode').textContent=state.future?'FUTURE · HYPOTHESES ONLY':state.mode==='strict'?'STRICT OBSERVATION REPLAY':'REVISED-CATALOG REPLAY';$('#scene-subtitle').textContent=state.live?'Global seismic activity, in depth.':state.future?'Future view contains model hypotheses only.':`Earth as of ${date(state.asOf)}`;$('[data-hours="0"]').textContent=state.timelineAnchor?'CUTOFF':'NOW';drawTimeline();}
 function timelineDate(time){
  return state.timelineAnchor?new Date(time).toISOString().slice(0,16).replace('T',' '):date(time);
 }
@@ -336,7 +340,8 @@ function drawTimeline(){
  $('.timeline-caption span:first-child').textContent='EARTHQUAKES · '+960/size+'H BINS · √COUNT';
  $('.timeline-caption span:last-child').textContent=state.timelineAnchor?'AFTER CUTOFF →':'HYPOTHESES ONLY →';
 }
-function renderCatalogBadge(failed=false){
+let renderFeedDetails;
+function renderCatalogBadge(failed=!!state.catalogError){
  const feed=state.status?.feed??{},imported=state.status?.config.catalogProvider==='EMSC';
  const cached=Number.isFinite(feed.fetchedAt);
  const badge=$('#feed-status');
@@ -344,13 +349,20 @@ function renderCatalogBadge(failed=false){
  if(state.future)label='MODEL VIEW';
  else if(!state.live)label='REPLAY';
  else if(imported)label='IMPORTED · EMSC';
- else if(failed)label=cached?'CACHED · SYNC FAILED':'SYNC FAILED';
  else if(catalogSyncing)label=cached?'SYNCING · CACHED':'SYNCING CATALOG';
+ else if(failed||feed.status==='stale')label=cached?'CACHED · SYNC FAILED':'SYNC FAILED';
  else if(freshCatalog(feed))label='LIVE DATA';
  else label=cached?'CACHED · USGS':feed.status==='stale'?'SYNC FAILED':'CONNECTING';
  badge.className='status '+(label==='LIVE DATA'?'':'stale');
- badge.innerHTML=`<i></i> ${label}`;
+ if(badge.textContent?.trim()!==label)badge.innerHTML=`<i></i> ${label}`;
  badge.title=imported?'Imported EMSC catalog':cached?`Last successful USGS sync: ${new Date(feed.fetchedAt).toISOString()}`:'No successful USGS sync recorded';
+ if(state.live){
+  const live=label==='LIVE DATA';
+  const title=$('.event-panel h2'),mode=$('#timeline-mode');
+  if(title)title.firstChild.textContent=live?'Live events ':imported?'Imported events ':cached?'Saved events ':'Events ';
+  if(mode)mode.textContent=live?'LIVE CATALOG':imported?'IMPORTED':cached?'SAVED CATALOG':'CONNECTING';
+ }
+ renderFeedDetails?.(label);
 }
 function updateStatus(s){
  state.status=s;
@@ -362,12 +374,19 @@ let loadPending=null;
 function catalogViewKey(){
  return JSON.stringify([state.live,state.mode,state.live?null:state.asOf,state.track?.analysisId]);
 }
-function load(){
- if(loadPending)return loadPending;
+function load({previewOnly=false,afterPending=false}={}){
+ if(loadPending){
+  if(afterPending)reloadQueued=true;
+  return loadPending;
+ }
  // If navigation overtakes a catalog request, fetch the latest view before resolving.
  loadPending=(async()=>{
   let result;
-  do { result=await loadWorkspace(catalogViewKey()); } while(result===null);
+  do {
+   reloadQueued=false;
+   result=await loadWorkspace(catalogViewKey(),previewOnly);
+   previewOnly=false;
+  }while(result===null||reloadQueued);
   return result;
  })().finally(()=>{loadPending=null;});
  return loadPending;
@@ -377,31 +396,43 @@ const liveEvents=setupLiveEvents({
  selectEvent:event=>{earth?.setXray(true);selectEvent(event);},
  onArrivals:events=>earth?.pulseArrivals(events)
 });
-let loading=false;
-async function loadWorkspace(key){
+let loading=false,reloadQueued=false;
+async function loadWorkspace(key,previewOnly=false){
  loading=true;
  let preview=false;
  try{
   const cutoff=state.live?Date.now():state.asOf;
   const qs=`asOf=${cutoff}&mode=${state.mode}`;
-  const observations=Promise.all([api('events?'+qs),api('status')]);
+  const observations=Promise.all([api('events?'+qs),api('status')]).then(([catalog,status])=>{
+   // Bind freshness to the events response even if a refresh landed between GETs.
+   if(catalog.feed)status.feed=catalog.feed;
+   if(catalog.catalogProvider&&catalog.catalogProvider!==status.config.catalogProvider)
+    throw Error('Catalog provider changed during refresh. Reload the workspace.');
+   return [catalog,status];
+  });
   // On first launch, draw observations before the slower watch calculation.
   // Subsequent loads replace existing watches and their catalog together.
   if(state.live&&!state.analysis){
    const [catalog,status]=await observations;
    if(catalogViewKey()!==key)return null;
-   updateStatus(status);
    state.asOf=cutoff;
    state.events=catalog.events;
+   updateStatus(status);
    renderEvents();renderActivity();updateTime();
    preview=true;
+   if(previewOnly)return true;
   }
   const [[catalog,status],analysis]=await Promise.all([observations,api('analysis?'+qs+(state.track?'&track='+state.track.analysisId:''))]);
   if(catalogViewKey()!==key)return null;
-  if(!preview)updateStatus(status);
   state.asOf=analysis.asOf;
   state.events=catalog.events;
   state.analysis=analysis;
+  if(state.live&&(state.catalogFailureAt==null||status.feed?.fetchedAt>state.catalogFailureAt)){
+   state.catalogError=null;
+   state.catalogFailureAt=null;
+  }
+  if(!preview)updateStatus(status);
+  else renderCatalogBadge();
   if(state.track)state.track.candidates.forEach((f,i)=>{f.replayResult=analysis.results[i];});
   for(const forecast of analysis.candidates)previewIds.set(forecast.key,analysis.analysisId);
   while(previewIds.size>256)previewIds.delete(previewIds.keys().next().value);
@@ -417,6 +448,10 @@ async function loadWorkspace(key){
   return true;
  }catch(error){
   if(catalogViewKey()!==key)return null;
+  if(state.live){
+   state.catalogError=error.message;
+   renderCatalogBadge();
+  }
   if(state.playing)setTimelinePlaying(false);
   if(preview)$('#forecast-list').textContent='Model watches unavailable. Refresh to retry.';
   toast(error.message,true);
@@ -914,19 +949,25 @@ $('#event-search').oninput=e=>{state.search=e.target.value.trim().toLowerCase();
 let catalogSyncing=false,lastCatalogSync=0;
 async function refreshCatalogOnOpen(){
  if(deviceRole==='viewer'||catalogSyncing)return;
- let failed=false;
+ let failed=false,feed;
  catalogSyncing=true;
  $('#refresh').disabled=true;
  renderCatalogBadge();
  try{
-  const feed=await api('refresh',{});
+  let requestError;
+  try{feed=await api('refresh',{});}catch(error){requestError=error;}
   if(loadPending)await loadPending;
-  if(!await load())throw new Error('Catalog retrieval finished, but the workspace could not update. Retry refresh.');
+  if(!await load())throw requestError??new Error('Catalog retrieval finished, but the workspace could not update. Retry refresh.');
+  if(requestError)throw requestError;
   if(feed.status!=='live')throw new Error(feed.error??'Catalog refresh failed; showing saved data.');
+  state.catalogError=null;
+  state.catalogFailureAt=null;
   lastCatalogSync=Date.now();
  }
  catch(e){
   failed=true;
+  state.catalogError=e.message;
+  state.catalogFailureAt=feed?.status==='live'?null:(state.status?.feed?.fetchedAt??0);
   const imported=state.status?.config.catalogProvider==='EMSC';
   const saved=Number.isFinite(state.status?.feed.fetchedAt);
   const context=imported?'Showing the imported EMSC catalog. ':saved?'Showing the saved USGS catalog. ':'No successful USGS sync recorded. ';
@@ -1105,7 +1146,7 @@ $('#find-analogues').onclick=async()=>{try{const r=await api('analogues',{eventI
 $('#find-analogues').insertAdjacentHTML('afterend','<button id="neural-analogues" class="secondary full" style="margin-top:9px">Search neural sequence graphs</button>');
 $('#neural-analogues').onclick=async()=>{const button=$('#neural-analogues');button.disabled=true;$('#analogue-result').textContent='Encoding historical sequence graphs with your local embedding model…';try{const r=await api('neural-analogues',{eventId:state.selectedEvent?.id,asOf:state.asOf,mode:state.mode});renderNeuralAnalogues(r);}catch(e){$('#analogue-result').textContent=e.message;}finally{button.disabled=false;}};
 $('#settings-form').insertAdjacentHTML('afterend','<p class="muted" style="margin-top:24px">Data and rendering credits: <a href="https://earthquake.usgs.gov/" target="_blank" rel="noreferrer">USGS</a> · <a href="https://github.com/fraxen/tectonicplates" target="_blank" rel="noreferrer">Bird PB2002 / fraxen</a> · <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noreferrer">Solar System Scope (CC BY 4.0)</a> · <a href="https://threejs.org/" target="_blank" rel="noreferrer">Three.js</a>. Earth imagery and lighting are illustrative, not live satellite observations.</p>');
-const stream=new EventSource('/api/stream');stream.onmessage=e=>{try{const j=JSON.parse(e.data);if(j.type==='eonet')document.dispatchEvent(new CustomEvent('seismo-eonet'));if(j.type==='weekly-volcanoes')document.dispatchEvent(new CustomEvent('seismo-weekly-volcanoes'));if(j.type==='volcano-status')document.dispatchEvent(new CustomEvent('seismo-volcano-status'));if(j.type==='routes'){clearSelection();load();}if(j.type==='catalog'&&state.live&&!catalogSyncing)load();if(j.type==='ledger')loadLedger();if(j.type==='protocol'){loadLedger();document.dispatchEvent(new Event('seismo-protocol'));}if(j.type==='randomization')document.dispatchEvent(new CustomEvent('seismo-randomization',{detail:j}));if(j.type==='import')document.dispatchEvent(new CustomEvent('seismo-import',{detail:j.job}));}catch{}};
+const stream=new EventSource('/api/stream');stream.onmessage=e=>{try{const j=JSON.parse(e.data);if(j.type==='eonet')document.dispatchEvent(new CustomEvent('seismo-eonet'));if(j.type==='weekly-volcanoes')document.dispatchEvent(new CustomEvent('seismo-weekly-volcanoes'));if(j.type==='volcano-status')document.dispatchEvent(new CustomEvent('seismo-volcano-status'));if(j.type==='routes'){clearSelection();load();}if(j.type==='catalog'&&state.live&&!catalogSyncing)load({afterPending:true});if(j.type==='ledger')loadLedger();if(j.type==='protocol'){loadLedger();document.dispatchEvent(new Event('seismo-protocol'));}if(j.type==='randomization')document.dispatchEvent(new CustomEvent('seismo-randomization',{detail:j}));if(j.type==='import')document.dispatchEvent(new CustomEvent('seismo-import',{detail:j.job}));}catch{}};
 stream.onerror=()=>{if(location.protocol==='https:')fetch('/api/access',{cache:'no-store'}).then(r=>r.json()).then(a=>{if(!a.authenticated)location.replace('/pair.html?expired=1');}).catch(()=>{});};
 $$('[data-mobile]').forEach(b=>b.onclick=()=>{const tab=b.dataset.mobile;document.body.classList.remove('mobile-events','mobile-watches','mobile-copilot');$$('[data-mobile]').forEach(x=>x.classList.toggle('active',x===b));if(tab==='events'){document.body.classList.add('mobile-events');revealEventRow();}if(tab==='watches'){earth?.spatialLayer?.clear();document.body.classList.add('mobile-watches');}if(tab==='copilot'){document.body.classList.add('mobile-copilot');$('#chat-panel').hidden=false;$('#command-input').focus();}else $('#chat-panel').hidden=true;if(tab==='earth')$('#selection').hidden=true;if(tab==='research'){openDialog('#research-dialog');}});
 setupStatisticalLab(api);
@@ -1199,7 +1240,10 @@ function resumeVolcanoFeeds(){
 let reconnecting=false;
 stream.addEventListener('error',()=>{reconnecting=true;});
 stream.addEventListener('open',()=>{
- if(reconnecting)resumeVolcanoFeeds();
+ if(reconnecting&&state.live){
+  resumeVolcanoFeeds();
+  if(!catalogSyncing)load({afterPending:true});
+ }
  reconnecting=false;
 });
 function resumeLiveCatalog(){
@@ -1221,4 +1265,8 @@ window.addEventListener('pageshow',event=>{if(event.persisted)resumeLiveCatalog(
 document.addEventListener('visibilitychange',()=>{
  if(document.visibilityState==='visible'&&Date.now()-lastCatalogSync>60000)resumeLiveCatalog();
 });
-load();if(deviceRole!=='viewer')refreshCatalogOnOpen();loadLedger().catch(()=>{});
+renderFeedDetails=setupCatalogDetails({state,refresh:deviceRole==='viewer'?()=>load({afterPending:true}):refreshCatalogOnOpen,
+ viewer:deviceRole==='viewer',renderCatalogBadge,onStale:liveEvents.hide});
+load({previewOnly:deviceRole!=='viewer'});
+if(deviceRole!=='viewer')refreshCatalogOnOpen();
+loadLedger().catch(()=>{});

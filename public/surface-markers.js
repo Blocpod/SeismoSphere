@@ -45,7 +45,9 @@ export function surfaceLayout(points,camera,width,height){
    const size=pointSize.getX(i);
    const t=Math.max(0,Math.min(1,(size-.029)/.031)),strength=t*t*(3-2*t);
    const diameter=Math.min(14+270*size+38*strength,Math.max(8+31*strength,size*focal/w*(1+.82*strength)));
-   const radius=diameter*(1+(scale-1)*(.55+.45*strength))*.49;
+   const lens=Math.min(1,Math.max(0,(size-.037)/.011));
+   const spread=eventKind.getX(i)===0?1+.23*lens*lens*(3-2*lens):1;
+   const radius=diameter*(1+(scale-1)*(.55+.45*strength))*spread*.49;
    let weight=1;
    for(let j=-2;j<=2;j++)for(let k=-2;k<=2;k++){
      const p=grid.get(id+j*cols+k);

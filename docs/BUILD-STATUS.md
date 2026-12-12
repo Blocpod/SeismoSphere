@@ -6,6 +6,12 @@ The goal remains active. Do not describe this research build as the complete six
 
 ## Verified implementation
 
+### 2026-12-12 Globe lighting and catalog refresh
+
+The atmospheric shader now shades the outer horizon by altitude and solar angle. Larger earthquake markers have a contrasting outer edge and a moving highlight in orbital view. The existing point batch handles the effect. Scientific mode, reduced motion and figure capture suppress the motion. Edge and mobile WebKit rendered Pacific and Americas views, passed horizon occlusion checks for surface markers and exported a figure without WebGL errors.
+
+Chrome requested one watch analysis on a normal owner launch. The catalog dialog reports the displayed feed timestamps, unfiltered latest earthquake and retry state. A simulated refresh failure preserved observations and changed the timeline to saved data. A manual retry overlapping reconnect notifications issued a single refresh and restored live status. Mobile WebKit also displayed saved status after a simulated host connection failure.
+
 ### 2026-12-12 VR mantle controls and startup questions
 
 The running app rendered a true-depth LITHO1.0 interior in a controlled Edge WebXR session. A simulated 10 cm rise reduced depth by 10 km. Ray controls jumped between model layers, moved by 25 km, selected and located a synthetic earthquake and toggled Slab2. The fixed snapshot excluded an event after the cutoff and retained the selection after the globe catalog changed. Returning to Globe showed the updated catalog. The check ended a second entry during loading and verified that a late response left the new AR session in placement mode.
