@@ -23,6 +23,10 @@ Selecting an event interrupts a sequence. Changing cutoff, filters or section st
 
 `node scripts/sonification-check.mjs` renders actual Chrome offline audio and checks left/right energy, camera reversal, distance attenuation, pitch, age and magnitude effects, HRTF output, native legacy spatial APIs and silence after the tone. Real app interactions cover selected-event playback, volume zero, chronological sequences, section subsets, filter/replay cancellation, cleared historical readouts, mute and responsive dialogs. The visibility test deliberately controls the hidden-page property; it does not certify physical background-app behavior.
 
+To record a sequence, start **Play plotted sequence** in Audio settings, then open **Tools → Record Earth**, select **Include catalog audio**, and start recording. The checkbox captures the tones playing during the clip. A replay cutoff keeps the sequence on the same catalog while you record.
+
+In Edge, a downloaded 1280 × 720 MP4 from this workflow decoded to 4.117 seconds of stereo audio at 48 kHz. Its peak sample amplitude was 0.00213. The video and evidence JSON both passed their SHA-256 checks. Local capture: `artifacts/download-acceptance/seismosphere-clip-8f887f1213ed.mp4`.
+
 The installed Windows Playwright WebKit 26.5 exposes neither AudioContext nor OfflineAudioContext. Its explicit unavailable state and mobile dialogs are verified, **not audio output**. Real Safari, mobile speakers/headphones and XR listening remain device-acceptance work.
 
 References: [Web Audio specification](https://webaudio.github.io/web-audio-api/), [AudioListener position compatibility](https://developer.mozilla.org/en-US/docs/Web/API/AudioListener/positionX).
