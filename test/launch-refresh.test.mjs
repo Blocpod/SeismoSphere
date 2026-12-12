@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import {freshCatalog} from '../public/live-events.js';
 import {catalogDetails} from '../public/catalog-details.js';
 import {timeFrame,stepTarget} from '../public/time-navigation.js';
+import {peakRows,peakPins} from '../public/timeline-peaks.js';
 test('relative replay and future windows keep the last live cutoff until return to live',()=>{
  const hour=3600000,start=Date.UTC(2026,0,5);
  const live={live:true,asOf:start,mode:'strict'};
@@ -35,6 +36,22 @@ test('calendar replay retains its mode and can advance beyond the selected histo
  assert.equal(stepTarget(-714,-12,240,true),-720);
 });
 const source=readFileSync(new URL('../public/app.js',import.meta.url),'utf8');
+test('peak markers preserve bin winners, distinct depth and magnitude ranks, and true UTC positions',()=>{
+ const hour=3600000;
+ const activity=new Function('DAY',source.slice(source.indexOf('function timelineActivity('),source.indexOf('function drawTimeline('))+'return timelineActivity;')(24*hour);
+ const event=(id,h,mag,depth)=>({type:'earthquake',id,time:h*hour,mag,depth,lat:15,lon:160});
+ const events=[event('a',-1,6,15),event('b',-3,5,645),event('edge',-4,4.5,300),
+   event('old',-2,6,310),event('future',1,9,699),event('start',-720,4,301),
+   {...event('other',-8,8,650),type:'explosion'},event('remote',-410,5,500)];
+ const data=activity(events,0,0,240),rows=peakRows(data,0);
+ assert.deepEqual(rows.map(r=>r.event.id),['a','remote','edge','start']);
+ assert.deepEqual(peakRows(data,0,true).map(r=>r.event.id),['b','remote','start']);
+ assert.equal(rows[0].count,3);
+ assert.equal(rows[0].offset,719/960);
+ assert.deepEqual(peakPins(rows,960,[],32).map(r=>r.event.id),['remote','a']);
+ assert.deepEqual(peakPins(rows,960,[[690,745]],32).map(r=>r.event.id),['remote']);
+ assert.equal(peakPins(rows,40,[],44).length,0);
+});
 test('timeline activity uses the loaded catalog interval, with no events beyond the cutoff',()=>{
  const activity=new Function('DAY',source.slice(source.indexOf('function timelineActivity('),source.indexOf('function drawTimeline('))+'return timelineActivity;')(24);
  const events=[-721,-720,-716,-25,-24,-23,0].map(time=>({time,type:'earthquake'}));

@@ -6,6 +6,14 @@ The goal remains active. Do not describe this research build as the complete six
 
 ## Verified implementation
 
+### Earthquake peaks and replay
+
+The timeline keeps the strongest earthquake and the deepest earthquake over 300 km in each loaded bin. It ranks tied measurements by newest origin time. The markers use actual origin times and avoid the time shortcuts. The picker includes all qualifying bins, including those omitted from the rail for space. Its terrain preview uses the local elevation grid. The origin and local receipt actions share the catalog replay path and select the revision returned at the chosen cutoff. The mobile inspection sheet includes a direct **Go live** action.
+
+`scripts/timeline-peaks-check.mjs` checks selection against the local catalog, revised origin replay in Edge, strict receipt replay and X-ray in WebKit, and exclusion of peak controls in the future view. `scripts/depth-preview-check.mjs` checks list visibility at laptop size and the transition to a full terrain block. The forecast list shows both dates of each window.
+
+At 1366×768 the desktop check showed four complete event rows and three complete model watches. It delayed the Slab2 manifest until the full terrain view opened. The Kermadec model appeared after loading. The automatic lookup is limited to the deepest-event preview, requires a regional grid covering the center and respects the catalog cutoff. Manual layer choices and reset take precedence.
+
 ### Cloud lighting from orbit
 
 The cloud shader calculates sunlight at three heights along the view ray and samples the existing night map beneath the lowest layer. The city glow is illustrative. It does not move earthquake coordinates or alter cloud coverage. The GPU check in `scripts/globe-lighting-check.mjs` renders controlled cloud and city samples in desktop Edge and touch WebKit. It checks that nighttime illumination changes color while preserving opacity and has no effect at noon.

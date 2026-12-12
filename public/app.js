@@ -1,4 +1,5 @@
 import {timelineBase,timeFrame,setupTimeNavigation} from './time-navigation.js';
+import {setupTimelinePeaks} from './timeline-peaks.js';
 import {setupSequences} from './sequences.js';
 import {watchWindows,windowBands,setupWatchTimeline} from './watch-timeline.js';
 import {outcomeMetricsHtml,retainedInspector} from './outcome-metrics.js';
@@ -405,7 +406,7 @@ function renderForecasts(sourceTarget=null){
  }
  previousMap?.close(resume);
  $('#match-shortcut').classList.toggle('outside-live',!state.live);
- const a=state.analysis;if(!a)return;const watches=visibleWatches();renderTrack(watches);$('#watch-filter-status').textContent=watchFilterText(state.watchFilter);$('#watch-filter-reset').hidden=!state.watchFilter;const selector=$('#watch-magnitude');selector.querySelector('[data-custom]')?.remove();const value=state.watchFilter?.magnitude;selector.value=value!==undefined&&!state.watchFilter.inclusive&&[5,6,7].includes(value)?String(value):'';if(state.watchFilter&&selector.value===''){const option=new Option(watchFilterText(state.watchFilter),'custom');option.dataset.custom='true';option.disabled=true;selector.add(option);selector.value='custom';}$('#forecast-count').textContent=watches.length;$('#forecast-list').innerHTML=watches.length?watches.map((f,i)=>`<button class="forecast-row ${(state.selectedForecast?.id??state.selectedForecast?.key)===(f.id??f.key)?'selected':''}" data-forecast="${esc(f.id??f.key)}"><canvas width="144" height="144" aria-hidden="true"></canvas><div class="row-title"><strong>${esc(f.region)}</strong><span class="match" aria-label="Model match ${f.modelMatch} out of 100">${f.modelMatch}<small>/100</small></span></div><div class="row-detail"><span>M${f.magnitude.min.toFixed(1)}–${f.magnitude.max.toFixed(1)}</span><span>${date(f.validUntil,true)} · ${f.radiusKm} km</span></div><div class="score-bar"><i style="width:${f.modelMatch}%"></i></div><div class="kind">${esc(f.kind.replaceAll('-',' '))} · ${f.tracked?trackLabel(f):f.id?'frozen':'draft'}</div></button>`).join(''):state.future?'<div class="empty">No matching watches cover this time.</div>':'<div class="empty">No watches match this view. Reset the filter to see all generated drafts.</div>';$('#issue-all').disabled=deviceRole==="viewer"||state.issuing||!watches.length||state.future;$('#issue-all').innerHTML=state.watchFilter?'Freeze visible watches + controls <span>↗</span>':'Freeze watches + controls <span>↗</span>';const displayTime=state.future?state.displayTime:state.asOf;
+ const a=state.analysis;if(!a)return;const watches=visibleWatches();renderTrack(watches);$('#watch-filter-status').textContent=watchFilterText(state.watchFilter);$('#watch-filter-reset').hidden=!state.watchFilter;const selector=$('#watch-magnitude');selector.querySelector('[data-custom]')?.remove();const value=state.watchFilter?.magnitude;selector.value=value!==undefined&&!state.watchFilter.inclusive&&[5,6,7].includes(value)?String(value):'';if(state.watchFilter&&selector.value===''){const option=new Option(watchFilterText(state.watchFilter),'custom');option.dataset.custom='true';option.disabled=true;selector.add(option);selector.value='custom';}$('#forecast-count').textContent=watches.length;$('#forecast-list').innerHTML=watches.length?watches.map((f,i)=>`<button class="forecast-row ${(state.selectedForecast?.id??state.selectedForecast?.key)===(f.id??f.key)?'selected':''}" data-forecast="${esc(f.id??f.key)}"><canvas width="144" height="144" aria-hidden="true"></canvas><div class="row-title"><strong>${esc(f.region)}</strong><span class="match" aria-label="Model match ${f.modelMatch} out of 100">${f.modelMatch}<small>/100</small></span></div><div class="row-detail"><span>M${f.magnitude.min.toFixed(1)}–${f.magnitude.max.toFixed(1)}</span><span title="${new Date(f.validFrom).toISOString()} – ${new Date(f.validUntil).toISOString()}">${date(f.validFrom,true)} – ${date(f.validUntil,true)}</span></div><div class="score-bar"><i style="width:${f.modelMatch}%"></i></div><div class="kind">${f.radiusKm} km · ${esc(f.kind.replaceAll('-',' '))} · ${f.tracked?trackLabel(f):f.id?'frozen':'draft'}</div></button>`).join(''):state.future?'<div class="empty">No matching watches cover this time.</div>':'<div class="empty">No watches match this view. Reset the filter to see all generated drafts.</div>';$('#issue-all').disabled=deviceRole==="viewer"||state.issuing||!watches.length||state.future;$('#issue-all').innerHTML=state.watchFilter?'Freeze visible watches + controls <span>↗</span>':'Freeze watches + controls <span>↗</span>';const displayTime=state.future?state.displayTime:state.asOf;
  watchMaps.bind(watches);
  updateBranchSources(watches);
  liveEvents.repaint();
@@ -451,16 +452,20 @@ function timelineDate(time){
 }
 function timelineActivity(events,asOf,anchor,size){
  const start=anchor-30*DAY,span=40*DAY,bins=new Uint32Array(size),peaks=new Float64Array(size).fill(-Infinity);
+ const strongest=[],deepest=[];
  let max=1,count=0;
  for(const event of events){
    if(event.type!=='earthquake'||event.time<start||event.time>asOf||event.time>start+span)continue;
    const i=Math.max(0,Math.ceil((event.time-start)/span*bins.length)-1);
    max=Math.max(max,++bins[i]);count++;
-   if(event.mag>peaks[i])peaks[i]=event.mag;
+   if(event.mag>peaks[i]||event.mag===peaks[i]&&event.time>strongest[i]?.time){
+     peaks[i]=event.mag;strongest[i]=event;
+   }
+   if(event.depth>300&&(!deepest[i]||event.depth>deepest[i].depth||event.depth===deepest[i].depth&&event.time>deepest[i].time))deepest[i]=event;
  }
  const from=Math.max(0,(asOf-30*DAY-start)/span*size);
  const to=Math.max(0,Math.min(size,(asOf-start)/span*size));
- return {bins,peaks,max,count,from,to};
+ return {bins,peaks,max,count,from,to,strongest,deepest};
 }
 let timelineCache;
 function drawTimeline(){
@@ -483,10 +488,14 @@ function drawTimeline(){
  timelineCache={key,time:state.displayTime,schedule};
  updateWindows(schedule);
  timeControls.chart({...activity,anchor,schedule});
+ timelinePeaks.update(activity,anchor);
  const bars=Array.from(bins,(n,i)=>n?`M${i+.5},20v-${(18*Math.sqrt(n/max)).toFixed(1)}`:'').join('');
  chart.setAttribute('viewBox','0 0 '+size+' 20');
  chart.innerHTML=`<path stroke="#4398be" opacity=".24" stroke-width="18" d="M${from},11H${to}"/>
-   <path stroke="#71d5ff" stroke-width=".67" d="${bars}"/>
+   <defs><linearGradient id="quake-bars" x1="0" x2="0" y1="0" y2="1">
+     <stop stop-color="#b6faff"/><stop offset=".45" stop-color="#55c9f7"/><stop offset="1" stop-color="#2275aa"/>
+   </linearGradient></defs>
+   <path stroke="url(#quake-bars)" stroke-width=".67" d="${bars}"/>
    ${schedule?windowBands(schedule,size):''}
    <path stroke="#fff" opacity=".7" stroke-width=".35" d="M${size*.75},0V20"/>`;
  const description=count.toLocaleString()+' earthquakes in the loaded part of the timeline. Each bar covers '+960/size+' hours. Height uses square root scaling.'+
@@ -657,6 +666,12 @@ async function loadWorkspace(key,previewOnly=false){
 }
 function showSelection(html){const panel=$('#selection'),origin=document.activeElement,originSelector=state.selectedEvent?`[data-event="${CSS.escape(state.selectedEvent.id)}"]`:state.selectedForecast?`[data-forecast="${CSS.escape(state.selectedForecast.id??state.selectedForecast.key??'')}"]`:null;panel.innerHTML=`<div class="selection-header"><span>EARTH INSPECTION</span><button class="close-selection icon-btn" aria-label="Close selection">×</button></div>${html}`;panel.hidden=false;panel.scrollTop=0;panel.setAttribute('aria-label','Selected earthquake or model watch');
 const replay=panel.querySelector('[data-replay-result]');
+if(!state.live&&panel.querySelector('.catalog-event,.watch-inspection')){
+ const live=document.createElement('button');
+ live.className='selection-live secondary';live.textContent='Go live';
+ live.onclick=()=>$('#go-live').click();
+ panel.querySelector('.close-selection').before(live);
+}
 if(replay&&(earth.reduced||earth.scientific))replay.textContent='Refocus result';
 const close=()=>{earth?.branchView?.close();panel.hidden=true;const target=origin?.isConnected&&origin!==document.body?origin:originSelector?document.querySelector(originSelector):null;(target?.getClientRects().length?target:earth?.renderer.domElement)?.focus();};panel.querySelector('.close-selection').onclick=close;panel.onkeydown=event=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();close();}};}
 let midpointA=null;
@@ -859,12 +874,12 @@ function selectEvent(e,pointIds=[]){
  }
  showCrustContext(e,{api,getState:()=>state});
 }
-async function replayCatalogEvent(event,mode){
+async function replayCatalogEvent(event,mode,inspect=selectEvent){
  const cutoff=mode==='strict'?event.observedAt:event.time;
  try{
   await showModelEarth(cutoff,mode,()=>{
    const revision=state.events.find(row=>row.id===event.id||row.aliases?.includes(event.id));
-   if(revision)selectEvent(revision);
+   if(revision)inspect(revision);
    else toast('This event is absent from the catalog at the selected cutoff.');
   });
  }catch(error){toast(error.message,true);}
@@ -1409,6 +1424,7 @@ function setTimelinePlaying(playing){
  playTimer=setTimeout(tick,state.live&&!loading?0:state.frameMs);
 }
 const timeControls=setupTimeNavigation({state,timeline,playing:setTimelinePlaying,openReplay});
+const timelinePeaks=setupTimelinePeaks({earth,state,playing:setTimelinePlaying,inspect:inspectCatalogEvent,replay:replayCatalogEvent});
 const sequences=setupSequences({earth,state,play:setTimelinePlaying,selectEvent:inspectCatalogEvent,toast,open:(cutoff,mode)=>{
  state.search='';state.filter='all';$('#event-search').value='';filterUI();
  $('[data-mobile="earth"]').click();

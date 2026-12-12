@@ -167,7 +167,6 @@ export function openTerrain(earth,event,events,cutoff,context){
    if(earth.slabSurfaces&&!fault)find('footer > details p').textContent+=' Slab2 overlays the USGS regular depth model through terrain, with cut faces in gold. Surface color runs from turquoise to violet with increasing depth in this block. The diamond marks modeled depth at the selected location. Comparisons use vertical separation and one PDF standard deviation, not distance normal to the slab or physical thickness. Use ±1 SD to show both depth bounds in ice blue, clipped at the block floor. These surfaces show model uncertainty, not a confidence interval. Grid gaps stay open. Overturned supplements are separate in Slab surfaces. Model proximity does not establish a cause.';
    dispose=drawBlock({view,find,event,nearby,heights,plan,signal,context,cutoff,slabSource:earth.slabSurfaces,scientific:earth.scientific,reduced:earth.reduced});
    for(const control of dialog.querySelectorAll('.terrain-controls :is(button,select)'))control.disabled=false;
-   if(context?.previewSlab)find('[data-slab]').click();
    status.hidden=true;
  }
  build().catch(error=>{
@@ -302,7 +301,8 @@ function drawBlock({view,find,event,nearby,heights,plan,signal,context,cutoff,sl
  scene.add(top);
  const {back,front,west,east,sides,wallMaterial}=terrainWalls(scene,plan,bottom,positions);
  const crust=crustControls({find,material:wallMaterial,plan,signal,render,scene,positions});
- const slab=terrainSlab({scene,source:slabSource,center:event,plan,bottom,signal,find,render,cutoff,regionId:context?.previewSlab});
+ const slab=terrainSlab({scene,source:slabSource,center:event,plan,bottom,signal,find,render,cutoff,
+   regionId:context?.previewSlab,fromPreview:context&&Object.hasOwn(context,'previewSlab')});
  const dot=document.createElement('canvas');
  dot.width=dot.height=48;
  const ctx=dot.getContext('2d'),gradient=ctx.createRadialGradient(24,24,0,24,24,24);

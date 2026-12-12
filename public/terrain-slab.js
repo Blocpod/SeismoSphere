@@ -50,7 +50,7 @@ export function slabSurface(data,width,bottom,interval,sign=0){
  return mesh;
 }
 
-export function terrainSlab({scene,source,center,plan,bottom,signal,find,render,cutoff,regionId}){
+export function terrainSlab({scene,source,center,plan,bottom,signal,find,render,cutoff,regionId,fromPreview}){
  const button=find('[data-slab]'),panel=find('.local-slab');
  if(!source||center.fault)return;
  button.hidden=false;
@@ -158,6 +158,17 @@ export function terrainSlab({scene,source,center,plan,bottom,signal,find,render,
    else{request++;clear();render();}
  }
  select.onchange=load;button.onclick=()=>toggle(!active);
+ // A click can precede the preview's optional Slab2 download. Resolve the
+ // same central region without delaying terrain or overriding manual choices.
+ if(fromPreview&&crypto.subtle&&!navigator.connection?.saveData){
+   source.manifest().then(meta=>{
+     if(signal.aborted||request||!(Date.parse(meta.source.receivedAt)<=cutoff))return;
+     const option=slabOptions(meta,center,plan.width).find(({r,bounds})=>regionId?r.id===regionId:bounds.central);
+     if(!option)return;
+     regionId=option.r.id;
+     toggle(true);
+   }).catch(()=>{}); // Terrain remains available when the optional grid is offline.
+ }
  return {
    scale(pixels){pin.scale.setScalar(6/pixels);},
    move(z){
@@ -167,7 +178,7 @@ export function terrainSlab({scene,source,center,plan,bottom,signal,find,render,
      if(wasInside!==(target<=cut+1e-7))describe();
    },
    pick(point){if(hit!==point){hit=point;describe();}},
-   reset(){if(active)toggle(false);}
+   reset(){if(active)toggle(false);else request++;}
  };
 }
 

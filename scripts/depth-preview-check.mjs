@@ -18,6 +18,13 @@ for(const phone of [false,true]){
    const errors=[];
    page.on('pageerror',e=>{errors.push(e.message);console.log(e.message.slice(0,220));});
    page.on('console',m=>{if(m.type()==='error'){errors.push(m.text());console.log(m.text().slice(0,280));}});
+   // Reproduce opening the detailed block before the preview knows its region.
+   let release;
+   const pending=new Promise(resolve=>{release=resolve;});
+   if(!phone)await page.route('**/api/slab-surfaces',async route=>{
+     await pending;
+     await route.continue();
+   });
    await page.goto('http://127.0.0.1:4318/',{waitUntil:'domcontentloaded'});
    await page.evaluate(async()=>{
      const {Earth}=await import('/globe.js'),animate=Earth.prototype.animate;
@@ -53,6 +60,20 @@ for(const phone of [false,true]){
    const inspector=page.locator('#terrain-inspector');
    await inspector.locator('.terrain-view canvas').first().waitFor({timeout:30000});
    assert.equal(await inspector.locator('h2').textContent(),event.place);
+   if(!phone){
+     assert.doesNotMatch(await terrain.getAttribute('title'),/Slab2/);
+     release();
+     const central=await page.evaluate(async event=>{
+       const {slabOptions}=await import('/terrain-slab.js');
+       const {terrainPlan}=await import('/terrain-profile.js');
+       const meta=await earth.slabSurfaces.manifest();
+       return slabOptions(meta,event,terrainPlan(event).width)[0]?.bounds.central&&Date.parse(meta.source.receivedAt)<=earth.asOf;
+     },event);
+     if(central){
+       await page.waitForFunction(()=>document.querySelector('[data-slab]').getAttribute('aria-pressed')==='true');
+       await page.waitForFunction(()=>document.querySelector('.local-slab small').textContent.includes('USGS Slab2'));
+     }
+   }
    if((await terrain.getAttribute('title')).includes('Slab2')){
      await page.waitForFunction(()=>document.querySelector('.local-slab small')?.textContent.includes('USGS Slab2'));
      assert.equal(await inspector.locator('[data-slab]').getAttribute('aria-pressed'),'true');
@@ -62,6 +83,21 @@ for(const phone of [false,true]){
    await page.setViewportSize(phone?{width:844,height:390}:{width:1366,height:768});
    await page.waitForFunction(()=>document.querySelector('#event-list .depth-preview.drawn'));
    assert.ok(await preview.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+   if(!phone){
+     const visible=await page.evaluate(()=>{
+       function rows(host,selector){
+         const el=document.querySelector(host),bounds=el.getBoundingClientRect();
+         const top=el.querySelector('.event-navigation')?.getBoundingClientRect().bottom??bounds.top;
+         return [...el.querySelectorAll(selector)].filter(row=>{
+           const r=row.getBoundingClientRect();
+           return r.top>=top-1&&r.bottom<=bounds.bottom+1;
+         }).length;
+       }
+       return [rows('#event-list','.event-row'),rows('#forecast-list','.forecast-row')];
+     });
+     console.log('1366×768 fully visible events and watches',visible);
+     assert.ok(visible[0]>=4&&visible[1]>=2);
+   }
    await page.screenshot({path:'artifacts/preview-wide-'+name+'.png',scale:'css'});
    await page.setViewportSize(phone?{width:320,height:690}:{width:1440,height:960});
    if(!phone){

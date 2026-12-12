@@ -80,6 +80,8 @@ export function setupTimeNavigation({state,timeline,playing,openReplay}){
    const partial=i<from||i+1>to;
    detail=(partial?'Partial bin':960/bins.length+'h bin')+' · '+bins[i]+' quakes'+
     (Number.isFinite(peaks[i])?' · max M'+peaks[i].toFixed(1):'');
+   const peak=chart.strongest[i];
+   if(peak?.place)detail+='\n'+peak.place;
   }
   tip.textContent=iso(time).replace('T',' ')+' UTC\n'+detail;
   tip.hidden=false;

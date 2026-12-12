@@ -68,6 +68,16 @@ Use the arrows to step through stops, tap the event name to inspect the evidence
 
 <img src="docs/images/quake-tour.png" width="320" alt="Earthquake tour on a narrow phone screen with a 601.7 km depth ruler beneath the Fiji region">
 
+### Jump from the timeline to an earthquake
+
+Choose a glowing marker above the timeline or open the calendar and select **Explore earthquake peaks**. Each time bin contributes its strongest earthquake. Switch to **Deep** to see the deepest event below 300 km in each bin. The timeline uses the loaded catalog before list filters. It shows fewer markers when space is tight. The picker lists every qualifying bin.
+
+- **Locate** centers the globe on the event in the current frame.
+- **At origin** opens the event time in the revised catalog, which can include later corrections.
+- **As received** reconstructs the records available on this installation when it received the selected revision.
+
+<img src="docs/images/peaks-mobile.png" width="300" alt="Timeline peaks ranked by magnitude with a terrain map of an Aleutian earthquake"> <img src="docs/images/peaks-replay-mobile.png" width="300" alt="X-ray replay showing a Vanuatu earthquake at 652.2 km and the return to live control">
+
 ### Replay a historical sequence
 
 Open the timeline calendar and choose **Historical sequences**. Pick Tōhoku, Sumatra, Maule, Gorkha, Kaikōura or Türkiye–Syria. **Open on Earth** pauses seven days before the event date in UTC. **Play daily** advances through a ten-day window.
