@@ -26,7 +26,11 @@ You can also type **Fly to the Americas** or **Focus on the Pacific Plate** in t
 
 Choose **Fly to… → Deep source tour**. Earth finds the newest earthquake deeper than 300 km in the filtered view with a visible model target. The camera moves through the crust to the earthquake’s origin, then follows the linked paths one at a time. Pause to inspect a target, or use the arrows to step through the tour. Reduced motion starts in manual mode.
 
-![X-ray view of a 389 km deep earthquake north of Timor-Leste with the first of four experimental targets selected](docs/images/deep-source.png)
+| Follow the first of four model paths on desktop | Inspect the 389 km source on mobile |
+| --- | --- |
+| ![X-ray view north of Timor-Leste with the Ceram Sea target selected](docs/images/deep-source.png) | ![Depth ruler and illuminated probe over Slab2 contours in the reduced-motion view](docs/images/deep-source-mobile.png) |
+
+The cyan trail follows the depth probe. Its length shows how far you have moved down the ruler. The slab contours come from a separate geological model.
 
 To catch new observations while Live Earth is open, enable **Settings → Show new source earthquake notices on this device**. SeismoSphere checks the fresh USGS catalog for earthquakes deeper than your trigger depth and at or above your minimum magnitude. If several arrive together, choose one from the notice and select **Inspect depth** or **3D path tour**. The tour appears when a model path is available.
 

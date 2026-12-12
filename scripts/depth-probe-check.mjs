@@ -43,11 +43,14 @@ for(const phone of [false,true]){
     const e=earth,c=e.selectionGroup.children.find(c=>c.userData.inspectionCursor);
     const p=e.focusAnnotation.project(),g=document.querySelector('.probe-guide'),s=g.querySelector('circle');
     const panel=document.querySelector('#selection');
-    return {km:(1-c.position.length())*6371.0088/e.depthScale,observed:(1-p.point.length())*6371.0088/e.depthScale,
+    const trail=e.selectionGroup.children.find(o=>o.userData.inspectionDepthLine).children[0].material.uniforms;
+    return {trailKm:trail.surface.value.distanceTo(trail.probe.value)*6371.0088/e.depthScale,
+     km:(1-c.position.length())*6371.0088/e.depthScale,observed:(1-p.point.length())*6371.0088/e.depthScale,
      catalog:e.selected.depth,span:Math.hypot(s.cx.baseVal.value-p.x,s.cy.baseVal.value-p.y),
      overflow:panel.scrollWidth-panel.clientWidth,error:e.renderer.getContext().getError()};
    });
    assert.ok(Math.abs(data.km-expected)<.001);
+   assert.ok(Math.abs(data.trailKm-expected)<.001);
    assert.ok(Math.abs(data.observed-data.catalog)<.001);
    assert.ok(data.span>(phone?75:160));
    assert.equal(data.overflow,0);assert.equal(data.error,0);

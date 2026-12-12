@@ -2341,6 +2341,58 @@ export class Earth {
       this.deepFocus.cursor.position.copy(this.deepFocus.surface);
     }
   }
+  // Project the measured endpoints first so the trail stays on the radial
+  // ruler under perspective, zoom and changes to vertical exaggeration.
+  addProbeTrail(line,surface,cursor){
+    const uniforms={surface:{value:surface},probe:{value:cursor.position},
+      viewport:{value:new THREE.Vector2()},enabled:{value:true}};
+    const trail=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({
+      uniforms,transparent:true,depthTest:false,depthWrite:false,
+      vertexShader:`
+        uniform vec3 surface,probe;
+        uniform vec2 viewport;
+        uniform bool enabled;
+        varying vec2 offset;
+        varying float span;
+        void main(){
+          vec4 a=projectionMatrix*modelViewMatrix*vec4(surface,1.);
+          vec4 b=projectionMatrix*modelViewMatrix*vec4(probe,1.);
+          if(!enabled||min(a.w,b.w)<=0.){gl_Position=vec4(2.,2.,2.,1.);return;}
+          vec2 delta=(b.xy/b.w-a.xy/a.w)*viewport*.5;
+          span=length(delta);
+          vec2 axis=delta/max(span,.001);
+          offset=vec2(mix(-span-20.,20.,uv.x),position.y*20.);
+          vec2 shift=axis*offset.x+vec2(-axis.y,axis.x)*offset.y;
+          gl_Position=vec4(b.xy/b.w+2.*shift/viewport,b.z/b.w,1.);
+        }`,
+      fragmentShader:`
+        varying vec2 offset;
+        varying float span;
+        void main(){
+          float d=abs(offset.y);
+          float along=smoothstep(-span-1.,-span+1.,offset.x)*(1.-smoothstep(-1.,1.,offset.x));
+          float wake=exp(min(0.,offset.x)*.026);
+          float core=1.-smoothstep(1.,3.+1.7*wake,d);
+          float shaft=along*(.61*core+(.35+.34*wake)*exp(-.021*d*d));
+          float r=length(offset);
+          float rim=1.-smoothstep(.3,1.5,abs(r-10.));
+          float glow=.65*exp(-.009*r*r)+.95*rim;
+          vec3 color=mix(vec3(.01,.31,1.),vec3(.09,1.,.97),max(core,wake*.6));
+          color=mix(color,vec3(.83,1.,1.),rim);
+          gl_FragColor=vec4(color,clamp(shaft+glow,0.,1.)*smoothstep(2.,16.,span));
+          #include <colorspace_fragment>
+        }`
+    }));
+    trail.userData.depthProbe=true;
+    trail.frustumCulled=false;trail.renderOrder=6.5;
+    trail.raycast=()=>{};
+    trail.onBeforeRender=renderer=>{
+      uniforms.enabled.value=!this.scientific&&!this.capturing&&!renderer.xr.isPresenting&&cursor.visible&&
+        (!this.branchView||this.branchView.stop===0);
+      uniforms.viewport.value.set(this.renderWidth,this.renderHeight);
+    };
+    line.add(trail);
+  }
   addDepthProbe(event){
     const surface=position(event),hypocenter=position(event,Math.max(.04,1-event.depth/R*this.depthScale));
     const geometry=new THREE.BufferGeometry().setFromPoints([surface,hypocenter]);
@@ -2375,6 +2427,7 @@ export class Earth {
       cursor.onBeforeRender=()=>{cursor.material.uniforms.plain.value=this.scientific;};
       cursor.scale.setScalar(.0018);
       this.selectionGroup.add(cursor);
+      this.addProbeTrail(line,surface,cursor);
       this.deepFocus={cursor,surface,hypocenter,start:null,progress:0};
       if(this.reduced||this.scientific)this.advanceDeepFocus();
     }

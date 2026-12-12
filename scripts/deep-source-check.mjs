@@ -43,6 +43,22 @@ for(const phone of [false,true]){
   const read=()=>page.evaluate(()=>({id:earth.selected.id,count:earth.branchView.watches.length,
     xray:earth.xray,playing:earth.branchView.playing,stop:earth.branchView.stop}));
   assert.deepEqual(await read(),{id:choice.id,count:choice.count,xray:true,playing:!phone,stop:0});
+  if(!phone){
+    await page.waitForFunction(()=>earth.probeFraction>.35);
+    await page.evaluate(()=>document.querySelector('.branch-tour [data-play]').click());
+  }
+  await page.waitForFunction(()=>earth.selectionGroup.children.find(c=>c.userData.inspectionDepthLine)
+    ?.children[0]?.material.uniforms.enabled.value);
+  const probe=await page.evaluate(()=>{
+    const trail=earth.selectionGroup.children.find(c=>c.userData.inspectionDepthLine).children[0];
+    const {surface,probe}=trail.material.uniforms;
+    return {km:surface.value.distanceTo(probe.value)*6371.0088/earth.depthScale,
+      expected:earth.probeFraction*earth.selected.depth,error:earth.renderer.getContext().getError()};
+  });
+  assert.ok(Math.abs(probe.km-probe.expected)<.001);
+  assert.equal(probe.error,0);
+  await page.screenshot({path:'artifacts/source-descent-'+name+'.png',scale:'css'});
+  if(!phone)await page.click('.branch-tour [data-play]');
   if(phone)await page.click('.branch-tour [data-next]');
   await page.waitForFunction(()=>earth.branchView?.stop===1&&!earth.targetCamera);
   if(!phone)await page.click('.branch-tour [data-play]');
