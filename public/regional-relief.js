@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {patchPlan,patchRows,coarsePatch,patchHeight} from './relief-patch.js';
 import {regionAt,regionSample,loadTiles,packRegion,regionalSource,sourceHash,regionalManifest} from './regional-grid.js';
 const fragment=`
   uniform sampler2D regionalGrid;
@@ -70,6 +71,7 @@ export class RegionalRelief{
    for(const id of this.cache.keys())if(!region.ids.includes(id))this.cache.delete(id);
    await loadTiles(region.ids,this.manifest,this.cache,signal);
    if(this.earth.onRecordingFrame)return;
+   this.resetMesh();
    const texture=new THREE.DataTexture(packRegion(region.ids.map(id=>this.cache.get(id))),2700,2700,THREE.RGFormat);
    texture.minFilter=texture.magFilter=THREE.LinearFilter;
    texture.needsUpdate=true;
@@ -82,6 +84,7 @@ export class RegionalRelief{
    this.earth.needsFrame=true;
  }
  release(){
+   this.resetMesh();
    this.pending?.abort();this.pending=null;
    this.uniforms.regionalGrid.value?.dispose();
    this.uniforms.regionalGrid.value=null;
@@ -91,9 +94,9 @@ export class RegionalRelief{
  }
  sync(){
    const e=this.earth,u=this.uniforms,now=performance.now();
-   if(e.onRecordingFrame){this.report('Regional shading is fixed during recording.');return;}
    const camera=e.camera.position,distance=camera.length();
-   const allowed=this.checkbox.checked&&!e.xray&&!e.geology?.section&&!e.spatialView?.active;
+   const allowed=this.checkbox.checked&&!e.xray&&!e.geology?.section&&!e.geology?.curvedPath&&!e.spatialView?.active;
+   if(e.onRecordingFrame&&allowed){this.report('Regional terrain is fixed during recording.');return;}
    if(!allowed||distance>=2.15||this.failed){
      if(this.current||this.target)this.release();
      this.report(this.failed?'Regional grid unavailable. Using 9′ reference. Run node scripts/setup-regional-relief.mjs to restore detail.':
@@ -111,7 +114,9 @@ export class RegionalRelief{
      this.target=region;this.since=now;
    }
    if(this.current?.key===region.key){
-     this.report('1′ ETOPO detail active near the view center. Global mesh and AI samples use 9′.');
+     this.report(this.meshFailed?'Regional shading only. Local mesh unavailable.':
+       this.patch?`Local surface · 1′ ETOPO · ${(this.patch.plan.spacing*60).toFixed(2)}′ vertex spacing. AI samples use 9′.`:
+       e.relief.enabled?'1′ shading active. Zoom closer for local displacement.':'1′ shading active. Enable sourced surface relief for local displacement.');
      return;
    }
    if(this.pending||now-this.since<200)return;
@@ -121,6 +126,89 @@ export class RegionalRelief{
    this.load(region,controller.signal).catch(()=>{
      if(!controller.signal.aborted){controller.abort();this.failed=true;}
    }).finally(()=>{if(this.pending===controller)this.pending=null;});
+ }
+ // Cut out the coarse cells only once their replacement is ready. Keeping
+ // their indices allows exact restoration for zoom-out and global figures.
+ showPatch(visible){
+   const patch=this.patch;
+   if(!patch||patch.mesh.visible===visible)return;
+   const index=patch.geometry.index;
+   for(const {start,count,original} of patch.rows){
+     if(visible)index.array.fill(0,start,start+count);
+     else index.array.set(original,start);
+     index.addUpdateRange(start,count);
+   }
+   index.needsUpdate=true;
+   patch.mesh.visible=visible;
+   this.earth.relief.revision++;
+ }
+ clearPatch(){
+   if(!this.patch)return;
+   this.showPatch(false);
+   this.patch.mesh.removeFromParent();
+   this.patch.mesh.geometry.dispose();
+   this.patch=null;
+ }
+ resetMesh(){
+   this.clearPatch();
+   this.worker?.terminate();
+   this.worker=this.pendingMesh=this.ready=this.candidate=null;
+   this.meshFailed=false;
+ }
+ syncMesh(){
+   const e=this.earth,r=e.relief,now=performance.now(),camera=e.camera.position,distance=camera.length();
+   if(this.patch)this.patch.mesh.material=e.surface.material;
+   if(e.onRecordingFrame)return;
+   if(!r.enabled||!r.geometry||!this.current||distance>=1.65){
+     if(this.worker||this.patch)this.resetMesh();
+     return;
+   }
+   if(this.meshFailed||e.targetCamera||e.controls.autoRotate)return;
+   const lat=Math.asin(camera.y/distance)*180/Math.PI,lon=Math.atan2(-camera.z,camera.x)*180/Math.PI;
+   if(regionAt(lat,lon).key!==this.current.key)return;
+   const plan=patchPlan(lat,lon,r.geometry.parameters.widthSegments);
+   if(this.candidate!==plan.key){this.candidate=plan.key;this.settledAt=now;}
+   if(this.ready){
+     const data=this.ready;this.ready=null;
+     if(data.plan.key===plan.key)this.install(data,r.geometry);
+   }
+   if(this.patch?.plan.key===plan.key||this.pendingMesh||now-this.settledAt<150)return;
+   const fail=()=>{this.resetMesh();this.meshFailed=true;e.needsFrame=true;};
+   try{
+     let bytes;
+     if(!this.worker){
+       const worker=this.worker=new Worker('/relief-worker.js',{type:'module'});
+       worker.onmessage=({data})=>{
+         if(this.worker!==worker)return;
+         this.ready=data;this.pendingMesh=false;e.needsFrame=true;
+       };
+       worker.onerror=()=>{if(this.worker===worker)fail();};
+       bytes=this.uniforms.regionalGrid.value.image.data;
+     }
+     this.pendingMesh=true;
+     const base=coarsePatch(plan,r.geometry.attributes.position.array);
+     this.worker.postMessage({plan,region:this.current,bytes,base,scale:r.effectiveScale,seafloor:r.seafloor,colors:r.colors},[base.buffer]);
+   }catch{fail();}
+ }
+ install({plan,buffers},geometry){
+   const e=this.earth,detail=new THREE.BufferGeometry();
+   for(const [name,values] of Object.entries(buffers)){
+     if(name==='indices')detail.setIndex(new THREE.BufferAttribute(values,1));
+     else detail.setAttribute(name,new THREE.BufferAttribute(values,name==='uv'?2:3));
+   }
+   detail.computeBoundingSphere();
+   const mesh=new THREE.Mesh(detail,e.surface.material);
+   mesh.visible=false;
+   this.clearPatch();
+   const rows=patchRows(plan).map(({start,count})=>({start,count,original:geometry.index.array.slice(start,start+count)}));
+   this.patch={plan,mesh,rows,geometry};
+   e.surface.add(mesh);
+   this.showPatch(true);
+   e.needsFrame=true;
+ }
+ displayedHeight(lat,lon){
+   const patch=this.patch;
+   return patch?.mesh.visible?patchHeight(patch.plan,patch.mesh.geometry.attributes.position.array,lat,lon):null;
  }
  sample(lat,lon){
    if(!this.current)return null;
@@ -132,6 +220,8 @@ export class RegionalRelief{
    return {source:regionalSource,sha256:sourceHash,receivedAt:this.manifest.receivedAt,west,south,spanDegrees:45,
      tiles:ids.map(id=>({id,sha256:this.manifest.hashes[id]})),arcSeconds:60,
      mix:this.uniforms.regionalMix.value,shading:this.earth.scientific?'Unlit':'Northwest cartographic light',
-     use:'Static display color only. Mesh, earthquake depths and AI inputs unchanged.'};
+     displacement:this.patch?{...this.patch.plan,vertices:this.patch.mesh.geometry.attributes.position.count,
+      method:'Bilinear ETOPO heights with a 14% transition to the global triangles at each edge.'}:null,
+     use:this.patch?'Static local relief and shading. Catalog depths and AI samples unchanged.':'Static display color only. Mesh, earthquake depths and AI inputs unchanged.'};
  }
 }

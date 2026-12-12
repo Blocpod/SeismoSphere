@@ -541,11 +541,18 @@ html[data-event-color=magnitude] .event-row .magnitude {
   .expanded-earth #workspace:has(#section-configure):not(:has(#selection:not([hidden]))) .scene-inspector {right:auto;left:16px}
 }
 html[data-render-style=scientific] #workspace:has(#section-configure) .section-legend i:first-child {background:#56666a!important}
-.expanded-earth #workspace:has(#depth-label[data-scaled]) .scene-meta {
+.expanded-earth #workspace:has(#depth-label[data-scaled],#surface-scale[data-scaled]:not([hidden])) .scene-meta {
   display:flex!important;position:absolute;top:60px;left:auto;right:12px;
 }
 .expanded-earth .scene-meta :is(#view-label,#coordinates) {display:none}
 #depth-label[data-scaled] {background:#091629ed;border-radius:7px;color:#ffc180;padding:5px 7px}
+#surface-scale:not([hidden]) {display:block;max-width:205px;letter-spacing:.5px;line-height:1.4;padding:4px 6px;color:#adf3ff;background:#061526ee;border-radius:7px}
+#surface-scale[data-scaled] {color:#ffc180}
+.scene-meta:has(#surface-scale:not([hidden])) #view-label {display:none}
+@media(min-width:1025px) and (max-height:800px){
+ .scene-meta:has(#surface-scale:not([hidden])) {top:5px;gap:1px;padding-block:2px}
+}
+@media(max-width:1024px){#surface-scale:not([hidden]) {max-width:128px;white-space:normal}}
 @media(min-width:1025px){
   #workspace #selection:has(.catalog-event,.watch-inspection) {left:auto;right:20px;transform:none;top:75px;max-height:calc(100% - 185px);width:var(--panel-width)}
   #workspace:has(#selection:not([hidden]) :is(.catalog-event,.watch-inspection)) :is(.forecast-panel,.render-note) {visibility:hidden}

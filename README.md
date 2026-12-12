@@ -72,9 +72,11 @@ Select an earthquake and choose **Explore 3D terrain**. Drag to turn the landsca
 
 ![A 320 km view of Southern California with raised terrain and 84 nearby earthquakes colored by depth](docs/images/local-terrain.png)
 
-Choose **Zoom to epicenter terrain** in the earthquake panel to see local ridges, coastal shelves and trenches. The nearest [NOAA ETOPO 2022](https://doi.org/10.25921/fd45-gt74) cell gives the surface elevation at one-arc-minute resolution. The global mesh and AI sample use the original nine-arc-minute grid. [Terrain sources and limits](docs/RELIEF.md)
+Choose **Zoom to epicenter terrain** in the earthquake panel to see local ridges, coastal shelves and trenches. The nearest [NOAA ETOPO 2022](https://doi.org/10.25921/fd45-gt74) cell gives the surface elevation at one-arc-minute resolution. With regional detail enabled, the globe builds a local 3D surface around the epicenter. **Layers → Terrain & seafloor** lets you expose the seafloor, adjust the relief scale or visit a preset. The global view and AI sample use the nine-arc-minute grid. [Terrain sources and limits](docs/RELIEF.md)
 
-![Southern California terrain, Pacific seafloor and earthquake markers on the regional globe](docs/images/regional-terrain.png)
+![Northern California terrain and a selected earthquake near Cobb on the regional globe](docs/images/regional-terrain.png)
+
+![Himalayan ridges and valleys on the regional globe with 20× vertical exaggeration](docs/images/himalaya-relief.png)
 
 ### Inspect a volcano in 3D
 
@@ -199,7 +201,7 @@ The hash chain detects local alteration relative to its retained head. It is not
 
 ## Still required by the full brief
 
-Evaluation of Unreal / Cesium for the visual quality target; higher-resolution global displacement beyond the local 3D terrain view and nine-arc-minute globe; continuous overturned-branch topology, uncertainty volumes and multi-segment curved sections beyond the working Slab2 regional grids, contours and oblique Earth sections; canonical craton-route integration beyond the implemented Hasterok reference and global volcanic report coverage beyond the Smithsonian weekly reports, Holocene reference and refreshed USGS U.S. status feed, phase analysis and broader network acceptance beyond the working archive/SeedLink waveform inspector, and fault surfaces beyond mapped traces; an authenticated canonical Dutchsinse route map; region/completeness validation beyond the working diagnostics and temporal/spatial ETAS experiments; stress models; event-graph/transformer discovery and analogue models beyond the working weekly cell-graph count model; prospective calibration and skill significance; cross-provider identity reconciliation; physical acceptance of secure phone access; physical XR acceptance and full in-headset research workflows; deployment/installer hardening and sustained device testing. These are not represented by fake active controls or fabricated results. See [the acceptance checklist](docs/BUILD-STATUS.md).
+Evaluation of Unreal / Cesium for the visual quality target; higher-resolution full-globe displacement beyond the moving regional mesh and nine-arc-minute global grid; continuous overturned-branch topology, uncertainty volumes and multi-segment curved sections beyond the working Slab2 regional grids, contours and oblique Earth sections; canonical craton-route integration beyond the implemented Hasterok reference and global volcanic report coverage beyond the Smithsonian weekly reports, Holocene reference and refreshed USGS U.S. status feed, phase analysis and broader network acceptance beyond the working archive/SeedLink waveform inspector, and fault surfaces beyond mapped traces; an authenticated canonical Dutchsinse route map; region/completeness validation beyond the working diagnostics and temporal/spatial ETAS experiments; stress models; event-graph/transformer discovery and analogue models beyond the working weekly cell-graph count model; prospective calibration and skill significance; cross-provider identity reconciliation; physical acceptance of secure phone access; physical XR acceptance and full in-headset research workflows; deployment/installer hardening and sustained device testing. These are not represented by fake active controls or fabricated results. See [the acceptance checklist](docs/BUILD-STATUS.md).
 
 ## Data and privacy
 
