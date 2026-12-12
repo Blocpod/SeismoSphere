@@ -58,11 +58,28 @@ export class Earth {
     if(this.spatialLayer?.active&&Math.abs(asOf-this.spatialLayer.report.fit.options.end)>1)this.spatialLayer.clear();
     this.events=events;this.asOf=asOf;this.clear(this.eventGroup);
     const ranked=[...events].sort((a,b)=>b.mag-a.mag).slice(0,15000),positions=[],surfacePositions=[];
+    const ringVertices=[],ringColors=[],ringEdges=[];
     for(const e of ranked){
       const color=e.depth>300?0xb89aff:e.depth>=70?0xffb85f:0x7ce4d1,age=Math.max(0,(asOf-e.time)/86400000),opacity=Math.max(.22,Math.exp(-age/8));
       const radius=Math.max(.04,1-e.depth/R*this.depthScale);
       positions.push(...position(e,radius).toArray());surfacePositions.push(...position(e,1.009).toArray());
-      if((e.type===undefined||e.type==='earthquake')&&e.mag>=5.2&&this.eventGroup.children.length<100)this.eventGroup.add(this.ring(e,35+Math.pow(10,(e.mag-4)*.18)*18,color,this.xray?radius:1.009,.65*opacity));
+      if((e.type===undefined||e.type==='earthquake')&&e.mag>=5.2){
+        const first=ringVertices.length/3;
+        const tint=new THREE.Color(color);
+        const km=35+Math.pow(10,(e.mag-4)*.18)*18;
+        for(let i=0;i<96;i++){
+          ringVertices.push(...position(dest(e,i*360/96,km),this.xray?radius:1.009).toArray());
+          ringColors.push(tint.r,tint.g,tint.b,.65*opacity);
+          ringEdges.push(first+i,first+(i+1)%96);
+        }
+      }
+    }
+    if(ringEdges.length){
+      const geometry=new THREE.BufferGeometry();
+      geometry.setAttribute('position',new THREE.Float32BufferAttribute(ringVertices,3));
+      geometry.setAttribute('color',new THREE.Float32BufferAttribute(ringColors,4));
+      geometry.setIndex(ringEdges);
+      this.eventGroup.add(new THREE.LineSegments(geometry,new THREE.LineBasicMaterial({vertexColors:true,transparent:true,depthWrite:false})));
     }
     const points=this.eventPoints(ranked,positions,!this.xray);points.userData.events=this.xray?ranked:null;this.eventGroup.add(points);this.points=points;
     if(!this.xray){const projections=this.eventPoints(ranked,surfacePositions,true);projections.userData.projection=true;this.eventGroup.add(projections);}

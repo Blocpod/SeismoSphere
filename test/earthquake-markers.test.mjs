@@ -142,6 +142,24 @@ test('provider non-earthquake types keep distinct markers and no earthquake halo
  }finally{delete globalThis.document;}
 });
 
+test('a busy Pacific sequence leaves a separate ring around an Andean earthquake',()=>{
+ globalThis.document={querySelector:()=>null};
+ try{
+  const earth=Object.assign(Object.create(Earth.prototype),{eventGroup:new THREE.Group(),depthScale:1,container:{clientHeight:900},renderer:{getPixelRatio:()=>1},camera:{fov:35},glow:new THREE.Texture(),syncPresentation(){}});
+  const pacific=Array.from({length:100},(_,i)=>({id:String(i),lat:32,lon:142,mag:6,depth:12,time:0}));
+  earth.setEvents([...pacific,{id:'andes',lat:-33,lon:-72,mag:5.2,depth:40,time:0}],0);
+  const rings=earth.eventGroup.children.filter(child=>child.isLineSegments);
+  assert.equal(rings.length,1);
+  const geometry=rings[0].geometry;
+  assert.equal(geometry.index.count,101*96*2);
+  const start=geometry.index.getX(100*96*2);
+  assert.equal(geometry.index.getX(geometry.index.count-1),start);
+  const point=new THREE.Vector3().fromBufferAttribute(geometry.attributes.position,start);
+  assert.ok(Math.abs(Math.atan2(-point.z,point.x)*180/Math.PI+72)<1);
+  earth.clear(earth.eventGroup);
+ }finally{delete globalThis.document;}
+});
+
 
 test('section marker builder preserves projected positions, type and selection order',()=>{
  const earth=Object.assign(Object.create(Earth.prototype),{asOf:86400000,container:{clientHeight:900},renderer:{getPixelRatio:()=>1},camera:{fov:35},glow:new THREE.Texture()});
