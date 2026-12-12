@@ -40,6 +40,7 @@ export function reviewEventLegend(review,volcano){
     const lines=[`FROZEN WATCH · ${review.forecastId} · ${review.status}`];
     if(review.event)lines.push(`Retained event · ${review.event.id} · M${review.event.mag} · ${review.event.depth} km · ${iso(review.event.time)}`);
     else lines.push('No event assigned in this assessment');
+    if(review.basis)lines[0]+=` · ${review.mode} · ${review.engine} · ${review.basis}`;
     return lines;
   }
   return review?[`SAVED REVIEW EVENT · ${review.event.id} · M${review.event.mag} · ${review.event.depth} km · ${iso(review.event.time)}`,

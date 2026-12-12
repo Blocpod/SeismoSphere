@@ -56,6 +56,16 @@ Select a watch to inspect its target radius, magnitude range, UTC window and sou
 
 The route illustrates a hypothesis. The match score measures how closely the inputs fit the model rules and does not estimate earthquake probability.
 
+### Compare a watch with its controls
+
+Open **Forecast ledger** or tap **Watches → Results** on a phone. Choose historical or prospective results, select a watch and press **Compare in 3D**. Switch among **DS**, **Recent-rate** and **Null** to visit each saved target at the same window end.
+
+![A frozen 400 km watch over New Zealand with the surface distance from its center to a retained M4.6 epicenter](docs/images/matched-watches.png)
+
+The white line measures the shortest surface distance from the target center to the assigned epicenter. A miss has no assigned event. The background shows the revised catalog at the window end. **Go live** returns to current observations.
+
+Each comparison uses the same source snapshot, forecast window, radius and magnitude limits. The full-hit percentage counts only complete sets with three definite assessments. Partial hits stay in the denominator. The assessment selector switches between original and latest results. Historical tests may have overlapping windows and do not establish prospective skill.
+
 ### Explore the terrain around an epicenter
 
 Select an earthquake and choose **Explore 3D terrain**. Drag to turn the landscape, then move the slider or press **Sweep** to reveal nearby earthquakes from north to south. The orange ring marks the selected earthquake. Switch to **5×** or **10×** to bring out ridges and trenches while keeping earthquake depths at their reported scale.

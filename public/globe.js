@@ -695,7 +695,7 @@ export class Earth {
         }`,
       fragmentShader:`
         uniform sampler2D sprite;
-        uniform float earthquakeOutline;
+        uniform float earthquakeOutline,contextAlpha;
         varying float separation;
         varying vec3 tint;
         varying float opacity,kind,strength,linked,phase,scaleFactor;
@@ -757,12 +757,13 @@ export class Earth {
             color=mix(color,mix(tint,vec3(1.0),0.42),wave);
             alpha=max(alpha,wave);
           }
-          gl_FragColor=vec4(color,alpha*opacity);
+          gl_FragColor=vec4(color,alpha*opacity*contextAlpha);
           #include <colorspace_fragment>
         }`,
       transparent:true,blending:THREE.NormalBlending,depthTest,depthWrite:false
     });
     material.uniforms.showSources={value:0};
+    material.uniforms.contextAlpha={value:1};
     geometry.setAttribute('emphasis',new THREE.BufferAttribute(new Float32Array(events.length).fill(1),1).setUsage(THREE.DynamicDrawUsage));
     geometry.setAttribute('arrival',new THREE.BufferAttribute(new Float32Array(events.length).fill(-2),1));
     geometry.setAttribute('watchSource',new THREE.BufferAttribute(new Float32Array(events.length),1));
@@ -855,13 +856,14 @@ export class Earth {
     volume.userData.forecast=f;
     volume.onBeforeRender=()=>{
       material.uniforms.cinematic.value=!this.scientific;
-      material.uniforms.selected.value=this.highlightedWatch===f||this.sourceTarget===f;
+      material.uniforms.selected.value=this.highlightedWatch===f||this.sourceTarget===f||this.resolvedWatch?.forecast===f;
       material.uniforms.contextOpacity.value=this.watchOpacity(f);
     };
     return volume;
   }
   watchOpacity(f){
     if(this.scientific)return 1;
+    if(this.resolvedWatch?.review.basis&&this.selectionGroup.visible)return f===this.resolvedWatch.forecast?1:.1;
     if(this.sourceTarget&&(this.forecastGroup.visible||this.pathGroup.visible))return f===this.sourceTarget?1:.13;
     if(f&&(f===this.highlightedWatch||this.selected&&f.sources?.includes(this.selected.id)))return 1;
     if(this.watchInspection&&this.forecastGroup.visible&&!this.geology?.section)return f?.replayResult?1:0.16;
@@ -1022,7 +1024,8 @@ export class Earth {
     const focal=this.container.clientHeight/(2*Math.tan(this.camera.fov*RAD/2));
     const extent=Math.max(90,Math.min(right-left,bottom-top)*.32);
     const footprint=Math.sin(Math.min(Math.PI/2,f.radiusKm/R));
-    const distance=source?1+focal/(extent*3.2):1+focal*Math.max(.20,footprint*1.25)/extent;
+    const comparing=this.resolvedWatch?.forecast===f&&this.resolvedWatch.review.basis;
+    const distance=source?1+focal/(extent*3.2):(comparing?1.04:1)+focal*Math.max(comparing ? .10 : .20,footprint*1.25)/extent;
     this.focus(source??f.center,Math.min(this.baseDistance,Math.max(1.48,distance)),false,{regional:true});
   }
   focusSourcePath(event,watch){
@@ -1064,16 +1067,51 @@ export class Earth {
     }
     this.focus({lat:Math.asin(axis.y)/RAD,lon:Math.atan2(-axis.z,axis.x)/RAD},Math.min(this.controls.maxDistance,distance),false,{regional:true});
   }
+  drawAssessment(f,event,color){
+    const group=this.selectionGroup;
+    group.add(this.watchVolume(f,color,false));
+    // Sample the actual small circle. The wall and rim share a radius in km.
+    const perimeter=Array.from({length:129},(_,i)=>position(dest(f.center,360*i/128,f.radiusKm),1.038));
+    const rim=this.ribbon([perimeter],color,1);
+    rim.userData.sourceHighlight=true;
+    group.add(rim);
+    if(!event)return;
+    const start=position(f.center),end=position(event);
+    const angle=start.angleTo(end);
+    if(angle<1e-7)return;
+    // Great-circle ruler, with fixed endpoints. No directional flow.
+    const ruler=Array.from({length:33},(_,i)=>start.clone().multiplyScalar(Math.sin(angle*(1-i/32)))
+      .addScaledVector(end,Math.sin(angle*i/32)).normalize().multiplyScalar(1.026));
+    const line=this.ribbon([ruler],0xffffff,1);
+    line.userData.sourceHighlight=true;
+    line.renderOrder=4;
+    const locator=Array.from({length:65},(_,i)=>position(dest(event,360*i/64,70),1.026));
+    const halo=this.ribbon([locator],color,1);
+    halo.renderOrder=4;
+    group.add(line,halo,this.ring(f.center,18,0xffffff,1.026,1));
+  }
   showResolvedForecast(f,review,inspect){
     this.setXray(false);this.clear(this.selectionGroup);
     const color=review.result.status==='HIT'?0x72ddd0:review.result.status==='PARTIAL HIT'?0xffb85f:review.result.status==='MISS'?0xff8f9a:0xb6c4d0;
-    this.selectionGroup.add(this.ring(f.center,f.radiusKm,color,1.045,1));
-    this.drawForecastPath(this.selectionGroup,f.path??[],color,.8);
     const event=review.result.event;
-    if(event){const points=this.eventPoints([event],position(event,1.02).toArray(),true);this.selectionGroup.add(points,this.ring(event,70,color,1.04,1));}
+    if(review.basis)this.drawAssessment(f,event,color);
+    else this.selectionGroup.add(this.ring(f.center,f.radiusKm,color,1.045,1));
+    this.drawForecastPath(this.selectionGroup,f.path??[],color,.8);
+    if(event){
+      const points=this.eventPoints([event],position(event,1.02).toArray(),true);
+      if(review.basis){
+        points.geometry.attributes.alpha.setX(0,1);
+        points.renderOrder=3;
+        this.selectionGroup.add(points);
+      }else this.selectionGroup.add(points,this.ring(event,70,color,1.04,1));
+    }
     this.selectionGroup.userData.reviewEvent={reviewId:review.id,forecastId:f.id,createdAt:review.createdAt,observationCutoff:review.observationCutoff,status:review.result.status,event:event??null,policy:'Frozen target and retained assessment event revision; background catalog and drafts are revised-catalog context, not the saved outcome snapshot.'};
     this.resolvedWatch={forecast:f,review,inspect};
-    this.focus(f.center,this.mobile?this.baseDistance:2.6);this.syncPresentation();
+    if(review.basis){
+      Object.assign(this.selectionGroup.userData.reviewEvent,{basis:review.basis,engine:f.engine,mode:f.mode,spatialErrorKm:review.result.spatialErrorKm});
+      this.focusWatch(f);
+    }else this.focus(f.center,this.mobile?this.baseDistance:2.6);
+    this.syncPresentation();
   }
   captureFigure(width=2000,height=1300){
     this.advanceDeepFocus();this.geology?.advanceSlabFade();this.stressLayer?.sync();this.relief?.sync();this.slabSurfaces?.sync();this.volcanoActivity?.sync();this.weeklyVolcanoes?.sync();
@@ -1280,6 +1318,8 @@ export class Earth {
     this.syncPresentation();
   }
   updateWatchDisplay(time){
+    const context=this.points?.material?.uniforms?.contextAlpha;
+    if(context)context.value=this.resolvedWatch?.review.basis&&this.selectionGroup.visible&&!this.scientific ? .28 : 1;
     this.field.material.uniforms.contextOpacity.value=this.watchOpacity();
     pulseForecasts(this.forecastGroup.children,time,this.watchDisplayTime??this.asOf,!this.scientific&&!this.reduced,f=>this.watchOpacity(f));
   }

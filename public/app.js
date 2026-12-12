@@ -1,4 +1,5 @@
 import {outcomeMetricsHtml} from './outcome-metrics.js';
+import {renderMatchedWatches,comparisonInspector} from './matched-watches.js';
 import {setupAnalogueReplay,replaySearchStillCurrent} from './analogue-replay.js';
 import {setupModelComparison} from './model-comparison.js';
 import {forecastSources,forecastRoutes,replaySources,watchLayout,watchDiagram} from './forecast-sources.js';
@@ -220,7 +221,9 @@ function renderTrack(watches){
    (scored?hits+' hits / '+scored+' scored':'Incomplete coverage'):
    elapsed+' / '+track.hours+' h')+' · Exit test';
 }
-function renderForecasts(sourceTarget=null){const a=state.analysis;if(!a)return;const watches=visibleWatches();renderTrack(watches);$('#watch-filter-status').textContent=watchFilterText(state.watchFilter);$('#watch-filter-reset').hidden=!state.watchFilter;const selector=$('#watch-magnitude');selector.querySelector('[data-custom]')?.remove();const value=state.watchFilter?.magnitude;selector.value=value!==undefined&&!state.watchFilter.inclusive&&[5,6,7].includes(value)?String(value):'';if(state.watchFilter&&selector.value===''){const option=new Option(watchFilterText(state.watchFilter),'custom');option.dataset.custom='true';option.disabled=true;selector.add(option);selector.value='custom';}$('#forecast-count').textContent=watches.length;$('#forecast-list').innerHTML=watches.length?watches.map((f,i)=>`<button class="forecast-row ${(state.selectedForecast?.id??state.selectedForecast?.key)===(f.id??f.key)?'selected':''}" data-forecast="${esc(f.id??f.key)}"><div class="row-title"><strong>${esc(f.region)}</strong><span class="match">${f.modelMatch}<small>/100</small></span></div><div class="row-detail"><span>M${f.magnitude.min.toFixed(1)}–${f.magnitude.max.toFixed(1)}</span><span>${date(f.validUntil,true)} · ${f.radiusKm} km</span></div><div class="score-bar"><i style="width:${f.modelMatch}%"></i></div><div class="kind">${esc(f.kind.replaceAll('-',' '))} · ${f.tracked?trackLabel(f):f.id?'frozen':'draft'}</div></button>`).join(''):state.future?'<div class="empty">No matching watches cover this time.</div>':'<div class="empty">No watches match this view. Reset the filter to see all generated drafts.</div>';$('#issue-all').disabled=deviceRole==="viewer"||state.issuing||!watches.length||state.future;$('#issue-all').innerHTML=state.watchFilter?'Freeze visible watches + controls <span>↗</span>':'Freeze watches + controls <span>↗</span>';const displayTime=state.future?state.displayTime:state.asOf;
+function renderForecasts(sourceTarget=null){
+ $('#match-shortcut').classList.toggle('outside-live',!state.live);
+ const a=state.analysis;if(!a)return;const watches=visibleWatches();renderTrack(watches);$('#watch-filter-status').textContent=watchFilterText(state.watchFilter);$('#watch-filter-reset').hidden=!state.watchFilter;const selector=$('#watch-magnitude');selector.querySelector('[data-custom]')?.remove();const value=state.watchFilter?.magnitude;selector.value=value!==undefined&&!state.watchFilter.inclusive&&[5,6,7].includes(value)?String(value):'';if(state.watchFilter&&selector.value===''){const option=new Option(watchFilterText(state.watchFilter),'custom');option.dataset.custom='true';option.disabled=true;selector.add(option);selector.value='custom';}$('#forecast-count').textContent=watches.length;$('#forecast-list').innerHTML=watches.length?watches.map((f,i)=>`<button class="forecast-row ${(state.selectedForecast?.id??state.selectedForecast?.key)===(f.id??f.key)?'selected':''}" data-forecast="${esc(f.id??f.key)}"><div class="row-title"><strong>${esc(f.region)}</strong><span class="match">${f.modelMatch}<small>/100</small></span></div><div class="row-detail"><span>M${f.magnitude.min.toFixed(1)}–${f.magnitude.max.toFixed(1)}</span><span>${date(f.validUntil,true)} · ${f.radiusKm} km</span></div><div class="score-bar"><i style="width:${f.modelMatch}%"></i></div><div class="kind">${esc(f.kind.replaceAll('-',' '))} · ${f.tracked?trackLabel(f):f.id?'frozen':'draft'}</div></button>`).join(''):state.future?'<div class="empty">No matching watches cover this time.</div>':'<div class="empty">No watches match this view. Reset the filter to see all generated drafts.</div>';$('#issue-all').disabled=deviceRole==="viewer"||state.issuing||!watches.length||state.future;$('#issue-all').innerHTML=state.watchFilter?'Freeze visible watches + controls <span>↗</span>':'Freeze watches + controls <span>↗</span>';const displayTime=state.future?state.displayTime:state.asOf;
  const fieldDrafts=state.track?filterWatches(a.candidates,state.watchFilter):state.future?filterWatches(a.candidates.filter(f=>f.validFrom<=displayTime&&displayTime<f.validUntil),state.watchFilter):watches;
  const selected=state.selectedForecast,prior=earth?.watchInspection;
  earth?.setForecasts(watches,displayTime,fieldDrafts);
@@ -612,7 +615,11 @@ const experimentHistory=setupExperimentHistory({api,getState:()=>state,showEvent
 function openDialog(id){$(id).showModal();if(id==='#research-dialog'){inventory();experimentHistory.reload();}}
 let ledgerBasis='latest',resolutionHistory=null;
 const ledgerResult=f=>{const r=ledgerBasis==='latest'?f.latestResolution:f.resolution;return `<span class="result-badge">${esc(r?.status??(f.validUntil<Date.now()?'AWAITING COVERAGE':'PENDING'))}</span>${r?.spatialErrorKm!==undefined?`<small>${r.spatialErrorKm.toFixed(0)} km error</small>`:''}${f.resolution?`<small>Original: ${esc(f.resolution.status)} · ${f.reviewCount??0} review(s)</small><button class="secondary" data-resolution-history="${esc(f.id)}">Result history</button>`:''}`;};
-async function loadLedger(){const j=await api('ledger?basis='+ledgerBasis);
+let ledgerRequest=0;
+async function loadLedger(){
+ const request=++ledgerRequest,j=await api('ledger?basis='+ledgerBasis);
+ if(request!==ledgerRequest)return;
+ renderMatchedWatches(j,{esc,open:openResults,inspect:inspectMatched});
  state.issuedWatches=j.forecasts.filter(f=>f.mode==='prospective'&&f.engine==='DS').map(({resolution,latestResolution,reviewId,reviewCount,lastReviewedAt,...prediction})=>prediction);
  if(state.future)renderForecasts();
  $('#ledger-count').textContent=j.forecasts.length;$('#ledger-body').innerHTML=`<label class="ledger-basis">Assessment basis<select id="ledger-basis"><option value="latest" ${ledgerBasis==='latest'?'selected':''}>Latest retained assessment</option><option value="original" ${ledgerBasis==='original'?'selected':''}>Original frozen result</option></select></label><div class="metrics">${j.leaderboard.map(m=>`<div class="metric"><span>${esc(m.engine)} · PROSPECTIVE</span><strong>${m.precision===null?'—':(100*m.precision).toFixed(1)+'%'}</strong><span>${m.hits} hits / ${m.resolved} resolved · ${m.issued} issued</span></div>`).join('')}</div><div class="ledger-actions"><span class="integrity">${j.integrity.valid?'✓':'✕'} ${j.integrity.count} forecast records · local chain ${j.integrity.valid?'verified':'failed'} · ${j.reviewIntegrity.count} reviews ${j.reviewIntegrity.valid?'verified':'FAILED'}</span><div><button id="resolve-ledger" class="secondary">Evaluate / review expired</button> <a href="/api/export" class="secondary" download>Export evidence ↓</a></div></div>${j.forecasts.length?`<div class="table-scroll"><table><thead><tr><th>WATCH / ENGINE</th><th>GEOMETRY</th><th>MAGNITUDE</th><th>WINDOW</th><th>RESULT</th></tr></thead><tbody>${j.forecasts.map(f=>`<tr><td><button class="ledger-detail" data-ledger-id="${esc(f.id)}">${esc(f.region)}</button><small>${esc(f.id)} · ${esc(f.engine)} · ${esc(f.mode)}</small></td><td>${f.center.lat.toFixed(1)}°, ${f.center.lon.toFixed(1)}°<small>${f.radiusKm} km radius</small></td><td>M${f.magnitude.min.toFixed(1)}–${f.magnitude.max.toFixed(1)}</td><td>${date(f.validFrom,true)}–${date(f.validUntil,true)}<small>Issued ${date(f.issuedAt)}</small></td><td>${ledgerResult(f)}</td></tr>`).join('')}</tbody></table></div>`:'<div class="ledger-empty">No forecasts issued yet.<br>Inspect a model watch, then freeze its evidence to begin a prospective experiment.</div>'}<p class="ledger-disclaimer">${j.reviewError?'Review update failed: '+esc(j.reviewError)+'. ':''}Model match is not probability. Hit rate is forecast precision, not population recall. Partial hit: within the frozen space/time region and within 0.5 magnitude of the envelope. Missing outcome coverage remains pending. Local hash chains detect record changes; they do not provide an independent timestamp authority. Historical hindcasts are excluded from the prospective leaderboard. Latest assessments count each forecast once; original results and experiment summaries remain preserved.</p>`;$('#ledger-basis').onchange=e=>{ledgerBasis=e.target.value;loadLedger();};$('#resolve-ledger').onclick=async()=>{try{const r=await api('resolve',{});toast(`${r.resolved} first results · ${r.reviewed} reviews · ${r.changed} changed assessments · ${r.awaitingCoverage} await coverage.`);loadLedger();}catch(e){toast(e.message,true);}};}
@@ -729,6 +736,33 @@ async function openForecastLedger(){
  await loadLedger();
  $('#research-dialog').close();
  openDialog('#ledger-dialog');
+ $('#ledger-dialog').scrollTop=0;
+}
+function openResults(){openForecastLedger().catch(e=>toast(e.message,true));}
+$('#watch-results').onclick=openResults;
+async function inspectMatched(group,set){
+ const dialog=$('#ledger-dialog');
+ const show=(index,focus=false)=>{
+   const {forecast:f,result}=set[index];
+   const revised=group.basis==='latest'&&f.reviewId;
+   const review={id:revised?f.reviewId:null,createdAt:revised?f.lastReviewedAt:null,
+     observationCutoff:f.validUntil,result,basis:group.basis};
+   const inspect=()=>{
+    showSelection(comparisonInspector(group,set,index,esc)+(result.event?
+     '<details class="evidence"><summary>Error measurements</summary>'+outcomeMetricsHtml(f,result)+'</details>':''));
+    for(const button of $$('.match-switch button'))button.onclick=()=>show(Number(button.dataset.match),true);
+    $('#back-to-matches').onclick=()=>{clearSelection();openDialog('#ledger-dialog');$('#match-panel select')?.focus();};
+    if(focus)$('.match-switch [aria-pressed=true]').focus({preventScroll:true});
+   };
+   earth.showResolvedForecast(f,review,inspect);
+   inspect();
+ };
+ try{
+  await showModelEarth(set[0].forecast.validUntil,'catalog-replay',()=>{
+   if(!dialog.open)return;
+   dialog.close();show(0,true);
+  });
+ }catch(e){toast(e.message,true);}
 }
 $('#research-ledger-open').onclick=()=>openForecastLedger().catch(e=>toast(e.message,true));
 $('#ledger-body').addEventListener('click',async e=>{const button=e.target.closest('[data-ledger-id]');if(!button)return;try{const ledger=await api('ledger');const f=ledger.forecasts.find(f=>f.id===button.dataset.ledgerId);if(f){$('#ledger-dialog').close();selectForecast(f);}}catch(err){toast(err.message,true);}});

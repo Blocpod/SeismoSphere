@@ -695,6 +695,29 @@ test('plate labels follow camera, projection and layer changes while idle frames
  earth.updateGlobeLabels();assert.equal(el.hidden,true);assert.match(coordinates.textContent,/0.0° LON/);
 });
 
+test('comparison ruler crosses the dateline on the short arc without drawing a flow or a false miss marker',()=>{
+ const group=new THREE.Group();
+ const earth=Object.assign(Object.create(Earth.prototype),{selectionGroup:group});
+ const f={center:{lat:0,lon:179},radiusKm:400};
+ earth.drawAssessment(f,{lat:0,lon:-179},0x72ddd0);
+ const [volume,perimeter,ruler]=group.children;
+ assert.equal(volume.userData.forecast,f);
+ assert.equal(perimeter.userData.animatedPath,false);
+ assert.equal(ruler.userData.animatedPath,false);
+ const coords=ruler.geometry.attributes.position;
+ for(let i=0;i<coords.count;i++){
+  const point=new THREE.Vector3().fromBufferAttribute(coords,i);
+  assert.ok(point.x<-1.025);
+  assert.ok(Math.abs(point.length()-1.026)<1e-6);
+ }
+ earth.clear(group);
+ earth.drawAssessment(f,null,0xff8f9a);
+ assert.equal(group.children.length,2);
+ earth.clear(group);
+ earth.drawAssessment(f,f.center,0x72ddd0);
+ assert.ok(group.children.every(c=>c.geometry.attributes.position.array.every(Number.isFinite)));
+});
+
 test('a resolved watch label retains the assessment, including a miss with no assigned event',async()=>{
  const annotationSource=readFileSync(new URL('../public/focus-annotation.js',import.meta.url),'utf8').replace("'three'",JSON.stringify(new URL('../public/vendor/three.module.js',import.meta.url).href));
  const {FocusAnnotation}=await import('data:text/javascript;base64,'+Buffer.from(annotationSource).toString('base64'));
