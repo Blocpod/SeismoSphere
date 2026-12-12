@@ -12,6 +12,16 @@ Drag or use arrow keys to rotate. Pinch, scroll or use + and − to zoom. Home r
 
 ![Mobile view of a 601.7 km deep earthquake south of Fiji with the cut at the epicenter](images/local-terrain-mobile.png)
 
+## Volcano locations and nearby earthquakes
+
+Open **Explore 3D terrain** from a USGS status, Smithsonian weekly report or Holocene catalog entry that has source coordinates. The source record must be available by the selected observation time. The header distinguishes separate USGS ground and aviation values, a weekly reporting category, and a static catalog reference. Warnings flag failed or stale source checks and older publications. The view keeps the source and filtered earthquakes fixed while open. Close and reopen to pick up a newer check.
+
+Volcano views open on the full surface with 5× relief in cinematic mode and 1× in scientific mode. The triangle follows the elevation of the nearest ETOPO cell, which may differ from a surveyed summit. The middle slider position cuts through the source coordinates. **Reset** restores the opening camera, surface and relief scale. The animated sweep changes the cut position only.
+
+In both earthquake and volcano views, select a dot or use **Inspect quake…** for overlapping events. The white ring follows that observation in 3D. Distance from the center is horizontal distance along the spherical Earth. Tap empty space to clear the selection. Moving the cut past a selected observation or switching off **Nearby** clears it too.
+
+![Mobile volcano terrain with earthquake time, depth and distance from Kilauea](images/volcano-terrain-mobile.png)
+
 ## Regional surface detail
 
 Select an earthquake and choose **Zoom to epicenter terrain**. The panel reports the nearest one-arc-minute ETOPO cell, including its coordinates. Elevation is in metres relative to EGM2008. The earthquake retains its catalog depth and position. Use **Layers → Terrain & seafloor** to switch regional detail off, inspect a coordinate or visit a preset.

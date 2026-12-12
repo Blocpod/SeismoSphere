@@ -1,3 +1,4 @@
+import {volcanoTerrainCenter} from './terrain-profile.js';
 const utc=time=>new Date(time).toISOString().slice(0,19).replace('T',' ')+' UTC';
 const label={change:'Status changed',baseline:'First observation',notice:'Notice updated',report:'Weekly report'};
 const heading=entry=>entry.source==='USGS'?'USGS · '+label[entry.kind]:'Smithsonian / USGS · Weekly report';
@@ -28,7 +29,7 @@ function sourceCard(entry,actions){
  return details;
 }
 
-export function setupVolcanoHistory(earth,{api,getState,pause,showEarth,showSelection}){
+export function setupVolcanoHistory(earth,{api,getState,pause,showEarth,showSelection,showTerrain}){
  const dialog=document.createElement('dialog');
  dialog.id='volcano-history';
  dialog.className='wide-dialog';
@@ -124,6 +125,18 @@ export function setupVolcanoHistory(earth,{api,getState,pause,showEarth,showSele
    const selected=layer.selected;
    button.onclick=()=>open(layer,selected);
    layer.detail.querySelector('h3').after(button);
+   if(earth.relief&&Number.isFinite(selected.lat)&&Number.isFinite(selected.lon)){
+     const terrain=node('button','Explore 3D terrain','secondary open-volcano-terrain');
+     const kind=layer===earth.volcanoActivity?'status':layer===earth.weeklyVolcanoes?'weekly':'reference';
+     terrain.onclick=()=>{
+       const state=getState();
+       const center=!state.future&&selected===layer.selected&&(kind==='reference'||layer.eligible())&&
+         volcanoTerrainCenter(kind,selected,layer.data,state.live?Date.now():state.asOf,layer.lastError);
+       if(!center){layer.status.textContent='Volcano source unavailable at this cutoff. Return to live Earth or select an earlier record.';return;}
+       pause();showTerrain(center);
+     };
+     button.after(terrain);
+   }
    requestAnimationFrame(()=>{
      if(!button.isConnected||!layer.dialog.open)return;
      const box=layer.detail.getBoundingClientRect();

@@ -824,7 +824,7 @@ if(earth)new Mechanisms(earth,{api,getState:()=>state,toast,selectEvent});
 if(earth)new Volcanoes(earth,{api,getState:()=>state,toast});
 if(earth)new VolcanoActivity(earth,{api,getState:()=>state,toast});
 if(earth)new WeeklyVolcanoes(earth,{api,getState:()=>state,toast});
-if(earth)setupVolcanoHistory(earth,{api,getState:()=>state,pause:()=>{
+if(earth)setupVolcanoHistory(earth,{api,getState:()=>state,showTerrain:center=>openTerrain(earth,center,visibleEvents(),state.asOf),pause:()=>{
   clearTimeout(scrubTimer);setTimelinePlaying(false);
 },showEarth:(at,show)=>showModelEarth(at,'strict',show),showSelection});
 if(earth)new Cratons(earth,{api,getState:()=>state,toast});

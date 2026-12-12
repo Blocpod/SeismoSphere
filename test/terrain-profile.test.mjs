@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {terrainFrame,terrainPlan,terrainObservations,fillTerrain} from '../public/terrain-profile.js';
+import {terrainFrame,terrainPlan,terrainObservations,fillTerrain,volcanoTerrainCenter} from '../public/terrain-profile.js';
 import {tileSize} from '../public/regional-grid.js';
 
 const quake={id:'center',lat:0,lon:0,depth:3,type:'earthquake',time:100};
@@ -53,4 +53,40 @@ test('nearby earthquakes respect the catalog cutoff, selected event and footprin
   const results=terrainObservations(terrainPlan(quake,4),quake,catalog,100);
   assert.deepEqual(results.map(p=>p.row.id),['near']);
   assert.ok(results[0].z<0);
+});
+
+test('volcano terrain uses source coordinates without inventing quake measurements or excluding a shared ID',()=>{
+  const t=Date.UTC(2026,5,17);
+  const row={id:quake.id,name:'Reference',lat:0,lon:0,elevationM:800};
+  const data={provenance:{retrievedAt:new Date(t).toISOString(),version:'5.4.0'}};
+  const center=volcanoTerrainCenter('reference',row,data,t);
+  assert.match(center.summary,/Catalog only/);
+  assert.equal(center.depth,undefined);
+  assert.equal(center.mag,undefined);
+  const plan=terrainPlan(center,4);
+  assert.equal(plan.width,320);
+  assert.equal(terrainObservations(plan,center,[quake],t).length,1);
+  assert.equal(volcanoTerrainCenter('reference',row,data,t-1),null);
+  assert.equal(volcanoTerrainCenter('reference',{...row,lon:null},data,t),null);
+});
+
+test('terrain separates ground and aviation levels and flags old or failed observations',()=>{
+  const t=Date.UTC(2026,5,17);
+  const row={lat:1,lon:2,alertLevel:'WATCH',aviationColor:'ORANGE'};
+  const data={available:true,checkedAt:t};
+  assert.equal(volcanoTerrainCenter('status',row,data,t-1),null);
+  assert.equal(volcanoTerrainCenter('status',row,{...data,available:false},t),null);
+  assert.match(volcanoTerrainCenter('status',row,data,t).summary,/Ground WATCH · Aviation ORANGE/);
+  assert.match(volcanoTerrainCenter('status',row,data,t+31*60000).summary,/Stale check/);
+  assert.match(volcanoTerrainCenter('status',row,data,t,true).summary,/Check failed/);
+});
+
+test('weekly volcano terrain screens both publication dates independently of successful polls',()=>{
+  const t=Date.UTC(2026,5,17),date=offset=>new Date(t+offset).toISOString();
+  const report={lat:1,lon:2,category:'Continuing Unrest',publishedAt:date(0)};
+  const data={available:true,checkedAt:t,publication:{publishedAt:date(0)}};
+  assert.equal(volcanoTerrainCenter('weekly',{...report,publishedAt:date(1)},data,t),null);
+  assert.equal(volcanoTerrainCenter('weekly',report,{...data,publication:{publishedAt:date(1)}},t),null);
+  assert.match(volcanoTerrainCenter('weekly',{...report,publishedAt:null},data,t).summary,/Incomplete dates/);
+  assert.match(volcanoTerrainCenter('weekly',{...report,publishedAt:date(-10*86400000)},data,t).summary,/Continuing Unrest · Older publication/);
 });
