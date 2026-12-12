@@ -796,13 +796,7 @@ function selectForecast(f,{replayed=false,framePath=false,pick=null,compareAt=nu
   };
   $('#watch-target').onclick=()=>focus(-1);
   if($('#watch-trace'))$('#watch-trace').onclick=()=>focus(-1,true);
-  if($('#watch-flight'))$('#watch-flight').onclick=()=>{
-    $('#flight-open').click();
-    if(!$('.flight-panel').hidden){
-      $('#selection').hidden=true;
-      $('#flight-next').focus({preventScroll:true});
-    }
-  };
+  if($('#watch-flight'))$('#watch-flight').onclick=()=>$('#flight-open').click();
   $$('.watch-stops button').forEach((b,i)=>b.onclick=()=>focus(i));
   if(!state.future)$$('.watch-diagram [data-source]').forEach(el=>el.onclick=()=>{
     const i=Number(el.dataset.source);
@@ -1233,7 +1227,12 @@ if(earth)new Lithosphere(earth);
 if(earth)new FocusAnnotation(earth,{getState:()=>state,selectEvent});
 setupSpatialLab({api,showEarth:(report,days)=>showModelEarth(report.fit.options.end,'catalog-replay',()=>earth.spatialLayer.show(report,days))});
 setupLearnedLab({api,showEarth:({report,projection,mode})=>{if(!state.status)throw new Error('Earth is still loading. Try opening the count map again when the catalog appears.');if(state.status.config.catalogProvider!=='USGS')throw new Error('Select USGS in Settings to match the learned model catalog');return showModelEarth(projection.cutoff,mode,()=>earth.spatialLayer.showLearned(report,projection,mode));}});
-setupFlight({earth,getForecast:()=>state.selectedForecast??visibleWatches()[0],toast});
+setupFlight({earth,getForecast:()=>state.selectedForecast??visibleWatches()[0],toast,prepare:info=>{
+ setTimelinePlaying(false);
+ if(info.corridor||state.selectedEvent)clearSelection();
+ if(earth.mobile)$('[data-mobile="earth"]').click();
+ $('#selection').hidden=true;
+}});
 sound=setupSonification({earth,getState:()=>state,toast});
 setupRecording({earth,getState:()=>state,toast});
 if(earth)new Relief(earth,{api,getState:()=>state,toast});

@@ -6,7 +6,7 @@
 
 In **Layers → Experimental hypotheses**, enable model paths and **Route corridors**. The blue arcs represent the saved network, including routes with no active watch. **Path arrows** controls direction marks and waypoint diamonds. Each light follows the route in its configured direction. Travel time, altitude and brightness have no physical units. Reduced motion keeps the arcs static.
 
-Select an arc or choose **Inspect routes** to read its provenance, direction, length, endpoints and onward links. **Show on Earth** frames the selected route. Earthquakes, volcanoes and individual watch paths take precedence at overlaps. Zoom in to separate touch targets. Inspect routes remains available when the globe is crowded.
+Select an arc or choose **Inspect routes** to read its provenance, direction, length, endpoints and onward links. **Show on Earth** frames the selected route. **Fly this corridor** follows its ordered waypoints and shows the saved revision. The [camera guide](CAMERA-TRAVEL.md) covers the distance slider and manual controls. Earthquakes, volcanoes and individual watch paths take precedence at overlaps. Zoom in to separate touch targets. Inspect routes remains available when the globe is crowded.
 
 <img src="images/corridor-mobile.png" width="320" alt="Mobile inspector showing route provenance, length, direction and revision">
 

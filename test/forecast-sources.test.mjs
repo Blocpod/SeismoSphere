@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {forecastSources,forecastRoutes,replaySources,watchLayout,watchDiagram} from '../public/forecast-sources.js';
-import {flightStops} from '../public/flight.js';
+import {flightStops,flightTrack,flightPosition} from '../public/flight.js';
 import {regionAt,watchLocation} from '../public/watch-map.js';
 import {measureWatch} from '../public/watch-geometry.js';
 
@@ -30,6 +30,30 @@ test('regional labels use absolute degree bands with correct quadrant and dateli
  assert.equal(regionAt(null,{lat:0,lon:0}),undefined);
 });
 
+test('route flight measures the dateline crossing by true leg distance and retraces a reflection',()=>{
+ const stops=[170,170,-170,-165,-170].map(lon=>({lon,lat:0}));
+ const track=flightTrack(stops),degree=Math.PI*6371.0088/180;
+ assert.equal(track.legs.length,3);
+ assert.ok(Math.abs(track.total-30*degree)<1e-6);
+ const mid=flightPosition(track,10*degree);
+ assert.ok(Math.abs(Math.abs(mid.lon)-180)<1e-6);
+ assert.equal(flightPosition(track,track.offsets[1]).leg,1);
+ assert.ok(Math.abs(flightPosition(track,27*degree).lon+167)<1e-6);
+ assert.equal(flightPosition(track,-100).distance,0);
+ assert.equal(flightPosition(track,1e5).fraction,1);
+ assert.equal(flightTrack([stops[0],stops[1]]),null);
+ assert.equal(flightTrack([stops[0],{lat:0,lon:-10}]),null);
+});
+test('a high latitude flight follows the sphere and preserves the coordinate at each bend',()=>{
+ const stops=[{lat:65,lon:150},{lat:65,lon:-150},{lat:40,lon:-122}];
+ const track=flightTrack(stops);
+ assert.ok(flightPosition(track,track.offsets[1]/2).lat>65);
+ for(const [i,km] of track.offsets.entries()){
+   const p=flightPosition(track,km);
+   assert.ok(Math.abs(p.lat-stops[i].lat)<1e-8&&Math.abs(p.lon-stops[i].lon)<1e-8);
+   assert.ok(Math.abs(Math.hypot(...p.vector)-1)<1e-9);
+ }
+});
 test('target diagram and route flight retain source order and handle the dateline',()=>{
  const a={id:'a',time:20,lat:0,lon:179,mag:4.7,depth:35},b={id:'b',time:10,lat:0,lon:-179,mag:4.5,depth:505};
  const center={lat:0,lon:180};

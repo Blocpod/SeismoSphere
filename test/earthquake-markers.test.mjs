@@ -1081,6 +1081,17 @@ test('plate labels follow camera, projection and layer changes while idle frames
  earth.updateGlobeLabels();assert.equal(el.hidden,true);assert.match(coordinates.textContent,/0.0° LON/);
 });
 
+test('a high orbit approach stays within the starting radius while descending to a path',()=>{
+ const camera=new THREE.PerspectiveCamera(),target=new THREE.Vector3(0,0,2);
+ const earth=Object.assign(Object.create(Earth.prototype),{camera,baseDistance:3.35,controls:{maxDistance:6},targetCamera:target});
+ camera.position.set(4,0,0);
+ for(let t=0;t<=1400;t+=10){
+   earth.advanceCamera(t);
+   const r=camera.position.length();
+   assert.ok(r>=2-1e-8&&r<=4+1e-8);
+ }
+ assert.ok(camera.position.distanceTo(target)<1e-8);
+});
 test('long camera moves lift to orbit, local moves stay close and a retarget starts at the current pose',()=>{
  const camera=new THREE.PerspectiveCamera(),target=new THREE.Vector3(-1.4,0,0);
  const earth=Object.assign(Object.create(Earth.prototype),{camera,baseDistance:3.5,controls:{maxDistance:6},targetCamera:target});

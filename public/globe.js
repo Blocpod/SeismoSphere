@@ -610,6 +610,7 @@ export class Earth {
     const distance=Number.isFinite(zoom)&&zoom>0?this.baseDistance/zoom:this.baseDistance;
     this.camera.position.normalize().multiplyScalar(THREE.MathUtils.clamp(distance,this.controls.minDistance??1.2,this.controls.maxDistance));
     this.camera.setViewOffset(w,h,(w-left-right)/2,(h-top-bottom)/2,w,h);
+    if(this.flightCursor)this.flight?.frame();
     this.depthOffset=null;
     if(this.depthFrame){
       const {event,section}=this.depthFrame;
@@ -676,7 +677,7 @@ export class Earth {
     const uniforms={
       viewport:{value:new THREE.Vector4()},tint:{value:new THREE.Color(color)},alpha:{value:opacity},
       width:{value:1},cinematic:{value:false},clock:{value:-1},converge:{value:!!flow?.converge},reveal:{value:1},
-      network:{value:false},leg:{value:new THREE.Vector2(flow?.from??0,flow?.to??1)}
+      network:{value:false},travel:{value:-1},leg:{value:new THREE.Vector2(flow?.from??0,flow?.to??1)}
     };
     const material=new THREE.ShaderMaterial({
       defines:spans.length?{CORRIDOR:1}:{},
@@ -708,7 +709,7 @@ export class Earth {
       fragmentShader:`
         #include <clipping_planes_pars_fragment>
         uniform vec3 tint;
-        uniform float alpha,clock,reveal,width;
+        uniform float alpha,clock,reveal,width,travel;
         uniform bool cinematic,converge,network;
         #ifdef CORRIDOR
           varying vec2 leg;
@@ -746,7 +747,7 @@ export class Earth {
             if(progress>reveal)discard;
             pulse=exp(-abs(progress-reveal)*18.0);
           }else if(clock>=0.0){
-            float phase=fract(progress-clock+0.5)-0.5;
+            float phase=travel>=0.?progress-travel:fract(progress-clock+0.5)-0.5;
             pulse=exp(-abs(phase)*(phase<0.0?10.0:62.0));
           }
           float glow=cinematic?pow(1.0-min(r,1.0),2.5)*(0.27+0.65*pulse):0.0;
@@ -764,6 +765,11 @@ export class Earth {
             light=mix(vec3(0.0,0.08,0.42),light,clamp(core+glyph+pulse*0.6,0.0,1.0));
             light=mix(light,vec3(0.86,1.0,1.0),head);
           #endif
+          if(travel>=0.&&cinematic){
+            float past=1.-smoothstep(travel,travel+.004,coord.y);
+            light=mix(vec3(.055,.44,.92),light,.38+.62*past);
+            glow+=past*.25*exp(-3.*r*r);
+          }
           gl_FragColor=vec4(light,alpha*min(1.0,core+glow+glyph));
           #include <colorspace_fragment>
         }`
@@ -773,12 +779,13 @@ export class Earth {
     mesh.onBeforeRender=renderer=>{
       renderer.getCurrentViewport(uniforms.viewport.value);
       uniforms.cinematic.value=!this.scientific;
-      uniforms.network.value=!!flow&&this.pathNetwork!==false&&!this.scientific;
+      uniforms.network.value=!!flow&&!flow.flight&&this.pathNetwork!==false&&!this.scientific;
       const highlight=mesh.userData.sourceHighlight||mesh.userData.inspection||this.previewing(mesh.userData.watch);
       const compact=flow&&!highlight&&!this.capturing&&!this.xray&&!this.spatialView?.active?this.orbitalScale??1:1;
       const size=(uniforms.network.value?(highlight?9.5:spans.length?7.8:6.8):highlight?8.5:flow?5.0:4.2)*compact;
       uniforms.width.value=(this.scientific?3.8:size)*(this.capturing?1:renderer.getPixelRatio());
-      uniforms.clock.value=flow&&!this.scientific&&!this.reduced?((this.flowClock??0)+(flow.offset??0))%1:-1;
+      uniforms.clock.value=flow&&!this.scientific&&!this.reduced?
+        (flow.flight?uniforms.travel.value:((this.flowClock??0)+(flow.offset??0))%1):-1;
       if(mesh.userData.watch)uniforms.alpha.value=opacity*this.watchOpacity(mesh.userData.watch);
     };
     return mesh;
@@ -1331,6 +1338,10 @@ export class Earth {
   }
   watchOpacity(f){
     if(this.sourcePulse?.draft&&!this.scientific)return this.sourcePulse.draft===f?0.68:0.09;
+    if(this.flightCursor&&this.flight?.source&&!this.scientific){
+      const flight=this.flight.source;
+      return !flight?.corridor&&f&&(flight.id?flight.id===f.id:flight.key===f.key)?1:.15;
+    }
     if(this.depthShell?.evidence&&!this.watchInspection&&!this.sourceTarget&&!this.resolvedWatch)return 0.10;
     if(this.scientific)return 1;
     if(this.previewing(this.previewWatch))return f===this.previewWatch?1:.13;
@@ -1837,15 +1848,37 @@ export class Earth {
     this.depthFrame=depthFrame;
     if(this.reduced||this.scientific)this.advanceCamera();
   }
-  showTravelPath(points){
+  showTravelPath(points,offsets){
     if(!this.travelGroup){this.travelGroup=new THREE.Group();this.scene.add(this.travelGroup);}
     this.clear(this.travelGroup);this.travelPoints=points;
+    this.flightLine=null;this.flightCursor=null;
+    if(!points.length)return;
+    const total=offsets.at(-1),spans=[],traces=[];
     for(let i=1;i<points.length;i++){
       const a=position(points[i-1]),b=position(points[i]),rotation=new THREE.Quaternion().setFromUnitVectors(a,b);
       const vertices=Array.from({length:81},(_,n)=>a.clone().applyQuaternion(new THREE.Quaternion().slerp(rotation,n/80)).multiplyScalar(1.022));
-      this.travelGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(vertices),new THREE.LineBasicMaterial({color:0xc3fff0,transparent:true,opacity:.95})));
+      traces.push(vertices);spans.push({from:offsets[i-1]/total,to:offsets[i]/total});
     }
-    for(const p of points)this.travelGroup.add(this.ring(p,60,0xc3fff0,1.025,.95));
+    const line=this.flightLine=this.ribbon(traces,0x62ffe2,.98,{spans,flight:true});
+    line.userData.inspection=true;line.renderOrder=4;
+    const cursor=this.flightCursor=new THREE.Group();
+    const dot=new THREE.Mesh(new THREE.SphereGeometry(.004,20,12),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true}));
+    const halo=new THREE.Mesh(new THREE.RingGeometry(.007,.009,56),new THREE.MeshBasicMaterial({color:0x6cffe3,transparent:true}));
+    const bezel=new THREE.Mesh(new THREE.RingGeometry(.003,.011,56),new THREE.MeshBasicMaterial({
+      color:0x011525,transparent:true,opacity:.85,depthWrite:false
+    }));
+    bezel.renderOrder=5;bezel.userData.travelCursor=true;
+    dot.renderOrder=halo.renderOrder=6;
+    dot.userData.travelCursor=halo.userData.travelCursor=true;
+    cursor.add(bezel,dot,halo);this.travelGroup.add(line,cursor);
+  }
+  setFlightPosition(vector,fraction){
+    this.flightLine.material.uniforms.travel.value=fraction;
+    const cursor=this.flightCursor;
+    cursor.position.fromArray(vector).multiplyScalar(1.022);
+    this.relief?.liftVector(cursor.position);
+    cursor.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),cursor.position.clone().normalize());
+    this.needsFrame=true;
   }
   advanceCamera(now=performance.now()){
     if(!this.targetCamera){this.cameraMove=null;return;}
@@ -1860,14 +1893,17 @@ export class Earth {
       // Pull back before crossing a large angular distance at regional zoom.
       // The viewport's fitted globe distance also accounts for phone sheets.
       const overview=Math.min(this.baseDistance??3.35,this.controls.maxDistance);
-      const lift=THREE.MathUtils.smoothstep(angle,.14,1.65)*Math.max(0,overview-(from.length()+target.length())/2);
+      const lift=THREE.MathUtils.smoothstep(angle,.14,1.65);
       const duration=650+750*THREE.MathUtils.smoothstep(angle+Math.abs(from.length()-target.length())/near,0,1.6);
-      this.cameraMove={target,from,rotation:new THREE.Quaternion().setFromUnitVectors(from.clone().normalize(),target.clone().normalize()),start:now,lift,duration,offset:this.depthOffset};
+      this.cameraMove={target,from,rotation:new THREE.Quaternion().setFromUnitVectors(from.clone().normalize(),target.clone().normalize()),start:now,lift,overview,duration,offset:this.depthOffset};
     }
     const move=this.cameraMove,t=THREE.MathUtils.clamp((now-move.start)/move.duration,0,1);
     const eased=THREE.MathUtils.smootherstep(t,0,1);
     const rotation=new THREE.Quaternion().slerp(move.rotation,eased);
-    const radius=Math.min(this.controls.maxDistance,THREE.MathUtils.lerp(move.from.length(),move.target.length(),eased)+move.lift*Math.sin(Math.PI*t)**2);
+    // Blend toward the fitted orbit only while below it. Adding a fixed
+    // lift to a descending camera can briefly pull it past its start.
+    const direct=THREE.MathUtils.lerp(move.from.length(),move.target.length(),eased);
+    const radius=Math.min(this.controls.maxDistance,direct+Math.max(0,move.overview-direct)*move.lift*Math.sin(Math.PI*t)**2);
     this.camera.position.copy(move.from).normalize().applyQuaternion(rotation).multiplyScalar(radius);
     this.applyDepthFrame(eased,move.offset);
     if(t===1){this.camera.position.copy(move.target);this.targetCamera=null;this.cameraMove=null;}
@@ -2166,7 +2202,7 @@ export class Earth {
       if(texture!==desired||material.blending!==blending){if(sprite)sprite.value=desired;else material.map=desired;material.blending=blending;material.needsUpdate=true;}
     }});
   }
-  presentationEvidence(){return {routeCorridors:this.corridors?.evidence()??null,depthShell:this.depthShell?.evidence??null,pathArrows:this.pathGroup.visible&&this.pathNetwork!==false&&!this.scientific,sourceTarget:this.sourceTarget?{key:this.sourceTarget.key,id:this.sourceTarget.id??null,sourceId:this.selected?.id,asOf:this.sourceTarget.asOf,kind:this.sourceTarget.kind,backgroundOpacity:this.watchOpacity()}:null,watchInspection:this.watchInspection&&this.forecastGroup.visible?{key:this.watchInspection.forecast.key,id:this.watchInspection.forecast.id??null,asOf:this.watchInspection.forecast.asOf,sourceId:this.watchInspection.source?.id??null,trace:this.watchInspection.tracing&&this.pathGroup.visible?{km:this.watchInspection.pathKm,legs:this.watchInspection.segments.length}:null,probe:this.watchInspection.probe??null,pathGlyph:this.scientific?null:watchAxis(this.watchInspection.forecast),backgroundOpacity:this.scientific?1:.16}:null,dimmedForDepthInspection:this.selected?.depth>300&&this.xray&&this.watchOpacity()<1?{source:this.selected.id,unlinkedOpacity:this.watchOpacity(),fieldOpacity:this.watchOpacity()}:null,plateTraces:this.plates.visible?this.plates.children.map(mesh=>mesh.userData.plateTrace):[],plateKey:'PB2002 • pink for tagged subduction, blue for other boundary traces',sky:this.stars.visible?'Illustrative star field and dust band':null,plateLabels:this.labelsEnabled!==false,style:this.scientific?'scientific':'cinematic',surfaceMaterial:this.surfaceMaterial.type,sun:this.scientific?null:{mode:this.followTime?'NOAA fractional year approximation':this.twilight?'camera-relative twilight':'fixed studio',utc:this.followTime?this.sunTime:null,...this.sunPoint},imageryWidth:{day:this.cinematicMaterial?.map?.image?.width??null,night:this.night?.image?.width??null,clouds:this.cloudMap?.image?.width??null},clouds:this.clouds.visible,atmosphere:this.atmosphere.visible,halo:this.halo.visible,stars:this.stars.visible,eventColor:markerMode(this),deepBrackets:!this.scientific&&!this.xray&&!this.geology?.section&&!this.geology?.curvedPath,arrivalAnimation:!this.scientific&&!this.reduced?'One symbolic pulse at initial detection during live monitoring or forward replay. No measured wavefront.':'Off',watchOverlap:this.scientific?null:'Overlap reduces unselected watch opacity for legibility. Match scores and target radii are unchanged.',markers:this.scientific?'solid earthquake discs and non-earthquake diamonds with alpha compositing':'spherically shaded magnitude symbols and outlined non-earthquake diamonds',sourceHalos:this.forecastGroup.visible?'Gold rim on earthquakes cited as sources by displayed watches':'Hidden with watch layer',hypothesisField:{targetCount:this.field?.material.uniforms.targetCount.value??0,sigma:fieldSigma,style:this.activeFieldMode(),contourLevels:this.activeFieldMode()==='intensity'?[]:[0.25,0.5,0.75],brightnessCycleMs:this.activeFieldMode()==='waves'?6000:null,phaseRadians:this.field?.material.uniforms.phase?.value??0,drafts:(this.fieldDrafts??[]).map(({key,center,modelMatch})=>({key,center,modelMatch})),method:'Sum of current draft kernels weighted by model match / 100; frozen overlays are excluded and displayed intensity is capped at one.'},eventTypePolicy:'Surface, X-ray and section markers distinguish provider-classified non-earthquake/unknown events with diamonds. Original classifications are retained in event records.',surfaceAppearance:this.relief?.enabled&&this.relief.colors?'ETOPO elevation colors':'Illustrative day imagery',lighting:this.scientific?'Unlit surface; no night-light, normal-map or specular shading':this.relief?.enabled||this.geology?.section?'Camera-following inspection light plus cinematic scene lighting':'Illustrative day/night composites with directional lighting and static cloud imagery',forecastAnimation:!this.scientific&&!this.reduced?'Active watch beacons pulse in opacity every 4.5 seconds; fixed target geometry':'Static forecast markers',automaticCameraMotionAllowed:!this.scientific&&!this.reduced};}
+  presentationEvidence(){return {flight:this.flight?.evidence()??null,routeCorridors:this.corridors?.evidence()??null,depthShell:this.depthShell?.evidence??null,pathArrows:this.pathGroup.visible&&this.pathNetwork!==false&&!this.scientific,sourceTarget:this.sourceTarget?{key:this.sourceTarget.key,id:this.sourceTarget.id??null,sourceId:this.selected?.id,asOf:this.sourceTarget.asOf,kind:this.sourceTarget.kind,backgroundOpacity:this.watchOpacity()}:null,watchInspection:this.watchInspection&&this.forecastGroup.visible?{key:this.watchInspection.forecast.key,id:this.watchInspection.forecast.id??null,asOf:this.watchInspection.forecast.asOf,sourceId:this.watchInspection.source?.id??null,trace:this.watchInspection.tracing&&this.pathGroup.visible?{km:this.watchInspection.pathKm,legs:this.watchInspection.segments.length}:null,probe:this.watchInspection.probe??null,pathGlyph:this.scientific?null:watchAxis(this.watchInspection.forecast),backgroundOpacity:this.scientific?1:.16}:null,dimmedForDepthInspection:this.selected?.depth>300&&this.xray&&this.watchOpacity()<1?{source:this.selected.id,unlinkedOpacity:this.watchOpacity(),fieldOpacity:this.watchOpacity()}:null,plateTraces:this.plates.visible?this.plates.children.map(mesh=>mesh.userData.plateTrace):[],plateKey:'PB2002 • pink for tagged subduction, blue for other boundary traces',sky:this.stars.visible?'Illustrative star field and dust band':null,plateLabels:this.labelsEnabled!==false,style:this.scientific?'scientific':'cinematic',surfaceMaterial:this.surfaceMaterial.type,sun:this.scientific?null:{mode:this.followTime?'NOAA fractional year approximation':this.twilight?'camera-relative twilight':'fixed studio',utc:this.followTime?this.sunTime:null,...this.sunPoint},imageryWidth:{day:this.cinematicMaterial?.map?.image?.width??null,night:this.night?.image?.width??null,clouds:this.cloudMap?.image?.width??null},clouds:this.clouds.visible,atmosphere:this.atmosphere.visible,halo:this.halo.visible,stars:this.stars.visible,eventColor:markerMode(this),deepBrackets:!this.scientific&&!this.xray&&!this.geology?.section&&!this.geology?.curvedPath,arrivalAnimation:!this.scientific&&!this.reduced?'One symbolic pulse at initial detection during live monitoring or forward replay. No measured wavefront.':'Off',watchOverlap:this.scientific?null:'Overlap reduces unselected watch opacity for legibility. Match scores and target radii are unchanged.',markers:this.scientific?'solid earthquake discs and non-earthquake diamonds with alpha compositing':'spherically shaded magnitude symbols and outlined non-earthquake diamonds',sourceHalos:this.forecastGroup.visible?'Gold rim on earthquakes cited as sources by displayed watches':'Hidden with watch layer',hypothesisField:{targetCount:this.field?.material.uniforms.targetCount.value??0,sigma:fieldSigma,style:this.activeFieldMode(),contourLevels:this.activeFieldMode()==='intensity'?[]:[0.25,0.5,0.75],brightnessCycleMs:this.activeFieldMode()==='waves'?6000:null,phaseRadians:this.field?.material.uniforms.phase?.value??0,drafts:(this.fieldDrafts??[]).map(({key,center,modelMatch})=>({key,center,modelMatch})),method:'Sum of current draft kernels weighted by model match / 100; frozen overlays are excluded and displayed intensity is capped at one.'},eventTypePolicy:'Surface, X-ray and section markers distinguish provider-classified non-earthquake/unknown events with diamonds. Original classifications are retained in event records.',surfaceAppearance:this.relief?.enabled&&this.relief.colors?'ETOPO elevation colors':'Illustrative day imagery',lighting:this.scientific?'Unlit surface; no night-light, normal-map or specular shading':this.relief?.enabled||this.geology?.section?'Camera-following inspection light plus cinematic scene lighting':'Illustrative day/night composites with directional lighting and static cloud imagery',forecastAnimation:!this.scientific&&!this.reduced?'Active watch beacons pulse in opacity every 4.5 seconds; fixed target geometry':'Static forecast markers',automaticCameraMotionAllowed:!this.scientific&&!this.reduced};}
   setDepth(value){
     if(this.geology?.section||this.geology?.curvedPath)return;
     this.depthScale=value;this.deepFocus=null;
@@ -2202,7 +2238,7 @@ export class Earth {
   frameInterval(now){
     // Navigation, inspection and capture follow the display. Low-frequency
     // glows use wall time, so reducing their redraw rate never slows playback.
-    if(this.onRecordingFrame||this.targetCamera||this.resolvedWatch?.phase>=0||this.deepFocus||this.controls.autoRotate||
+    if(this.onRecordingFrame||this.flight?.moving||this.targetCamera||this.resolvedWatch?.phase>=0||this.deepFocus||this.controls.autoRotate||
        this.routeHighlights?.length||this.geology?.slabFade)return 0;
     if(!this.reduced&&!this.scientific){
       const points=this.points;
@@ -2221,6 +2257,7 @@ export class Earth {
     if(!spatial){
       if(this.paused||this.lithosphere?.diving||this.raySectionOpen)return;
       this.corridors?.sync();
+      this.flight?.tick(time);
       const dt=this.lastOrbitTick==null?1/60:Math.min(.1,Math.max(0,(time-this.lastOrbitTick)/1000));
       this.lastOrbitTick=time;
       this.advanceCamera();
@@ -2232,6 +2269,10 @@ export class Earth {
       const damping=this.controls.dampingFactor;
       if(this.controls.enableDamping&&dt>0)this.controls.dampingFactor=1-(1-damping)**(60*dt);
       const moved=this.controls.update(dt);
+      if(this.flightCursor){
+        const focal=this.container.clientHeight/(2*Math.tan(this.camera.fov*RAD/2));
+        this.flightCursor.scale.setScalar(1150*this.flightCursor.position.distanceTo(this.camera.position)/focal);
+      }
       this.controls.dampingFactor=damping;
       this.updateMotion(time,moved||this.cameraChanged||this.targetCamera||this.controls.autoRotate);
       this.cameraChanged=false;

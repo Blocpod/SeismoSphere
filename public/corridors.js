@@ -31,6 +31,7 @@ export function setupCorridors(earth,api){
       <small></small>
       <p class="muted">The light follows the saved waypoint order. Speed and height are visual cues. These research paths do not measure pressure or predict earthquakes.</p>
       <button class="primary full">Show on Earth →</button>
+      <button class="secondary full" id="corridor-fly">Fly this corridor ↗</button>
     </div>`;
   document.body.append(dialog);
   const find=s=>dialog.querySelector(s),select=find('select'),show=find('.primary');
@@ -64,6 +65,15 @@ export function setupCorridors(earth,api){
     sync();
   }
   toggle.onclick=()=>setEnabled(!enabled);
+  const fly=find('#corridor-fly');
+  fly.onclick=()=>{
+    const line=selected();
+    if(!line||fly.disabled)return;
+    const r=line.userData.corridor,points=ordered(r);
+    const stops=points.map((p,i)=>({...p,label:i===0?'Start':i<points.length-1?'Waypoint':r.termination?'Termination':'Route end'}));
+    dialog.close();
+    earth.flight.start(stops,{name:r.name,corridor:r.id,version:network.version,traced:r.provenance.status==='source-traced'});
+  };
   show.onclick=()=>{
     const line=selected();
     if(!line||toggle.disabled)return;
@@ -84,7 +94,10 @@ export function setupCorridors(earth,api){
       earth.onSurfacePick||earth.geology?.section||earth.geology?.curvedPath||earth.spatialLayer?.active||
       earth.spatialView?.active||earth.routeEditorEvidence||earth.watchInspection||earth.resolvedWatch||
       earth.sourceTarget||earth.sourcePulse?.draft;
-    const visible=enabled&&!blocked;
+    const available=!!earth.flight&&group.children.length&&!earth.onSurfacePick&&!earth.spatialView?.active&&
+      !earth.routeEditorEvidence&&!earth.geology?.section&&!earth.geology?.curvedPath&&!earth.resolvedWatch;
+    if(fly.disabled!==!available)fly.disabled=!available;
+    const visible=enabled&&!blocked&&!earth.flightCursor;
     if(group.visible!==visible){
       group.visible=visible;earth.needsFrame=true;
       toggle.setAttribute('aria-pressed',String(visible));

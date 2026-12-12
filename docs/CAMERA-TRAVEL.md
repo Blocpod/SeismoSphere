@@ -1,17 +1,22 @@
 # Orbital camera and path travel
 
-Focus moves now follow the shortest rotation between the starting and target viewing directions, with a 1.4-second smoothstep transition. Radius interpolates separately. This keeps an antipodal focus move outside the Earth instead of moving the camera through its interior. Identical and antipodal directions are handled by quaternion rotation; reduced-motion mode sets the target immediately.
+## Follow a watch or saved corridor
 
-**Fly path** uses the selected model watch, or the first current candidate if nothing is selected. It takes a copy of that watch's route, highlights it on the globe, and visits each waypoint. The panel shows the watch region, waypoint count and coordinates. Pause, Resume, Next stop and End flight are available. Dragging the Earth or selecting another focus ends the flight. Resize and tab hiding pause it; it does not silently resume while the user is elsewhere. Reduced-motion mode only advances when Next stop is pressed.
+Select a watch and choose **Fly path** to follow its stored path. **Tools → Fly path** uses the selected watch or the first visible watch. Matched controls have no route. For a saved research corridor, open **Layers → Inspect routes**, select the route and choose **Fly this corridor**. The panel names the route and identifies its saved revision and source status.
 
-Flight switches to the surface view. Route geometry is illustrative, and camera travel does not represent stress, wave speed, pressure propagation or model elapsed time. The analysis and forecast ledger are not changed. Publication evidence includes any highlighted route separately from currently displayed forecast candidates.
+![A flight from the Aleutians to Cascadia passing the Gulf of Alaska](images/flight-aleutians.png)
 
-This is waypoint-guided orbital travel. Native camera video is implemented separately; see [recording](RECORDING.md). A free-flying hypocenter camera remains separate work.
+The light marker tracks the camera destination along great-circle segments. The slider measures cumulative distance on the reference sphere. Its diamonds mark intermediate stops. Scrub to inspect coordinates between stops, use the arrows to revisit a bend, or change camera speed. Pausing and resuming preserves your position. At the end, choose **Restart** to return to the first stop. **End flight** returns to the selected watch when one is open.
 
-Scientific rendering also uses immediate focus and manual **Next stop** path travel. It disables automatic orbit and ends a current flight when enabled; restoring cinematic rendering does not start an orbit automatically. See [scientific presentation](SCIENTIFIC-VIEW.md).
+Travel follows the stored waypoint order, including both sides of a midpoint watch. The animation represents camera motion only. It has no physical travel time and does not modify any forecast or outcome. Figure metadata includes route points and the current location. [Recording](RECORDING.md) also retains the flight location for each captured frame.
 
-`scripts/camera-check.mjs` verifies sampled camera radii for antipodal, quarter-turn and identical directions, endpoint accuracy, path pause/advance, manual cancellation, mobile layout and reduced-motion operation. The recorded 45 samples stayed within the 2–4 Earth-radius endpoints; no flight crossed the interior.
+The camera moves to a route in 0.65–1.4 seconds, easing the rotation and pulling back on long turns. It then follows the surface and slows at each waypoint. Dragging Earth or requesting another focus cancels the flight. Resizing and switching tabs pause it. Reduced motion and [scientific rendering](SCIENTIFIC-VIEW.md) use manual controls with immediate focus.
 
+On phones the camera centers the destination in the space above the controls.
+
+<img src="images/flight-aleutians-mobile.png" width="320" alt="Flight distance, camera position and touch controls beneath Alaska">
+
+Run `node scripts/camera-check.mjs` for orbit geometry, cancellation and reduced motion. Run `node scripts/path-follow-check.mjs` for desktop and narrow WebKit views, source-linked route selection, scrubbing and the return to a watch.
 
 ## Selected-event focus annotation
 

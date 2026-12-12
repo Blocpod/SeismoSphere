@@ -55,7 +55,7 @@ export function setupRecording({earth,getState,toast}){
      ctx.fillStyle='#c3ffff';ctx.font='14px Arial';
      ctx.fillText('Illustrative shell · '+radius.toFixed(1)+' km · no travel time',w*.47,60,w*.53-24);
    }
-   clip.frames.push({atMs:Math.round(clip.elapsed),camera:camera(earth),destination:r,focusAnnotation:focus??null,
+   clip.frames.push({atMs:Math.round(clip.elapsed),camera:camera(earth),flight:earth.flight?.evidence()??null,destination:r,focusAnnotation:focus??null,
      ...(earth.xray&&earth.selected?.depth>300&&earth.selectionGroup.children.some(c=>c.visible&&c.userData.inspectionCursor)?
       {probe:{eventId:earth.selected.id,depthKm:earth.selected.depth*(earth.deepFocus?.progress??earth.probeFraction??1),
        depthScale:earth.depthScale,clamped:earth.selected.depth*earth.depthScale>6371.0088*.96}}:{}),

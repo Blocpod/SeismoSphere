@@ -1323,3 +1323,41 @@ html[data-render-style=scientific] #workspace:has(#section-configure) .section-l
 .corridor-content strong,.corridor-content a{color:#74e8ff}
 .corridor-content small{color:#98bad1}
 .corridor-stats{padding:10px;border-block:1px solid #70c9ff38;background:linear-gradient(105deg,#008fc629,transparent);font-size:14px;font-variant-numeric:tabular-nums}
+
+/* Keep the moving point and its neighboring waypoints clear of the flight controls. */
+#workspace:has(.flight-panel:not([hidden])) .scene-inspector{z-index:10;scrollbar-width:thin}
+.scene-inspector .flight-panel{position:relative!important;padding:16px;min-width:0;overflow:hidden}
+.flight-panel #flight-kind{font-size:10px;color:#78dbc9;letter-spacing:1px}
+.flight-panel #flight-name{font-size:15px;line-height:1.35;display:block;margin:7px 0;overflow-wrap:anywhere}
+.flight-panel #flight-progress{margin:6px 0;line-height:1.4}
+.flight-panel .flight-measure{display:flex;gap:4px;flex-wrap:wrap;justify-content:space-between;font-variant-numeric:tabular-nums;font-size:12px;color:#b7d3e3;margin:10px 0 0}
+#flight-km{color:#86ffe2}
+.flight-panel .flight-track{display:block;position:relative;min-height:44px}
+.flight-track input{width:100%;min-height:44px;margin:0;padding:0;appearance:none;cursor:pointer;background:transparent;border:0}
+.flight-track input::-webkit-slider-runnable-track{height:4px;background:linear-gradient(90deg,#64f4d1 var(--progress),#315c74 var(--progress));border-radius:5px}
+.flight-track input::-webkit-slider-thumb{appearance:none;margin-top:-6px;width:16px;height:16px;border-radius:50%;background:#cbfff8;box-shadow:0 0 10px #3dffe0}
+.flight-track input::-moz-range-thumb{background:#cbfff8;border:0;width:16px;height:16px}
+.flight-track input::-moz-range-track{background:#315c74;height:4px}
+.flight-track span{pointer-events:none;position:absolute;inset:21px 8px auto}
+.flight-track i{position:absolute;background:#fff9dd;width:5px;height:5px;transform:translate(-50%,-30%) rotate(45deg)}
+.flight-panel .flight-actions{display:grid;grid-template-columns:44px 1fr 1.2fr 54px;margin:0 0 9px;gap:5px}
+.flight-actions :is(button,select){font-size:12px;min-width:0;min-height:44px;padding:4px}
+#flight-rate{background-color:#0d2c40;color:#bce9ff;border:1px solid #59869c88;border-radius:11px}
+#flight-prev{font-size:23px}
+#flight-stop{margin-top:9px;width:100%;font-size:13px}
+.flight-panel small{display:block;color:#aed2e4;font-size:11px;line-height:1.35}
+@media(min-width:1025px){
+ #workspace:has(.flight-panel:not([hidden])) .scene-inspector{transform:none;left:auto;right:20px;top:78px;width:clamp(265px,20.5vw,324px);max-height:calc(100% - 152px)}
+ #workspace:has(.flight-panel:not([hidden])) .forecast-panel{visibility:hidden}
+}
+@media(max-width:1024px){
+ #workspace:has(.flight-panel:not([hidden])) .scene-inspector{width:min(396px,calc(100% - 18px))}
+ .scene-inspector .flight-panel{padding:10px 12px}
+ .flight-panel #flight-name{margin:3px 0;font-size:13px}
+ .flight-panel .flight-measure{margin-top:3px}
+ .flight-panel .flight-actions{margin-bottom:5px}
+ .flight-panel #flight-stop{margin-top:6px}
+}
+@media(max-width:1024px) and (min-width:540px) and (max-height:600px){
+ #workspace:has(.flight-panel:not([hidden])) .scene-inspector{width:264px;top:6px;bottom:auto;left:auto;right:8px;transform:none;max-height:calc(100% - 10px)}
+}

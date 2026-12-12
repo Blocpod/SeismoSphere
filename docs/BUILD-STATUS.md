@@ -6,6 +6,10 @@ The goal remains active. Do not describe this research build as the complete six
 
 ## Verified implementation
 
+### Continuous route flights
+
+A watch path or saved corridor now supports continuous surface travel, a distance slider and manual stops. Publication metadata and recording frames identify the active path and cursor position. The route guide preserves the stored order through midpoint and reflection cases. The Aleutians check placed the cursor at 58.846° N, 150.690° W after 2,369 km in both desktop Edge and 320 px WebKit. The phone cursor was 81 CSS pixels above the sheet. Both browsers completed a watch flight, restarted it and reopened the selected watch. The 392-test suite passed, including dateline, polar, repeated waypoint, reflected leg and camera radius checks.
+
 ### 3D seismic ray sections
 
 Select an earthquake or a saved waveform phase comparison to open the local ObsPy ray viewer. It uses the catalog hypocenter and a virtual receiver or saved station, the selected radial reference model, individual travel-time branch samples, and model-specific boundary depths. The scene starts paused and includes keyboard orbit, touch zoom, branch isolation, a time scrubber and JSON export. Calculations use a separate worker to preserve the source hash on archived phase records.
