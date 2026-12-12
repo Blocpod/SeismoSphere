@@ -790,7 +790,12 @@ export class Earth {
       this.depthFrame=this.depthFrame.receipt.receiptFrame();
       this.applyDepthFrame(1);
     }else if(this.depthFrame?.comparison&&this.branchView)this.branchView.fit();
-    else if(this.depthFrame){
+    else if(this.depthFrame?.watch&&this.watchInspection?.forecast===this.depthFrame.watch){
+      const view=this.watchInspection;
+      if(view.probe)this.focusProbe();
+      else if(view.tracing)this.traceWatch(view.forecast);
+      else this.focusWatch(view.forecast,view.source);
+    }else if(this.depthFrame){
       const {event,section}=this.depthFrame;
       this.depthFrame=null;
       if(this.geology?.previewFrame&&this.geology.previewOwner?.isConnected)this.geology.fitPreview();
@@ -958,14 +963,23 @@ export class Earth {
     mesh.onBeforeRender=renderer=>{
       renderer.getCurrentViewport(uniforms.viewport.value);
       uniforms.cinematic.value=!this.scientific;
-      uniforms.network.value=!!flow&&!flow.flight&&this.pathNetwork!==false&&!this.scientific;
+      uniforms.network.value=!!flow&&!flow.flight&&!flow.ruler&&this.pathNetwork!==false&&!this.scientific;
       const highlight=mesh.userData.sourceHighlight||mesh.userData.inspection||this.previewing(mesh.userData.watch);
       const compact=flow&&!highlight&&!this.capturing&&!this.xray&&!this.spatialView?.active?this.orbitalScale??1:1;
       const size=(uniforms.network.value?(highlight?9.5:spans.length?7.8:6.8):highlight?8.5:flow?5.0:4.2)*compact;
       uniforms.width.value=(this.scientific?3.8:size)*(this.capturing?1:renderer.getPixelRatio());
-      uniforms.clock.value=flow&&!this.scientific&&!this.reduced?
+      uniforms.clock.value=flow&&!flow.ruler&&!this.scientific&&!this.reduced?
         (flow.flight?uniforms.travel.value:((this.flowClock??0)+(flow.offset??0))%1):-1;
+      if(flow?.ruler){
+        // A single sweep reveals the measured length. Never run route arrows
+        // or moving pressure pulses along a distance measurement.
+        const age=performance.now()-flow.start;
+        uniforms.reveal.value=this.scientific||this.reduced||this.capturing?1:THREE.MathUtils.smootherstep(age,0,720);
+        if(uniforms.reveal.value<1)this.needsFrame=true;
+      }
       if(mesh.userData.watch)uniforms.alpha.value=opacity*this.watchOpacity(mesh.userData.watch);
+      if(mesh.userData.inspection&&this.watchInspection?.probe&&this.forecastGroup.visible&&!this.scientific&&mesh.userData.watch)
+        uniforms.alpha.value*=.26;
     };
     return mesh;
   }
@@ -1522,9 +1536,9 @@ export class Earth {
         varying vec2 local;
         uniform vec3 tint;
         uniform float fade,contextOpacity,wave;
-        uniform bool cinematic,selected;
+        uniform bool cinematic,selected,measuring;
         void main(){
-          if(!cinematic)discard;
+          if(!cinematic||measuring)discard;
           float r=length(local);
           float rim=1.0-smoothstep(0.0,1.2*max(fwidth(r),.001),1.0-r);
           float spine=(1.0-smoothstep(0.0,1.25*max(fwidth(local.y),.001),abs(local.y)))*(1.0-r);
@@ -1582,7 +1596,7 @@ export class Earth {
         uniform vec3 tint;
         varying vec2 heading;
         uniform float arrivalLight,remaining,fade,contextOpacity,settle;
-        uniform bool cinematic,selected,aligned;
+        uniform bool cinematic,selected,aligned,measuring;
         void main(){
           float r=coord.x,h=coord.y;
           vec2 pixel=max(fwidth(coord),vec2(0.0001));
@@ -1603,6 +1617,17 @@ export class Earth {
             if(selected){
               // Emphasize the stored perimeter without changing the model radius.
               opacity+=h>0.0?0.20*pow(h,2.0):0.28*exp(-18.0*abs(r-1.0))+0.32*exp(-15.0*r*r);
+              if(measuring&&remaining<0.0){
+                // Interpolated azimuth, with longer graduations every 30°.
+                float turn=atan(heading.x,heading.y+.000001)/6.2831853;
+                float px=max(.0001,length(fwidth(heading))/6.2831853);
+                float tick=abs(fract(36.*turn+.5)-.5)/(36.*px);
+                float major=1.-smoothstep(.06,.14,abs(fract(12.*turn+.5)-.5));
+                float ink=(1.-smoothstep(.35,1.3,tick))*smoothstep(.86,.98,r+.065*major);
+                float glint=pow(abs(dot(heading,vec2(-.6,.8))),18.);
+                opacity*=mix(.34,1.,smoothstep(.85,.99,r));
+                rim+=.75*ink*smoothstep(3.,7.,1./(36.*px))+.46*glint*exp(-40.*(1.-r));
+              }
             }
             // Only the light moves. The scored boundary and event stay fixed.
             if(settle>=0.0 && h==0.0){
@@ -1633,6 +1658,7 @@ export class Earth {
           #include <colorspace_fragment>
         }`
     });
+    material.uniforms.measuring={value:false};
     geometry.setAttribute('bearing',new THREE.Float32BufferAttribute(bearings,2));
     const volume=new THREE.Mesh(geometry,material);
     volume.userData.forecast=f;
@@ -1646,6 +1672,7 @@ export class Earth {
       material.uniforms.settle.value=this.resolvedWatch?.volume===volume&&!this.capturing&&!this.scientific&&!this.reduced?this.resolvedWatch.phase:-1;
       material.uniforms.cinematic.value=!this.scientific;
       material.uniforms.selected.value=this.highlightedWatch===f||this.sourceTarget===f||this.resolvedWatch?.forecast===f||this.previewing(f);
+      material.uniforms.measuring.value=material.uniforms.selected.value&&!!this.watchInspection?.probe&&!this.scientific;
       const focus=material.uniforms.selected.value||this.watchInspection?.forecast===f;
       const overview=!focus&&!this.scientific&&!this.capturing&&!this.xray&&!this.spatialView?.active;
       const compact=overview?this.orbitalScale??1:1;
@@ -1680,6 +1707,7 @@ export class Earth {
     this.highlightedWatch=null;
     this.previewWatch=null;
     this.sourceTarget=null;
+    if(this.depthFrame?.watch)this.resetDepthFrame();
     this.watchInspection=null;
     const centers=forecasts.map(f=>position(f.center));
     this.watchContrast=new Map(forecasts.map((f,i)=>{
@@ -1935,14 +1963,25 @@ export class Earth {
     const radius=Math.max(15,Math.min(65,f.radiusKm*.1));
     const circle=Array.from({length:65},(_,i)=>position(dest(probe,i*360/64,radius),1.036));
     const marker=this.ribbon([circle],0x78ffdf,1);
+    marker.userData.inspection=true;
     marker.renderOrder=5;
+    // A contrasting centre stays readable against both city lights and water.
+    const pin=new THREE.Mesh(new THREE.SphereGeometry(radius/R*.49,24,16),
+      new THREE.MeshBasicMaterial({color:0x07263a,transparent:true,depthWrite:false}));
+    pin.position.copy(position(probe,1.036));
+    pin.renderOrder=6;
+    const bead=new THREE.Mesh(new THREE.SphereGeometry(radius/R*.27,20,12),
+      new THREE.MeshBasicMaterial({color:0xcafff3,transparent:true,depthWrite:false}));
+    bead.renderOrder=7;
+    pin.add(bead);
+    marker.add(pin);
     group.add(marker);
     if(probe.bearing!=null){
       const center=position(f.center),axis=center.clone().cross(position(probe)).normalize();
       const at=km=>center.clone().applyAxisAngle(axis,km/R).multiplyScalar(1.036);
       const count=Math.max(2,Math.ceil(probe.km/75));
       const points=Array.from({length:count+1},(_,i)=>at(probe.km*i/count));
-      const line=this.ribbon([points],0x78ffdf,1);
+      const line=this.ribbon([points],0x78ffdf,1,{from:0,to:1,ruler:true,start:performance.now()});
       line.userData.inspection=true;
       line.renderOrder=4;
       group.add(line);
@@ -1977,8 +2016,8 @@ export class Earth {
   focusWatch(f,source=null){
     if(this.geology?.section||this.geology?.curvedPath||this.xray)this.setXray(false);
     this.showWatchSource(source);
-    if(!source&&this.watchInspection?.forecast===f){
-      this.frameWatch(f,position(f.center),[]);
+    if((!source||this.mobile)&&this.watchInspection?.forecast===f){
+      this.frameWatch(f,position(source??f.center),[],null,!!source);
       return;
     }
     const {left,right,top,bottom}=this.labelBounds;
@@ -2033,21 +2072,27 @@ export class Earth {
     }
     this.frameWatch(watch,axis,anchors);
   }
-  frameWatch(watch,axis,anchors,comparison=null){
-    if(watch)for(let bearing=0;bearing<360;bearing+=10)anchors.push(position(dest(watch.center,bearing,watch.radiusKm),1.045));
+  frameWatch(watch,axis,anchors,comparison=null,sourceOnly=false){
+    if(watch&&!sourceOnly)for(let bearing=0;bearing<360;bearing+=10)anchors.push(position(dest(watch.center,bearing,watch.radiusKm),1.045));
     const right=new THREE.Vector3(axis.z,0,-axis.x);
     if(right.lengthSq()<1e-8)right.set(1,0,0);
     right.normalize();
     const up=new THREE.Vector3().crossVectors(axis,right);
     const box=comparison?.bounds??this.labelBounds,focal=this.container.clientHeight/(2*Math.tan(this.camera.fov*RAD/2));
-    const cx=(box.left+box.right)/2,cy=(box.top+box.bottom)/2;
+    let cx=(box.left+box.right)/2,cy=(box.top+box.bottom)/2;
     const bounds={...box};
     const panel=document.querySelector('#selection');
+    const sheet=this.mobile&&watch&&this.watchInspection?.forecast===watch&&panel&&!panel.hidden;
     if(!comparison&&panel&&!panel.hidden){
       const scene=this.container.getBoundingClientRect(),r=panel.getBoundingClientRect();
-      if(r.top-scene.top>cy)bounds.bottom=Math.min(bounds.bottom,r.top-scene.top);
+      if(sheet&&r.width>scene.width*.65)bounds.bottom=Math.min(bounds.bottom,r.top-scene.top-6);
+      else if(r.top-scene.top>cy)bounds.bottom=Math.min(bounds.bottom,r.top-scene.top);
       else if(r.right-scene.left<=cx)bounds.left=Math.max(bounds.left,r.right-scene.left);
       else if(r.left-scene.left>=cx)bounds.right=Math.min(bounds.right,r.left-scene.left);
+      if(sheet){
+        cx=(bounds.left+bounds.right)/2;
+        cy=(bounds.top+bounds.bottom)/2;
+      }
     }
     let distance=comparison?1.31:1.55;
     for(const p of anchors){
@@ -2057,7 +2102,7 @@ export class Earth {
       distance=Math.max(distance,p.dot(axis)+focal*Math.max(Math.abs(dx)/w,Math.abs(dy)/h));
     }
     const full=this.labelBounds;
-    const depthFrame=comparison?{guide:true,comparison:true,event:comparison.event,
+    const depthFrame=comparison||sheet?{guide:true,comparison:!!comparison,event:comparison?.event,watch:sheet?watch:null,
       shiftX:(full.left+full.right)/2-cx,shiftY:(full.top+full.bottom)/2-cy}:null;
     this.focus({lat:Math.asin(axis.y)/RAD,lon:Math.atan2(-axis.z,axis.x)/RAD},Math.min(this.controls.maxDistance,distance),false,{regional:true,depthFrame});
   }
@@ -2627,7 +2672,8 @@ export class Earth {
     const branchMode=this.points?.material?.uniforms?.branchMode;
     if(branchMode)branchMode.value=!!this.branchView&&!this.scientific;
     const context=this.points?.material?.uniforms?.contextAlpha;
-    if(context)context.value=!this.scientific&&(this.sourcePulse?.draft||this.resolvedWatch?.review.basis&&this.selectionGroup.visible) ? .28 : 1;
+    if(context)context.value=!this.scientific&&(this.sourcePulse?.draft||this.resolvedWatch?.review.basis&&this.selectionGroup.visible||
+      this.watchInspection?.probe&&this.forecastGroup.visible) ? .28 : 1;
     // The field is additive. Reduce its brightness under the volume layer
     // without modifying field samples, contour levels or scientific views.
     const layered=this.forecastGroup.visible&&this.forecasts?.length&&!this.scientific&&this.activeFieldMode()==='waves';

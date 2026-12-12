@@ -8,6 +8,7 @@ import {setupModelComparison} from './model-comparison.js';
 import {setupWatchMaps} from './watch-map.js';
 import {forecastSources,forecastRoutes,replaySources,watchLayout,watchDiagram} from './forecast-sources.js';
 import {measureWatch,coveringWatches} from './watch-geometry.js';
+import {watchReasoning,scoreSteps} from './watch-reasoning.js';
 import {branchCopilot,comparisonRequest,sameComparison} from './branch-copilot.js';
 import {compareBranches,branchSources} from './branch-map.js';
 import {showDeepContext,sourceWatches,refreshedTarget} from './deep-context.js';
@@ -882,7 +883,7 @@ function selectForecast(f,{replayed=false,framePath=false,pick=null,compareAt=nu
  const frozen=f.status==='ISSUED',layout=watchLayout(f),sources=layout.sources,region=watchMaps.region(f.center);
  replayed=replayed||!!f.replayed;
  const coordinates=p=>Math.abs(p.lat).toFixed(2)+'° '+(p.lat<0?'S':'N')+' · '+Math.abs(p.lon).toFixed(2)+'° '+(p.lon<0?'W':'E');
- const match=f.modelMatch??'—';
+ const match=f.modelMatch??'—',hasScore=!!scoreSteps(f);
  const sourceButtons=sources.map(({event,point},i)=>`<button data-watch-source="${i}" aria-pressed="false"><b>${i+1}</b><span>M${esc(event.mag)} · ${esc(event.place??event.id)}<small>${Math.round(event.depth)} km deep${point?' · '+Math.round(point.km)+' km from target':''}</small></span></button>`).join('');
  const path=layout.traces.length>0;
  const mayIssue=!frozen&&!replayed&&!state.track&&deviceRole!=='viewer'&&!state.future&&!!f.previewAnalysisId;
@@ -893,7 +894,7 @@ function selectForecast(f,{replayed=false,framePath=false,pick=null,compareAt=nu
   <div class="watch-range"><b>M${f.magnitude.min.toFixed(1)}–${f.magnitude.max.toFixed(1)}</b><span>${f.radiusKm} km radius</span></div>
   ${coverageBox}
   <p class="watch-window">${coordinates(f.center)}<br>${new Date(f.validFrom).toISOString().slice(0,16).replace('T',' ')} – ${new Date(f.validUntil).toISOString().slice(0,16).replace('T',' ')} UTC</p>
-  ${f.modelMatch==null?'<p class="watch-note">Matched control · no model score</p>':`<div class="watch-score"><span>Model match</span><b>${match}/100</b></div>
+  ${hasScore?'<div id="watch-reasoning"></div>':f.modelMatch==null?'<p class="watch-note">Matched control · no model score</p>':`<div class="watch-score"><span>Model match</span><b>${match}/100</b></div>
   <p class="watch-note">Rule score, not an earthquake probability.</p>`}
   <div class="watch-actions watch-navigation">
    ${earth?'<button class="secondary" id="watch-target">View target</button>':''}
@@ -919,8 +920,8 @@ function selectForecast(f,{replayed=false,framePath=false,pick=null,compareAt=nu
   <p class="watch-note">Analysis cutoff · ${esc(new Date(f.asOf).toISOString())}</p>
   ${f.tracked?trackDetail(f):''}
   ${f.magnitude.analogueEvidence?'<details class="evidence"><summary>Inspect magnitude analogue evidence</summary><pre style="white-space:pre-wrap">'+esc(JSON.stringify(f.magnitude.analogueEvidence,null,2))+'</pre></details>':''}
-  ${f.factors.length?'<h3>Chain of evidence</h3>':''}
-  ${f.factors.map(x=>`<details class="evidence"><summary>${esc(x.rule)} <b>${x.points>=0?'+':''}${x.points}</b></summary><p>${esc(x.detail)}${x.evidence?.length?'<br>Evidence: '+x.evidence.map(esc).join(', '):''}</p></details>`).join('')}
+  ${!hasScore&&f.factors.length?'<h3>Chain of evidence</h3>':''}
+  ${hasScore?'':f.factors.map(x=>`<details class="evidence"><summary>${esc(x.rule)} <b>${x.points>=0?'+':''}${x.points}</b></summary><p>${esc(x.detail)}${x.evidence?.length?'<br>Evidence: '+x.evidence.map(esc).join(', '):''}</p></details>`).join('')}
   ${forecastSources(f)}${forecastRoutes(f)}
   <h3>Strongest case against</h3><div class="against">${f.objections.map(esc).join('<br><br>')}</div>
   <button id="issue-selected" class="primary full" ${!mayIssue||state.issuing?'disabled':''}>${frozen?'Frozen · '+esc(f.id):replayed||state.track?'Retained draft · replay':'Freeze this watch + controls'}</button>
@@ -1024,7 +1025,23 @@ function selectForecast(f,{replayed=false,framePath=false,pick=null,compareAt=nu
  };
  if($('#watch-explain'))$('#watch-explain').onclick=()=>explain('Explain this selected watch using its retained source observations and contributing rules.');
  if($('#watch-challenge'))$('#watch-challenge').onclick=()=>explain('What argues against this selected watch? Explain its retained objections and evidence limitations.');
- const replay=$('#watch-replay');if(replay)replay.onclick=()=>replayWatchSource(f,replaySources(f),0);}
+ const replay=$('#watch-replay');if(replay)replay.onclick=()=>replayWatchSource(f,replaySources(f),0);
+ const reasoning=$('#watch-reasoning');
+ if(reasoning)reasoning.begin=watchReasoning(reasoning,f,{
+   api,sources:sources.map(s=>s.event),
+   target:earth?()=>$('#watch-target').click():null,
+   trace:earth&&path?()=>$('#watch-trace').click():null,
+   replay:replay?()=>replay.click():null,
+   locate:earth&&!state.future?point=>{
+     if(state.selectedForecast!==f)return;
+     const i=sources.findIndex(s=>s.event===point);
+     if(i>=0){$('.watch-stops [data-watch-source="'+i+'"]')?.click();return;}
+     form.elements.lat.value=point.lat.toFixed(7);
+     form.elements.lon.value=point.lon.toFixed(7);
+     measureLocation({lat:point.lat,lon:point.lon,evidence:point.sample?'PB2002 SAMPLE':'RETAINED M'+point.mag,record:point.id},false,false);
+   }:null
+ });
+}
 async function replayWatchSource(watch,sources,index,playing=false){
  const source=sources[index];
  try{
@@ -1157,6 +1174,13 @@ $('#watch-magnitude').onchange=e=>applyWorkspaceCommand(e.target.value?{type:'wa
 $('#watch-filter-reset').onclick=()=>{applyWorkspaceCommand({type:'watches',reset:true});$('#watch-magnitude').value='';};
 async function ask(message){
  if(!message.trim())return;
+ if(state.selectedForecast&&$('#watch-reasoning')?.begin&&/^(?:please\s+)?(?:explain|show (?:me )?(?:the )?(?:score|reasoning|score breakdown))(?: (?:this|the selected)(?: watch| forecast)?)?[.!?]?$/i.test(message.trim())){
+   if(earth?.mobile)$('[data-mobile="earth"]').click();
+   $('#command-input').value='';$('#chat-panel').hidden=true;
+   $('#selection').hidden=false;
+   $('#watch-reasoning').begin();
+   return;
+ }
  const command=workspaceCommand(message,Array.from($$('#camera-destination optgroup option'),o=>o.label));
  if(command)return applyWorkspaceCommand(command,message);
  const submit=$('#command-submit');

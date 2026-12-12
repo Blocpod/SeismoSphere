@@ -407,6 +407,31 @@ dialog .dialog-heading{background:linear-gradient(135deg,#17344afa,#0b1e30fa);ba
 #watch-probe output {grid-column:1/-1;color:#85ffe0;font-size:12px}
 .watch-score {background:linear-gradient(100deg,#ffc17018,#ffae4205);border:1px solid #ffbd6835;border-radius:10px;padding:7px 10px}
 .watch-score b {color:#ffcf85;font-size:15px}
+.rule-tree {border:1px solid #8dbcde40;border-radius:12px;background:linear-gradient(125deg,#16344bbd,#091b2c9c);font-variant-numeric:tabular-nums}
+.rule-tree summary {display:flex;align-items:center;gap:6px;min-height:46px;padding:6px 10px;cursor:pointer;color:#e3f7ff}
+.rule-tree summary::-webkit-details-marker {display:none}
+.rule-tree summary b {color:#ffcd7d;font-size:15px}
+.rule-disclosure {margin-left:auto;color:#9aefff;font-size:11px}
+.rule-tree summary::after {content:'⌄';font-size:15px;color:#9aefff}
+.rule-tree[open] summary::after {transform:rotate(180deg)}
+.rule-body {padding:0 9px 8px}
+.rule-arithmetic {margin:0 0 6px;color:#ffdb9c;font-size:12px}
+.rule-steps {display:flex;align-items:center;justify-content:space-between;color:#b1dff2}
+.rule-steps button {min-width:68px}
+.rule-tree .rule-row {display:grid;width:100%;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;align-items:center;min-height:48px;border:0;background:none;border-radius:7px;text-align:left;color:#deeffc}
+.rule-row b {color:#72edd4}
+.rule-row.deduction b {color:#ff9e8c}
+.rule-row[aria-expanded=true] {background:#66c9ef19;color:white}
+.rule-row:hover {background:#66c9ef24}
+.rule-row i {display:block;height:4px;grid-column:1/-1;background:#718bad32;border-radius:4px}
+.rule-row i::before {content:'';display:block;margin-left:var(--start);width:var(--span);height:100%;border-radius:4px;background:linear-gradient(90deg,#479abe,#6effe5);box-shadow:0 0 7px #6effe562}
+.rule-row.deduction i::before {background:#ff927d;box-shadow:0 0 7px #ff927d60}
+.rule-evidence {margin:4px 2px 6px 7px;border-left:1px solid #6bd8ef61;padding:1px 0 2px 10px;line-height:1.5}
+.rule-evidence p {margin:5px 0;white-space:pre-line}
+.rule-evidence button {width:100%;margin-block:3px;color:#aff5f1}
+.rule-evidence .rule-location {text-align:left}
+.rule-evidence small,.rule-data {display:block;font-size:11px;color:#b0d0e2;white-space:pre-line}
+.rule-tree :is(button,summary):focus-visible {outline:2px solid #84ecff;outline-offset:1px}
 .watch-note,.watch-window,.watch-diagram p {color:#bcd3e3;font-size:11px;margin:5px 0 9px;line-height:1.5}
 .watch-window {font-variant-numeric:tabular-nums}
 .watch-actions {display:grid;grid-template-columns:repeat(auto-fit,minmax(99px,1fr));gap:6px;margin:8px 0}

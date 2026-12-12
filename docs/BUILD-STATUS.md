@@ -6,6 +6,12 @@ The goal remains active. Do not describe this research build as the complete six
 
 ## Verified implementation
 
+### Inspectable watch scores
+
+The DS watch inspector shows the signed contributions, running totals and score limits. A short **Explain** command opens the calculation locally. The separate AI explanation and challenge actions remain available. The evidence endpoint checks the watch identity, verifies saved record and snapshot hashes for frozen watches, and uses the original catalog interval and provider. Expired previews cannot silently use a new catalog.
+
+The 3D ruler marks ten-degree bearings on the selected perimeter, dims background observations and suppresses the raised path glyph while measuring. The line reveals once, with a static presentation for scientific mode, reduced motion and figure capture. The mobile camera fits the target above the inspection sheet. The browser check in `scripts/watch-reasoning-check.mjs` uses a running local instance with draft watches and a frozen DS watch with local observations. It checks the original PB2002 distance, historical observations and projected perimeter in touch WebKit at 320 pixels, plus desktop Edge and the command shortcut.
+
 ### Cinematic earthquake rings
 
 The surface renderer uses projected spacing to enlarge isolated rings while keeping epicenters fixed. **Layers → Enhanced rings** controls this setting on each device. Recording metadata stores the display choice per submitted frame. Scientific rendering and still exports keep standard symbols.

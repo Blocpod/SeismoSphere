@@ -36,6 +36,14 @@ To catch new observations while Live Earth is open, enable **Settings → Show n
 
 These in-app research notices skip startup history and replay. The paths illustrate experimental rules. Scores measure model agreement and do not give earthquake probabilities.
 
+### Inspect a watch score on Earth
+
+Open a Dutchsinse-style watch and choose **Inspect score**, or type **Explain** with a watch selected. Step through the additions and deductions. **Locate** places the original observation or reference sample on the globe. The mint line measures distance from the center. A dashed gold line shows the remaining distance to the boundary for a point inside the target.
+
+For a frozen watch, the inspector checks the saved record and catalog snapshot before loading local observations. It shows a PB2002 sample only when its distance matches the archived value. The score describes how well the watch fits the experimental rules. It does not estimate earthquake probability.
+
+![A 400 km watch over the Ceram Sea with its score and a measured PB2002 reference sample](docs/images/watch-score.png)
+
 ### Compare model paths on Earth
 
 In **Model watches**, choose **Compare paths by source** and select an earthquake. The globe fits the source and its linked targets together. A numbered pin, colored path and score identify each target. Hover or focus a row to isolate its path. Select the pin or row to open the full reasoning.

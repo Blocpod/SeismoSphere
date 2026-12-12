@@ -39,7 +39,7 @@ export class FocusAnnotation{
    if(s&&state.future)return null;
    const point=new Vector3().setFromSphericalCoords(watch.probe?1.036:s?1.021:1.035,(90-p.lat)*rad,(90+p.lon)*rad);
    e.relief?.liftVector(point);
-   if(watch.probe)return {watch,point,anchor:'RADIUS CHECK',title:p.km.toFixed(1)+' km from center',
+   if(watch.probe)return {watch,point,anchor:p.evidence??'RADIUS CHECK',title:p.km.toFixed(1)+' km from center',
     measure:p.marginKm===0?'On boundary':Math.abs(p.marginKm).toFixed(1)+' km '+(p.marginKm>0?'inside':'outside')};
    if(watch.tracing&&e.pathGroup.visible){
      const legs=watch.segments.length,flow=watch.segments[0]?.userData.flow;

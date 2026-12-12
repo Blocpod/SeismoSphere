@@ -963,6 +963,13 @@ test('the raised core follows the retained dateline leg and only pulses during t
     pulseForecasts([volume],3375,time,enabled);
     assert.equal(core.material.uniforms.wave.value,expected);
   }
+  earth.highlightedWatch=f;
+  earth.watchInspection={forecast:f,probe:f.center};
+  volume.onBeforeRender();
+  assert.equal(core.material.uniforms.measuring.value,true);
+  earth.watchInspection.probe=null;
+  volume.onBeforeRender();
+  assert.equal(core.material.uniforms.measuring.value,false);
   earth.scientific=true;volume.onBeforeRender();
   assert.equal(core.material.uniforms.cinematic.value,false);
 });
@@ -1006,6 +1013,16 @@ test('the comparison arc measures to the pin and dotted remainder stops at the a
  probe({lat:0,lon:-179});
  const {probeGroup}=earth.watchInspection;
  const [marker,line,gap]=probeGroup.children;
+ const renderer={getCurrentViewport(){},getPixelRatio:()=>1};
+ for(const mode of ['reduced','scientific','capturing']){
+   earth[mode]=true;
+   line.onBeforeRender(renderer);
+   const {reveal,clock,network}=line.material.uniforms;
+   assert.equal(reveal.value,1);
+   assert.equal(clock.value,-1);
+   assert.equal(network.value,false);
+   earth[mode]=false;
+ }
  const km=(mesh,i)=>{
   const pos=mesh.geometry.attributes.position;
   const v=new THREE.Vector3().fromBufferAttribute(pos,i<0?pos.count-1:i);

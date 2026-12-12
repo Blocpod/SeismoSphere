@@ -26,6 +26,7 @@ import {Eonet} from './eonet.mjs';
 import {VolcanoStatus,volcanoStatusEvidence} from './volcano-status.mjs';
 import {volcanoHistory} from './volcano-history.mjs';
 import {volcanoQuestion} from './volcano-question.mjs';
+import {watchEvidence} from './watch-evidence.mjs';
 import {slabSurfaces,slabSource,slabSample} from './slab-surfaces.mjs';
 import {crustSample,crustProfile} from './crust.mjs';
 import http from 'node:http';
@@ -257,6 +258,8 @@ const handler=async(req,res)=>{
       const draft=drafts.get(q.get('analysisId'));
       return send(res,200,earlierField(draft,numberParam(q,'hours',null),{store,routeHistory,boundaries}));
     }
+    if(p==='/api/watch-evidence'&&req.method==='GET')
+      return send(res,200,watchEvidence(Object.fromEntries(q),{store,drafts,boundaries}));
     if(p==='/api/analysis'){
       const asOf=numberParam(q,'asOf',Date.now()),mode=q.get('mode')??'catalog-replay';
       return send(res,200,q.has('track')?replayFrame(q.get('track'),asOf,mode):analysisAt(asOf,mode));
