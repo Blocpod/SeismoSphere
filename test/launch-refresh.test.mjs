@@ -2,6 +2,32 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const source=readFileSync(new URL('../public/app.js',import.meta.url),'utf8');
+test('scrubbing during a live load renders only the latest requested historical cutoff',async()=>{
+ const state={live:true,mode:'strict',asOf:1};
+ const applied=[],queries=[];
+ let release;
+ const gate=new Promise(resolve=>{release=resolve;});
+ const api=async url=>{
+  if(url==='status')return {};
+  const cutoff=Number(new URLSearchParams(url.split('?')[1]).get('asOf'));
+  if(url.startsWith('events?'))return {events:[cutoff]};
+  queries.push(cutoff);
+  if(queries.length===1)await gate;
+  return {asOf:cutoff,candidates:[]};
+ };
+ const loadSource=source.slice(source.indexOf('let loadPending='),source.indexOf('function showSelection'));
+ const load=new Function('state','api','renderEvents',`
+  const earth=null,previewIds=new Map(),setupLiveEvents=()=>({update(){}}),
+   updateStatus=()=>{},renderForecasts=()=>{},renderActivity=()=>{},updateTime=()=>{},toast=()=>{};
+  ${loadSource}
+  return load;
+ `)(state,api,()=>applied.push([...state.events]));
+ const first=load();
+ Object.assign(state,{live:false,mode:'catalog-replay',asOf:20});load();
+ state.asOf=10;const last=load();release();
+ assert.equal(await first,true);assert.equal(await last,true);
+ assert.deepEqual(applied,[[10]]);assert.equal(queries.length,2);assert.equal(state.asOf,10);
+});
 const body=source.slice(source.indexOf('async function refreshCatalogOnOpen(){'),source.indexOf("$('#refresh').onclick="));
 function harness({role='owner',pending=null,loaded=true,feed={status:'live'}}={}){
  const elements={'#refresh':{disabled:false},'#feed-status':{textContent:''}},calls=[],messages=[];

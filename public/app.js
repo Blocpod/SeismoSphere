@@ -77,9 +77,44 @@ function renderForecasts(){const a=state.analysis;if(!a)return;const watches=fil
 function updateTime(){resolutionHistory?.sync();const heading=document.querySelector('.event-panel h2');heading.firstChild.textContent=state.live?'Live events ':'Historical events ';document.body.classList.toggle('replaying',!state.live);const display=state.future?state.displayTime:state.asOf;$('#timeline-time').textContent=date(display);$('#timeline-mode').textContent=state.live?'LIVE CATALOG':state.future?'FUTURE · HYPOTHESES ONLY':state.mode==='strict'?'STRICT OBSERVATION REPLAY':'REVISED-CATALOG REPLAY';$('#scene-subtitle').textContent=state.live?'Global seismic activity, in depth.':state.future?'Future view contains model hypotheses only.':`Earth as of ${date(state.asOf)}`;$('[data-hours="0"]').textContent=state.timelineAnchor?'CUTOFF':'NOW';}
 function updateStatus(s){state.status=s;const feed=s.feed,imported=s.config.catalogProvider==='EMSC';$('#feed-status').className='status '+(feed.status==='live'&&!imported?'':'stale');$('#feed-status').innerHTML=`<i></i> ${imported?'IMPORTED · EMSC':feed.status==='live'?'LIVE DATA':feed.status==='stale'?'CACHED · OFFLINE':'CONNECTING'}`;$('#updated-time').textContent=imported?'Historical catalog':feed.fetchedAt?date(feed.fetchedAt).split(', ').at(-1):'Waiting';$('#catalog-health').textContent=`${s.config.catalogProvider} · ${s.catalogCount.toLocaleString()} associated events · ${s.integrity.valid?'ledger verified':'integrity error'}`;$('#brain-label').textContent=s.config.aiProvider==='ollama'?'LOCAL AI':s.config.aiProvider==='codex'?'ASTRA':'RULE ENGINE';if($('#research-dialog').open)inventory();}
 let loadPending=null;
-function load(){return loadPending??=loadWorkspace().finally(()=>{loadPending=null;});}
+function catalogViewKey(){
+ return JSON.stringify([state.live,state.mode,state.live?null:state.asOf]);
+}
+function load(){
+ if(loadPending)return loadPending;
+ // If navigation overtakes a catalog request, fetch the latest view before resolving.
+ loadPending=(async()=>{
+  let result;
+  do { result=await loadWorkspace(catalogViewKey()); } while(result===null);
+  return result;
+ })().finally(()=>{loadPending=null;});
+ return loadPending;
+}
 const liveEvents=setupLiveEvents({getState:()=>state,selectEvent:event=>{earth?.setXray(true);selectEvent(event);}});
-let loading=false;async function loadWorkspace(){loading=true;try{if(state.live)state.asOf=Date.now();const qs=`asOf=${state.asOf}&mode=${state.mode}`;const [s,e,a]=await Promise.all([api('status'),api('events?'+qs),api('analysis?'+qs)]);updateStatus(s);state.asOf=a.asOf;state.events=e.events;state.analysis=a;for(const f of a.candidates)previewIds.set(f.key,a.analysisId);while(previewIds.size>256)previewIds.delete(previewIds.keys().next().value);renderEvents();renderForecasts();renderActivity();updateTime();earth?.instruments?.update();earth?.mechanisms?.update();earth?.volcanoes?.update();earth?.cratons?.update();earth?.geodesy?.update();liveEvents.update();return true;}catch(e){toast(e.message,true);return false;}finally{loading=false;}}
+let loading=false;
+async function loadWorkspace(key){
+ loading=true;
+ try{
+  const cutoff=state.live?Date.now():state.asOf;
+  const qs=`asOf=${cutoff}&mode=${state.mode}`;
+  const [status,catalog,analysis]=await Promise.all([api('status'),api('events?'+qs),api('analysis?'+qs)]);
+  if(catalogViewKey()!==key)return null;
+  updateStatus(status);
+  state.asOf=analysis.asOf;
+  state.events=catalog.events;
+  state.analysis=analysis;
+  for(const forecast of analysis.candidates)previewIds.set(forecast.key,analysis.analysisId);
+  while(previewIds.size>256)previewIds.delete(previewIds.keys().next().value);
+  renderEvents();renderForecasts();renderActivity();updateTime();
+  earth?.instruments?.update();earth?.mechanisms?.update();earth?.volcanoes?.update();
+  earth?.cratons?.update();earth?.geodesy?.update();liveEvents.update();
+  return true;
+ }catch(error){
+  if(catalogViewKey()!==key)return null;
+  toast(error.message,true);
+  return false;
+ }finally{loading=false;}
+}
 function showSelection(html){const panel=$('#selection'),origin=document.activeElement,originSelector=state.selectedEvent?`[data-event="${CSS.escape(state.selectedEvent.id)}"]`:state.selectedForecast?`[data-forecast="${CSS.escape(state.selectedForecast.key??'')}"]`:null;panel.innerHTML=`<div class="selection-header"><span>EARTH INSPECTION</span><button class="close-selection icon-btn" aria-label="Close selection">×</button></div>${html}`;panel.hidden=false;panel.scrollTop=0;panel.setAttribute('aria-label','Selected earthquake or model watch');const close=()=>{panel.hidden=true;const target=origin?.isConnected&&origin!==document.body?origin:originSelector?document.querySelector(originSelector):null;(target?.getClientRects().length?target:earth?.renderer.domElement)?.focus();};panel.querySelector('.close-selection').onclick=close;panel.onkeydown=event=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();close();}};}
 let midpointA=null;
 $('#selection').addEventListener('click',async e=>{
