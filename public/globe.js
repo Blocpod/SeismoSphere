@@ -1189,25 +1189,32 @@ export class Earth {
               float catchlight=pow(lobe,22.);
               float outer=abs(orbit-.46);
               float ridge=1.-smoothstep(.006,.012+width,outer);
-              float dark=1.-smoothstep(.012+width,.02+2.*width,outer);
               float bloom=exp(-13.*abs(orbit-.32))*(1.-outline);
-              color=mix(color,vec3(.002,.006,.019),accent*dark*(1.-ridge)*.93);
-              color=mix(color,tint*1.28,accent*ridge);
-              color+=accent*(tint*.42*bloom+vec3(.94,.98,1.)*catchlight*max(rim,ridge));
-              alpha=max(alpha,accent*max(max(.58*dark,.86*ridge),.72*bloom));
+              color+=accent*tint*.42*bloom;
+              alpha=max(alpha,accent*.72*bloom);
               // A bright glass edge separates observed events from
               // the translucent watch volumes even over bright cloud tops.
-              float fire=accent*smoothstep(.14,.86,strength);
+              float fire=accent*smoothstep(.08,.60,strength);
               float collar=1.-smoothstep(.012,.018+pixel,abs(r-radius));
-              float center=exp(-3.9*dot(uv,uv));
+              float center=1.-smoothstep(.13,.8,length(uv));
               vec3 saturated=tint*tint*.62+tint*.38;
               vec3 highlight=mix(vec3(1.),tint,.22);
               vec3 core=mix(saturated*1.5,highlight,min(1.,center*2.+shine*2.));
               color=mix(color,core,sphere*fire);
               color+=fire*(collar*highlight*.85+saturated*halo*1.4)*(1.-sphere);
-              color=mix(color,saturated*1.2,fire*.76*max(ridge,rim)*(1.-catchlight));
-              alpha=max(alpha,fire*max(collar,.96*exp(-5.5*orbit*orbit)));
-              alpha+=fire*.48*(1.-alpha)*max(rim,ridge);
+              alpha=max(alpha,fire*max(collar,.96*halo));
+              // Give the glass rings a dark backing that follows their
+              // projected ellipse, even on sunlit clouds and city lights.
+              float line=max(ridge,rim);
+              float groove=min(abs(orbit-.32),outer);
+              float backing=1.-smoothstep(.012+width,.019+2.*width,groove);
+              float edge=backing*(1.-line)*(1.-sphere);
+              vec3 ink=vec3(.001,.004,.012);
+              color=mix(color,ink,accent*.90*edge);
+              vec3 neon=mix(saturated*1.75,highlight,catchlight*.88);
+              color=mix(color,neon,accent*line);
+              color=mix(color,highlight,center*accent);
+              alpha=max(alpha,accent*max(.8*backing,line));
             }
             float preserve=max(sphere,step(0.0,phase)*(1.0-step(1.0,phase)));
             alpha*=mix(0.09,1.0,max(clarity,preserve));

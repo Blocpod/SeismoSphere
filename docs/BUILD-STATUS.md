@@ -6,6 +6,12 @@ The goal remains active. Do not describe this research build as the complete six
 
 ## Verified implementation
 
+### Camera and event list
+
+**In view** follows projected event centers between the permanent panels. It includes overlapping events and leaves the globe, timeline and model inputs intact. A regional row selection retains close zoom. X-ray and scientific rendering pause this filter. The sort preference persists locally and the camera filter resets on launch.
+
+With the local server running, `node scripts/events-in-view-check.mjs` compares the panel to a separate projection of the marker coordinates in Edge and mobile WebKit. It checks two hemispheres, California at regional zoom, depth filtering, X-ray, row selection and reloading. `node scripts/globe-lighting-check.mjs` checks horizon occlusion, marker shape, figure capture and outer-ring picking.
+
 ### D-SPF time comparisons
 
 The map, globe, coordinate probe and export evidence support signed changes over 24 hours, 72 hours, 7 days and 30 days. The earlier run uses the displayed engine configuration. Strict history limits the catalog and routes to the earlier cutoff. An empty catalog with incomplete coverage produces an unavailable result. In the December 12 host check, the strict 30-day cutoff had no observations. The revised catalog returned a partial result there.

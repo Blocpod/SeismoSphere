@@ -25,6 +25,13 @@ export function surfaceScale(camera,height){
  return Math.min(1,Math.max(.63,diameter/570));
 }
 
+// The camera projection already excludes the far side. Omit markers under
+// the permanent panels too, keeping all members of a crowded group.
+export function eventsInView(visible,events,{left,right,top,bottom}){
+ return visible.filter(p=>p.x>=left&&p.x<=right&&p.y>=top&&p.y<=bottom)
+   .map(p=>events[p.index]);
+}
+
 // The main point buffer is sorted strongest first. Compare with the leading
 // earthquake in each nearby cell. The size calculation follows eventPoints.
 export function surfaceLayout(points,camera,width,height){
@@ -189,6 +196,10 @@ export class SurfaceMarkers{
  update(){
    const e=this.earth,{points,camera}=e;
    if(!points?.visible||!points.userData.projection||e.xray||!e.eventGroup.visible||e.scientific||e.spatialView?.active){
+     if(this.visiblePoints){
+       this.visiblePoints=null;
+       this.onViewChange?.();
+     }
      this.inspector.update(false);
      if(!this.root.hidden)this.root.hidden=true;
      this.layout=null;
@@ -208,6 +219,8 @@ export class SurfaceMarkers{
    (this.view??=camera.matrixWorld.clone()).copy(camera.matrixWorld);
    (this.projection??=camera.projectionMatrix.clone()).copy(camera.projectionMatrix);
    const visible=surfaceLayout(points,camera,width,height);
+   this.visiblePoints=visible;
+   this.onViewChange?.();
    this.rings=visible.filter(p=>p.ring);
    e.orbitalScale=surfaceScale(camera,height);
    if(!show||inspecting){this.root.hidden=true;return;}

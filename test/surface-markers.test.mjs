@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from '../public/vendor/three.module.js';
-import {SurfaceMarkers,surfaceLayout,surfaceScale,placeMagnitudes,eventDestinations} from '../public/surface-markers.js';
+import {SurfaceMarkers,surfaceLayout,surfaceScale,placeMagnitudes,eventDestinations,eventsInView} from '../public/surface-markers.js';
 
 test('earthquake shortcuts follow the supplied catalog and prefer the newer of equal values',()=>{
  const quake={type:'earthquake',mag:5,depth:47,time:11,lat:12,lon:-95};
@@ -43,6 +43,10 @@ test('crowded surface rings yield to stronger neighbors without moving or hiding
  const points=new THREE.Points(geometry);
  const before=geometry.attributes.position.array.slice();
  const visible=surfaceLayout(points,camera,500,500);
+ const catalog=['a','b','c','d'];
+ assert.deepEqual(eventsInView(visible,catalog,{left:200,right:300,top:10,bottom:480}),['a','b']);
+ assert.deepEqual(eventsInView(visible,catalog,{left:0,right:500,top:0,bottom:500}),['a','b','c']);
+ assert.deepEqual(eventsInView(visible,catalog,{left:0,right:500,top:0,bottom:230}),[]);
  assert.deepEqual(visible.map(p=>p.index),[0,1,2]);
  assert.equal(visible[0].space,1);
  assert.ok(visible[1].space<.2);

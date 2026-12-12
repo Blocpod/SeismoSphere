@@ -10,6 +10,10 @@
 
 ![SeismoSphere desktop interface showing a cinematic 3D Earth, live earthquake catalog, model watches and replay timeline](docs/images/live-earth-desktop.png)
 
+Use **Fly to… → Americas** and choose **In view** in the event panel. On a phone, open **Events** first. The list, count and deepest earthquake preview follow the surface markers inside the globe viewing area as you rotate or zoom. You can combine this with search, **Deep** or **M 4.5+**. The full filtered catalog stays on Earth and the model inputs stay unchanged.
+
+Choose **Magnitude** to see the strongest visible events first. The app remembers your sort order on this device. Each launch starts with the full list. **In view** pauses in X-ray and scientific views, then resumes when you return to the cinematic surface.
+
 **Deepest quake** shows the deepest earthquake over 300 km in your current catalog window and filters. On phones, open **Events**. Select the cutaway to rotate the full 3D terrain block or choose **Locate** to see the source in X-ray view. The orange marker shows the reported depth. The blue and violet surface, when available, is a USGS Slab2 model. The preview raises terrain 5× for visibility while keeping earthquake depth at 1×. Scientific mode uses true scale for both.
 
 Select a blue arc or open **Layers → Inspect routes** to see the saved route, its source and the revision used for replay. **Show on Earth** brings the route into view. The [corridor guide](docs/ROUTE-NETWORK.md) explains the arrows and waypoint symbols. These paths are illustrative research hypotheses. The moving lights show waypoint order only.
