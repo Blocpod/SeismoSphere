@@ -25,8 +25,94 @@ const template=`
  </div>
  <footer><button class="secondary" data-export>Save slice ↓</button>Drag to rotate. Pinch or scroll to zoom. Gold marks the cut through the modeled depth ± one PDF standard deviation at true scale. This range represents depth uncertainty, distinct from slab thickness or confidence coverage. Gaps remain open. Overturned branch points are excluded.</footer>`;
 
+function addComparison(comparison,group,scene,dialog){
+ const {event,result,nearest}=comparison;
+ const atDepth=depth=>new THREE.Vector3(...slabPosition(event.lon,event.lat,depth)).applyMatrix4(group.matrixWorld);
+ const source=atDepth(event.depth),vertical=atDepth(result.depthKm),target=vertical.clone();
+ const closest=new THREE.Vector3(...slabPosition(nearest.lon,nearest.lat,nearest.depthKm)).applyMatrix4(group.matrixWorld);
+ const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints([target,source]),
+  new THREE.LineBasicMaterial({color:0xfff5d6,depthTest:false,transparent:true}));
+ line.renderOrder=5;scene.add(line);
+ const marker=new THREE.Group();scene.add(marker);
+ function disc(point,radius,inner,color,order){
+  const shape=new THREE.Mesh(new THREE.RingGeometry(inner,radius,56),
+   new THREE.MeshBasicMaterial({color,depthTest:false,depthWrite:false,transparent:true}));
+  shape.renderOrder=order;shape.position.copy(point);marker.add(shape);
+  return shape;
+ }
+ const edge=disc(target,7,0,0x041628,6),center=disc(target,5,0,0x68f4ff,7);
+ disc(source,10,0,0x321325,8);disc(source,8,0,0xff5069,9);
+ disc(source,4,0,0xfffadd,10);disc(source,15,13.5,0xff8795,11);
+ const panel=document.createElement('div');
+ panel.className='slab-event-reading';
+ const readout=(name,value)=>{
+  const row=document.createElement('div'),label=document.createElement('small'),number=document.createElement('strong');
+  label.textContent=name;number.textContent=value;row.append(label,number);panel.append(row);
+  return {label,number};
+ };
+ const delta=result.signedOffsetKm;
+ readout('M'+event.mag.toFixed(1)+' · Quake',event.depth.toFixed(1)+' km');
+ const model=readout('',''),distance=readout('','');
+ const note=document.createElement('span');
+ panel.append(note);
+ const modes=document.createElement('div');modes.className='slab-measure-mode';
+ modes.innerHTML='<button data-vertical>Vertical offset</button><button data-nearest>Nearest surface</button>';
+ panel.prepend(modes);
+ dialog.querySelector('header').after(panel);
+ const tag=document.createElement('div');tag.className='slab-event-id';
+ tag.textContent=event.id+' · '+new Date(event.time).toISOString().slice(0,16).replace('T',' ')+' UTC';
+ dialog.querySelector('h2').after(tag);
+ const view=dialog.querySelector('.terrain-view');
+ const labels=document.createElement('div');labels.className='slab-ruler';
+ labels.setAttribute('aria-hidden','true');
+ labels.innerHTML=`<svg><path/><path/></svg><span>Slab2 <b>${result.depthKm.toFixed(1)} km</b></span><span>Quake <b>${event.depth.toFixed(1)} km</b></span>`;
+ view.append(labels);
+ const text=labels.querySelectorAll('span'),paths=labels.querySelectorAll('path');
+ const projected=[target.clone(),source.clone()];
+ function selectDistance(shortest){
+  const z=shortest?nearest.depthKm:result.depthKm;
+  target.copy(shortest?closest:vertical);
+  edge.position.copy(target);center.position.copy(target);
+  const position=line.geometry.attributes.position;
+  position.setXYZ(0,target.x,target.y,target.z);position.needsUpdate=true;
+  line.geometry.computeBoundingSphere();
+  modes.children[0].setAttribute('aria-pressed',String(!shortest));
+  modes.children[1].setAttribute('aria-pressed',String(shortest));
+  model.label.textContent=shortest?'Nearest depth':'Slab2 at epicenter';
+  model.number.textContent=z.toFixed(1)+' km';
+  distance.label.textContent=shortest?'3D distance':'Depth difference';
+  distance.number.textContent=shortest?nearest.distanceKm.toFixed(1)+' km':
+   Math.abs(delta)<.05?'Under 0.05 km':Math.abs(delta).toFixed(1)+' km '+(delta>0?'deeper':'shallower');
+  note.textContent=shortest?'Closest point on the regional depth mesh · '+nearest.lat.toFixed(3)+'°, '+nearest.lon.toFixed(3)+'°':
+   'Quake '+(result.withinEnvelope?'inside':'outside')+' modeled ±1 SD range · '+result.upperKm.toFixed(1)+' to '+result.lowerKm.toFixed(1)+' km';
+  text[0].querySelector('b').textContent=model.number.textContent;
+ }
+ selectDistance(false);
+ return {source,target,selectDistance,update(camera,pixel,showLabels){
+  for(const part of marker.children){
+   part.quaternion.copy(camera.quaternion);part.scale.setScalar(pixel);
+  }
+  labels.hidden=!showLabels;
+  if(!showLabels)return;
+  camera.updateMatrixWorld();
+  const w=view.clientWidth,h=view.clientHeight;
+  for(let i=0;i<2;i++){
+   const p=projected[i].copy(i?source:target).project(camera);
+   const x=(p.x+1)*w/2,y=(1-p.y)*h/2;
+   const visible=Math.abs(p.x)<1&&Math.abs(p.y)<1;
+   text[i].hidden=!visible;
+   paths[i].style.display=visible?'':'none';
+   if(!visible)continue;
+   const left=i?10:w-108,anchor=i?left+98:left;
+   const top=THREE.MathUtils.clamp(y-20+(i?10:-10),i?72:52,h-50);
+   text[i].style.transform='translate('+left+'px,'+top+'px)';
+   paths[i].setAttribute('d','M'+anchor+','+(top+20)+' H'+(anchor+x)/2+' L'+x+','+y);
+  }
+ }};
+}
+
 export function openSlabVolume(layer){
- const {region,cells,earth}=layer;
+ const {region,cells,earth,comparison}=layer;
  const v=slabVolume(region,cells);
  if(!v.count)throw new Error('No complete uncertainty cells in this region.');
  const dialog=document.createElement('dialog');
@@ -89,6 +175,12 @@ export function openSlabVolume(layer){
  const basis=new THREE.Matrix4().makeBasis(east,up,south).transpose();
  group.quaternion.setFromRotationMatrix(basis);group.scale.setScalar(6371.0088);
  group.position.y=-6371.0088;group.updateMatrixWorld();
+ const quake=comparison?addComparison(comparison,group,scene,dialog):null;
+ if(quake){
+  dialog.classList.add('event-comparison');
+  $('[data-reset]').textContent='Quake';
+  $('footer').lastChild.textContent='The ring marks the catalog hypocenter. Cyan marks the modeled point, visible through the gold uncertainty band. The nearest point can lie outside the slice. Distances exclude overturned branches and do not establish a connection to the slab.';
+ }
  const cap=new THREE.BufferGeometry(),outline=new THREE.BufferGeometry();
  cap.setAttribute('position',position);outline.setAttribute('position',position);
  for(const geometry of [cap,outline]){
@@ -104,10 +196,16 @@ export function openSlabVolume(layer){
  for(const part of [dot,base,stem]){part.renderOrder=4;needle.add(part);}
  const north=$('.volume-compass'),screen=new THREE.Vector3();
  let columns,point,selected,span,frame=0,scanning=false,whole=false;
+ function probeVisible(visible){
+  needle.visible=visible;pin.hidden=!visible;$('.volume-readout').hidden=!visible;
+  $('[data-node]').textContent=visible?'Inspect':'Probe';
+  $('[data-node]').setAttribute('aria-label',visible?'Inspect source node':'Show grid probe');
+ }
  function render(){
   const pixel=2*camera.top/(view.clientHeight*camera.zoom);
   dot.scale.setScalar(4*pixel);base.scale.setScalar(4*pixel);
   stem.scale.x=stem.scale.z=1.4*pixel;
+  quake?.update(camera,pixel,!needle.visible);
   renderer.render(scene,camera);presentDisplay(renderer);
   screen.copy(stem.position).project(camera);
   pin.style.left=(screen.x+1)*50+'%';pin.style.top=(1-screen.y)*50+'%';
@@ -162,6 +260,7 @@ export function openSlabVolume(layer){
   const evidence={
    schema:'seismosphere.slab-slice.v1',region:region.id,source:layer.metadata.doi,
    gridSha256:region.sha256,receivedAt:layer.metadata.source.receivedAt,
+   comparison:comparison?{...comparison,activeMeasure:shortest?'nearest':'vertical',method:'Vertical offset uses catalog depth minus Slab2 signed depth interpolated over the epicenter triangle in longitude and latitude. Positive means deeper. Nearest is Euclidean distance to the complete regional depth mesh at true scale on a 6371.0088 km sphere. Both exclude overturned supplements. Model SD describes depth uncertainty, not earthquake origin error. No causal interpretation.'}:undefined,
    description:'Slab2 grid, depth positive down in km. Bounds use ±1 PDF standard deviation. No supplementary branch points. Edges connect only complete source cells.',
    row:row.y,latitude:point.lat,probeColumn:selected,
    samples:columns.map(i=>{
@@ -192,7 +291,17 @@ export function openSlabVolume(layer){
   camera.position.copy(direction).multiplyScalar(18000).add(controls.target);
   camera.zoom=1;controls.update();resize();
  }
+ function frameQuake(side=false){
+  whole=false;
+  const {source,target}=quake;
+  const distance=source.distanceTo(target);
+  span=Math.max(35,distance*.87,comparison.result.sdKm*1.55+distance*.54);
+  controls.target.lerpVectors(source,target,.5);
+  camera.position.set(side?0:.28,side?0:.22,1).normalize().multiplyScalar(18000).add(controls.target);
+  camera.zoom=1;controls.update();resize();
+ }
  function moveCut(){
+  if(!needle.visible){probeVisible(true);section();frameCut();return;}
   const previous=whole?null:stem.position.clone();
   section();
   if(previous){
@@ -201,12 +310,18 @@ export function openSlabVolume(layer){
   }
   render();
  }
+ let shortest=false;
+ if(quake)for(const button of $('.slab-measure-mode').children)button.onclick=()=>{
+  stop();shortest=button.hasAttribute('data-nearest');quake.selectDistance(shortest);home();
+ };
  function home(){
-  const sample=layer.selected?.sample;
-  const start=sample?.row??v.rows[Math.floor(v.rows.length*.54)].y;
+  const sample=comparison?.result??layer.selected?.sample;
+  const start=shortest?Math.min(sample.row,Math.floor(comparison.nearest.triangle[0]/region.width)):
+   sample?.row??v.rows[Math.floor(v.rows.length*.54)].y;
   cut.max=v.rows.length-1;
   cut.value=v.rows.reduce((best,row,j)=>Math.abs(row.y-start)<Math.abs(v.rows[best].y-start)?j:best,0);
-  selected=sample?.column;section();frameCut();
+  selected=sample?.probeColumn??sample?.column;section();
+  if(quake){probeVisible(false);frameQuake();}else frameCut();
  }
  const scan=$('[data-sweep]');
  function stop(){
@@ -229,6 +344,7 @@ export function openSlabVolume(layer){
  cut.oninput=()=>{stop();moveCut();};
  probe.oninput=()=>{
   stop();measure();
+  if(!needle.visible){probeVisible(true);frameCut();return;}
   screen.copy(stem.position).project(camera);
   if(Math.max(Math.abs(screen.x),Math.abs(screen.y))>.88){
    camera.position.add(stem.position).sub(controls.target);
@@ -236,9 +352,9 @@ export function openSlabVolume(layer){
   }
   render();
  };
- $('[data-side]').onclick=()=>{stop();frameCut(true);};
+ $('[data-side]').onclick=()=>{stop();if(!needle.visible)frameQuake(true);else frameCut(true);};
  $('[data-fit]').onclick=()=>{
-  stop();whole=true;cut.value=0;section();
+  stop();probeVisible(true);whole=true;cut.value=0;section();
   bounds.computeBoundingSphere();
   const sphere=bounds.boundingSphere.clone().applyMatrix4(group.matrixWorld);
   span=sphere.radius*1.14;
@@ -248,7 +364,10 @@ export function openSlabVolume(layer){
  };
  $('[data-reset]').onclick=()=>{stop();home();};
  $('[data-node]').onclick=async()=>{
-  stop();dialog.close();
+  stop();
+  if(!needle.visible){probeVisible(true);frameCut();return;}
+  dialog.close();
+  if(layer.inspectNode){await layer.inspectNode(point);return;}
   try{await layer.inspect(point);layer.dialog.querySelector('#slab-surface-detail').scrollIntoView({block:'nearest'});}
   catch(error){layer.status.textContent=error.message;}
  };

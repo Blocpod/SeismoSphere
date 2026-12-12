@@ -498,6 +498,7 @@ function selectEvent(e,pointIds=[]){
   <div class="section-plot"></div><p class="section-description"></p>
   <select aria-label="Other events in this cross-section"></select>
   <button class="open-cutaway secondary full">Open 3D cutaway ↗</button>
+ ${earth.slabSurfaces&&e.type==='earthquake'?'<div id="event-slab"><select aria-label="Slab2 regional model" hidden></select><button class="secondary full">Compare with Slab2 ↗</button><p class="watch-note" role="status" hidden></p></div>':''}
  </section>
  <div class="event-view"><button id="inspect-depth" class="secondary"></button><select id="inspect-scale" aria-label="Globe depth scale">${$('#depth-scale').innerHTML}</select></div>
  <p id="event-projection" role="status"></p>
@@ -507,6 +508,8 @@ function selectEvent(e,pointIds=[]){
  <p class="muted">Catalog ID · ${esc(e.sourceId)} · ${esc(e.status)}<br>Observed here · ${date(e.observedAt)}</p></div>
  <div class="selection-actions">${earth?'<button id="event-replay" class="secondary">Replay at event time</button>':''}${earth&&Number.isFinite(e.observedAt)?'<button id="event-observed-replay" class="secondary">Replay when observed here</button>':''}<button id="event-cascade" class="secondary">Trace model paths</button><button id="event-radial" class="secondary">Inspect radial spacing</button>${e.url&&/^https:\/\/earthquake\.usgs\.gov\//.test(e.url)?`<a class="secondary" href="${esc(e.url)}" target="_blank" rel="noreferrer">USGS event ↗</a>`:''}</div>`);$('#event-radial').onclick=()=>earth?.radialSpacing?.open(e);if(earth)updateSourcePaths();else $('#event-cascade').onclick=()=>{const watch=sourceWatches(visibleWatches(),e)[0];if(watch)selectForecast(watch);else toast('No linked watch in this view.');};const replay=$('#event-replay'),observedReplay=$('#event-observed-replay');
  updatePointChoices();
+ const slab=$('#event-slab');
+ if(slab)earth.slabSurfaces.linkEvent(slab,e);
  const terrain=$('#inspect-terrain');
  if(terrain)$('#terrain-block').onclick=()=>openTerrain(earth,e,visibleEvents(),state.asOf,
   {api,viewer:deviceRole==='viewer',mode:state.future?'future':state.live?'live':state.mode});

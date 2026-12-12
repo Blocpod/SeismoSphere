@@ -1,4 +1,43 @@
 const R=6371.0088,rad=Math.PI/180;
+// The source uses continuous longitudes, including values above 180°.
+export function slabGridPoint(region,event){
+ const {width,height,longitudeStart,latitudeStart,step}=region;
+ if(!Number.isFinite(event.lon)||!Number.isFinite(event.lat)||Math.abs(event.lon)>180||Math.abs(event.lat)>90)return null;
+ const middle=longitudeStart+(width-1)*step/2;
+ const lon=event.lon+360*Math.round((middle-event.lon)/360);
+ const x=(lon-longitudeStart)/step,y=(event.lat-latitudeStart)/step;
+ if(x< -1e-9||y< -1e-9||x>width-1+1e-9||y>height-1+1e-9)return null;
+ const snap=v=>Math.abs(v-Math.round(v))<1e-9?Math.round(v):v;
+ return {x:snap(x),y:snap(y)};
+}
+
+// Follow the same b-c diagonal as slabTriangles. On a grid line either
+// adjacent cell may be valid. Never extend a surface past its mask.
+export function compareSlabDepth(region,cells,event){
+ const xy=slabGridPoint(region,event);
+ if(!xy||!Number.isFinite(event.depth)||event.type!=='earthquake')return null;
+ const {x,y}=xy,{width,height}=region;
+ if(cells.length!==width*height*5)throw new Error('Unexpected Slab2 grid dimensions');
+ const starts=v=>Number.isInteger(v)?[v,v-1]:[Math.floor(v)];
+ for(const row of starts(y))for(const column of starts(x)){
+  if(row<0||column<0||column+1>=width||row+1>=height)continue;
+  const a=row*width+column,b=a+1,c=a+width,d=c+1;
+  if([a,b,c,d].some(i=>{
+   const z=cells[5*i],sd=cells[5*i+1];
+   return !Number.isFinite(z+sd)||sd<0||Math.abs(z)+sd>R;
+  }))continue;
+  const u=x-column,v=y-row;
+  const triangle=u+v<=1?[a,b,c]:[b,d,c];
+  const weights=u+v<=1?[1-u-v,u,v]:[1-v,u+v-1,1-u];
+  const interpolate=field=>triangle.reduce((sum,i,j)=>sum+weights[j]*cells[5*i+field],0);
+  const depthKm=interpolate(0),sdKm=interpolate(1);
+  const signedOffsetKm=event.depth-depthKm;
+  return {row,column,probeColumn:Math.round(x),triangle,weights,depthKm,sdKm,
+   upperKm:depthKm-sdKm,lowerKm:depthKm+sdKm,signedOffsetKm,
+   withinEnvelope:Math.abs(signedOffsetKm)<=sdKm};
+ }
+ return null;
+}
 export function slabUncertaintyDepths(cells,sign){
  if(cells.length%5||![-1,1].includes(sign))throw new Error('Invalid slab uncertainty grid.');
  return Float32Array.from({length:cells.length/5},(_,i)=>{const depth=cells[i*5],uncertainty=cells[i*5+1],bound=depth+sign*uncertainty;return Number.isFinite(depth)&&Number.isFinite(uncertainty)&&uncertainty>=0&&Math.abs(bound)<=R?bound:NaN;});

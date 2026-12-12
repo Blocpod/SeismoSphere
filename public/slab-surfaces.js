@@ -1,6 +1,7 @@
 import * as THREE from 'three';
-import {slabPosition,slabTriangles,slabVolume} from './slab-surface-geometry.js';
+import {slabPosition,slabTriangles,slabVolume,slabGridPoint,compareSlabDepth} from './slab-surface-geometry.js';
 import {openSlabVolume} from './slab-volume.js';
+import {nearestSlabPoint} from './slab-distance.js';
 const digest=async bytes=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(v=>v.toString(16).padStart(2,'0')).join('');
 export class SlabSurfaces{
  constructor(earth,{api,getState,toast}){
@@ -22,7 +23,74 @@ export class SlabSurfaces{
   this.dialog.querySelector('#slab-surface-enabled').onchange=e=>{this.enabled=e.target.checked;if(this.enabled&&!earth.geology?.section)earth.setXray(true);this.sync();};this.dialog.querySelector('#slab-surface-region').onchange=e=>this.loadRegion(e.target.value).catch(error=>{e.target.value=this.region?.id??'ker';this.status.textContent=error.message;});this.dialog.querySelector('#slab-surface-color').onchange=e=>{this.color=e.target.value;this.sync();};this.dialog.querySelector('#slab-surface-supplement').onchange=e=>{this.showSupplement=e.target.checked;this.sync();};this.dialog.querySelector('#slab-surface-envelope').onchange=e=>{this.showUncertainty=e.target.checked;this.sync();};this.dialog.querySelector('#slab-surface-opacity').oninput=e=>{this.opacity=Number(e.target.value);this.group.traverse(p=>{if(p.material)p.material.opacity=this.opacity*(p.userData.opacityWeight??1);});};this.dialog.querySelector('#slab-surface-focus').onclick=()=>{this.enabled=true;this.dialog.querySelector('#slab-surface-enabled').checked=true;if(!earth.geology?.section)earth.setXray(true);this.sync();earth.focus(this.center,3.1);this.dialog.close();};
   this.dialog.querySelector('#slab-sample-form').onsubmit=e=>{e.preventDefault();const d=new FormData(e.target);this.inspect({lat:Number(d.get('lat')),lon:Number(d.get('lon'))}).catch(error=>this.status.textContent=error.message);};
  }
- async load(){if(this.region)return;if(this.loading)return this.loading;this.loading=(async()=>{this.status.textContent='Loading pinned Slab2 sources…';if(!this.metadata){const response=await fetch('/api/slab-surfaces');if(!response.ok)throw new Error('Slab2 surface assets are unavailable. Run the source downloader and converter.');this.metadata=await response.json();const select=this.dialog.querySelector('#slab-surface-region');for(const r of this.metadata.regions)select.add(new Option(r.name,r.id));select.value='ker';}await this.loadRegion('ker');})().finally(()=>this.loading=null);return this.loading;}
+ async manifest(){
+  if(this.metadata)return this.metadata;
+  if(!this.fetching)this.fetching=(async()=>{
+   const response=await fetch('/api/slab-surfaces');
+   if(!response.ok)throw new Error('Slab2 surface assets are unavailable. Run the source downloader and converter.');
+   const data=await response.json();
+   const select=this.dialog.querySelector('#slab-surface-region');
+   for(const r of data.regions)select.add(new Option(r.name,r.id));
+   select.value='ker';this.metadata=data;
+   return data;
+  })().finally(()=>this.fetching=null);
+  return this.fetching;
+ }
+ async load(){
+  if(this.region)return;
+  this.status.textContent='Loading pinned Slab2 sources…';
+  await this.manifest();
+  if(!this.region)await this.loadRegion('ker');
+ }
+ linkEvent(root,event){
+  const button=root.querySelector('button'),note=root.querySelector('p'),select=root.querySelector('select');
+  const current=()=>root.isConnected&&!root.closest('[hidden]')&&this.getState().selectedEvent===event;
+  const read=region=>this.region?.id===region.id?this.cells:this.bytes(region.gridFile,region.sha256,region.bytes);
+  button.onclick=async()=>{
+   button.disabled=true;note.hidden=false;note.textContent='Checking regional depth grids…';
+   try{
+    const metadata=await this.manifest();
+    if(!current())return;
+    const matches=[];
+    let retained;
+    const candidates=metadata.regions.filter(region=>slabGridPoint(region,event)&&
+      (select.hidden||select.value===region.id));
+    for(const region of candidates){
+     const cells=await read(region);
+     if(!current())return;
+     const result=compareSlabDepth(region,cells,event);
+     if(result){matches.push({region,result});retained=cells;}
+    }
+    if(!matches.length){
+     note.textContent='No complete Slab2 grid cell at this epicenter. The regular grids omit some overturned branches.';
+     return;
+    }
+    if(matches.length>1){
+     select.replaceChildren(...matches.map(({region})=>new Option(region.name,region.id)));
+     select.hidden=false;
+     note.textContent='Multiple regional models cover this point. Choose a grid to compare.';
+     select.focus();return;
+    }
+    const {region,result}=matches[0],state=this.getState(),cells=retained;
+    const cutoff=state.asOf;
+    const later=state.future||cutoff<Date.parse(metadata.source.receivedAt);
+    note.textContent=region.name+' · Modeled depth '+result.depthKm.toFixed(1)+' km at the epicenter.'+(later?' Later geological reference.':'');
+    // Keep the active globe layer intact, even when its region differs.
+    openSlabVolume({earth:this.earth,region,cells,metadata,center:event,cutoffNotice:later,
+     comparison:{event:{...event},result,nearest:nearestSlabPoint(region,cells,event),cutoff,mode:state.live?'live':state.mode},
+     inspectNode:async point=>{
+      this.dialog.showModal();
+      try{
+       if(this.region?.id!==region.id)await this.loadRegion(region.id);
+       if(this.region?.id!==region.id)throw new Error('A different slab is still loading.');
+       await this.inspect(point);
+       this.dialog.querySelector('#slab-surface-detail').scrollIntoView({block:'nearest'});
+      }catch(error){this.status.textContent=error.message;}
+     }});
+   }catch(error){if(current())note.textContent=error.message;}
+   finally{button.disabled=false;}
+  };
+ }
  async bytes(file,sha256,size){const r=await fetch('/assets/slab-surfaces/'+file);if(!r.ok)throw new Error('Slab2 grid is unavailable.');const b=await r.arrayBuffer();if(b.byteLength!==size||await digest(b)!==sha256)throw new Error('Slab2 grid integrity mismatch.');const view=new DataView(b),values=new Float32Array(b.byteLength/4);for(let i=0;i<values.length;i++){values[i]=view.getFloat32(i*4,true);if(!Number.isFinite(values[i])&&!Number.isNaN(values[i]))throw new Error('Invalid Slab2 grid value.');}return values;}
  async loadRegion(id){if(this.regionBusy)return;const region=this.metadata.regions.find(r=>r.id===id);if(!region)throw new Error('Unknown slab region');this.regionBusy=true;this.dialog.querySelector('#slab-volume-open').disabled=true;this.dialog.querySelector('#slab-surface-region').disabled=true;this.status.textContent='Loading '+region.name+' source grids…';try{const cells=await this.bytes(region.gridFile,region.sha256,region.bytes),supplement=region.supplement?await this.bytes(region.supplement.file,region.supplement.sha256,region.supplement.bytes):null;if(cells.length!==region.width*region.height*5||supplement&&supplement.length!==region.supplement.count*9)throw new Error('Unexpected Slab2 grid dimensions');this.region=region;this.cells=cells;this.supplement=supplement;this.depths=Float32Array.from({length:region.width*region.height},(_,i)=>cells[i*5]);this.selected=null;this.serial=(this.serial??0)+1;this.dialog.querySelector('#slab-surface-detail').replaceChildren();let lat=0,lon=0,count=0;for(let i=0;i<this.depths.length;i++)if(Number.isFinite(this.depths[i])){lat+=region.latitudeStart+Math.floor(i/region.width)*region.step;lon+=region.longitudeStart+i%region.width*region.step;count++;}this.center={lat:lat/count,lon:((lon/count+180)%360+360)%360-180};for(const el of this.dialog.querySelectorAll('#slab-surface-enabled,#slab-surface-focus,#slab-volume-open,#slab-sample-form button'))el.disabled=false;this.dialog.querySelector('#slab-surface-provenance').textContent=this.metadata.citation+'. '+this.metadata.doi+'. Received '+this.metadata.source.receivedAt+'. Region grid SHA-256 '+region.sha256+'.';const downloads=this.dialog.querySelector('#slab-surface-downloads');downloads.replaceChildren();for(const [field,label]of [['dep','Original depth XYZ'],['unc','Original uncertainty XYZ'],['dip','Original dip XYZ'],['str','Original strike XYZ'],['thk','Original thickness XYZ'],...(supplement?[['supplement','Original overturned nodes']]:[])]){const a=document.createElement('a');a.className='secondary';a.href='/api/slab-source?'+new URLSearchParams({id,field});a.download='';a.textContent=label+' ↓';downloads.append(a);}this.displayKey=null;this.sync();}finally{this.regionBusy=false;this.dialog.querySelector('#slab-volume-open').disabled=!this.region;this.dialog.querySelector('#slab-surface-region').disabled=false;this.dialog.querySelector('#slab-surface-region').value=this.region?.id??id;}}
  addUncertaintyEnvelope(scale){

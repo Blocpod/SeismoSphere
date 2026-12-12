@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {slabPosition,slabTriangles,slabUncertaintyDepths,slabVolume} from '../public/slab-surface-geometry.js';
+import {slabPosition,slabTriangles,slabUncertaintyDepths,slabVolume,compareSlabDepth} from '../public/slab-surface-geometry.js';
 import {chat} from '../server/ai.mjs';
+import {nearestSlabPoint} from '../public/slab-distance.js';
 import {slabSurfaceLegend} from '../public/figure.js';
 
 test('shared export legend distinguishes source uncertainty from confidence coverage',()=>{
@@ -16,6 +17,59 @@ test('uncertainty envelope preserves source signs and gaps without assuming conf
  assert.deepEqual([...slabUncertaintyDepths(cells,-1)],[-10,595,NaN,NaN]);assert.deepEqual([...slabUncertaintyDepths(cells,1)],[30,605,NaN,NaN]);assert.deepEqual(cells,original);
  assert.equal(slabTriangles(2,2,slabUncertaintyDepths(cells,1)).length,0);assert.throws(()=>slabUncertaintyDepths(cells,2));assert.throws(()=>slabUncertaintyDepths([1],1));
 });
+test('event comparisons sample the same two triangles as the slab across the date line',()=>{
+ const region={longitudeStart:179,latitudeStart:-20,width:2,height:2,step:2};
+ const cells=new Float32Array([100,10,0,0,0,200,20,0,0,0,300,30,0,0,0,500,50,0,0,0]);
+ const event={type:'earthquake',lon:179.5,lat:-19.5,depth:192.5};
+ const original=structuredClone({event,cells});
+ const first=compareSlabDepth(region,cells,event);
+ assert.deepEqual(first.triangle,[0,1,2]);
+ assert.equal(first.depthKm,175);
+ assert.equal(first.sdKm,17.5);
+ assert.equal(first.signedOffsetKm,17.5);
+ assert.equal(first.withinEnvelope,true);
+ const second=compareSlabDepth(region,cells,{...event,lon:-179.5,lat:-18.5});
+ assert.deepEqual(second.triangle,[1,3,2]);
+ assert.equal(second.depthKm,375);
+ assert.equal(second.sdKm,37.5);
+ assert.equal(second.signedOffsetKm,-182.5);
+ assert.equal(second.withinEnvelope,false);
+ assert.equal(compareSlabDepth(region,cells,{...event,lon:-179,lat:-18}).depthKm,500);
+ for(const changed of [{lon:-178},{lon:NaN},{lat:-22},{depth:Infinity},{type:'quarry blast'}]){
+  assert.equal(compareSlabDepth(region,cells,{...event,...changed}),null);
+ }
+ assert.deepEqual({event,cells},original);
+ for(const missing of [NaN,-1]){
+  cells[16]=missing;
+  assert.equal(compareSlabDepth(region,cells,event),null);
+ }
+});
+
+test('closest 3D point follows true-scale dipping triangles and excludes masked cells',()=>{
+ const region={longitudeStart:179,latitudeStart:-1,width:2,height:2,step:2};
+ const cells=new Float32Array(20);
+ for(let i=0;i<4;i++)cells[5*i]=i%2?400:100;
+ const event={type:'earthquake',lat:0,lon:-180,depth:350};
+ const v=compareSlabDepth(region,cells,event),p=nearestSlabPoint(region,cells,event);
+ assert.ok(p.distanceKm>0&&p.distanceKm<Math.abs(v.signedOffsetKm));
+ assert.ok(p.depthKm>v.depthKm&&p.depthKm<event.depth);
+ assert.ok(p.lon< -179&&p.lon> -180);
+ const measured=slabPosition(p.lon,p.lat,p.depthKm),source=slabPosition(event.lon,event.lat,event.depth);
+ assert.ok(Math.abs(Math.hypot(...measured.map((x,i)=>x-source[i]))*6371.0088-p.distanceKm)<1e-8);
+ const corner=nearestSlabPoint(region,cells,{lon:179,lat:-1,depth:100});
+ assert.ok(corner.distanceKm<1e-8);
+ cells[0]=NaN;
+ assert.equal(nearestSlabPoint(region,cells,event),null);
+});
+
+test('an exact grid edge can use the adjacent complete cell but never extrapolates into a gap',()=>{
+ const region={longitudeStart:180,latitudeStart:-20,width:3,height:2,step:.05};
+ const cells=new Float32Array(30).fill(10);cells[10]=NaN;
+ const point={type:'earthquake',lon:-179.95,lat:-19.98,depth:15};
+ assert.equal(compareSlabDepth(region,cells,point).column,0);
+ assert.equal(compareSlabDepth(region,cells,{...point,lon:-179.94999}),null);
+});
+
 test('each cut closes both bounds and the edge of a masked hole without bridging it',()=>{
  const region={width:9,height:9,latitudeStart:-2,longitudeStart:178,step:.5};
  const cells=new Float32Array(81*5);

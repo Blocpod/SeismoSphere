@@ -105,6 +105,14 @@ Open **Layers → Slab surfaces**, select a region and choose **Explore 3D uncer
 
 The range describes uncertainty in modeled depth. Slab thickness is a separate field. [Source and interpretation](docs/SLAB-SURFACES.md)
 
+### Compare an earthquake with the slab
+
+Select an earthquake and choose **Compare with Slab2** below its cross-section. When two regional grids cover the epicenter, choose which one to inspect. **Vertical offset** compares depths at the same coordinates. **Nearest surface** measures the shortest straight line from the hypocenter to a triangle on the chosen regional surface. These can differ substantially where the slab dips steeply.
+
+![Mobile Kermadec view showing a 49.6 km straight-line distance from a catalog earthquake to the nearest point on the regional slab model](docs/images/quake-slab-mobile.png)
+
+The red ring follows the catalog location. The cyan marker follows the chosen measurement. **Save slice** includes both calculations, the event revision and the grid hash. Distance alone cannot establish that the earthquake occurred on the slab.
+
 ### Look beneath a mapped fault
 
 Open **Faults**, check **Search only traces with a 3D projection**, and search for **Mount Diablo Thrust**. Select the trace, then **Inspect 3D projection**. Rotate the block to see the dip, drag the cut face through the terrain, or pick a nearby earthquake to measure its distance to the full model.

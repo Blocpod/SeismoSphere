@@ -6,6 +6,8 @@ The goal remains active. Do not describe this research build as the complete six
 
 ## Verified implementation
 
+Earthquake-to-Slab2 comparisons passed desktop and phone-sized browser checks across the date line. An independent calculation from the original hash-checked Kermadec depth and uncertainty XYZ files reproduced the two exported modeled depths, standard deviations and nearest distances within 0.0001 km. The closest distances were 65.290 km for USGS us7000u5kn and 49.602 km for us7000u5im. Checks also covered two qualifying grids near the Dominican Republic, an uncovered California event and a quake within the Alaska depth envelope. The full suite passed 336 tests.
+
 The Slab2 uncertainty viewer supports interactive true-scale latitude cuts, a grid probe, 100 km depth contours and source-linked slice exports. Across all 27 pinned regions, the full-resolution meshes contain 1,020,948 paired nodes, 4,083,672 triangles and 7,595 selectable rows. The topology check verified the full mesh and every cut at both globe strides. Edge and phone-sized WebKit returned matching probe and exported values for Kermadec and South America respectively.
 
 High-detail global relief uses a pinned 6′ derivative of the verified 60″ ETOPO source. Edge rendered 2,100,225 vertices globally and 2,480,914 with a Himalayan patch. Phone-sized WebKit rendered 525,825 and 872,746 respectively. Both restored standard relief and the original sphere with zero WebGL errors. A deliberately corrupted response retained the standard mesh. A 640 × 480 figure capture retained the dense grid digest. All 332 automated tests passed. Physical phone testing remains open.

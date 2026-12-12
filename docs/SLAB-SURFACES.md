@@ -50,6 +50,15 @@ This archive is independently pinned from the existing ArcGIS contour layer. Mat
 
 Run `node scripts/slab-volume-check.mjs` after setup to verify the hashes and check both mesh strides. For the entire volume and each possible cut, the script checks that each directed triangle edge has a matching reverse edge.
 
+## Earthquake comparisons
+
+**Compare with Slab2** checks the epicenter against the geographic extent and valid cells of each candidate region. The longitude calculation wraps across the date line. The inspector offers a choice wherever several regional grids qualify. If no complete depth and uncertainty cell contains the epicenter, it reports the coverage gap. The app does not extrapolate across the mask.
+
+- **Vertical offset** uses the event's catalog depth minus the modeled depth. Positive means deeper. The interpolation uses longitude and latitude weights on the grid triangle containing the epicenter. The same weights interpolate the source standard deviations for the displayed ±1 SD comparison.
+- **Nearest surface** searches the complete regular depth mesh of the selected region. It measures the minimum Cartesian distance to the triangular faces, including edges and corners, on the application's mean-radius sphere. This point can lie outside the visible slice. Supplementary overturned nodes do not define faces and are excluded.
+
+Both markers remain visible through the mesh. The cut and probe move between source rows, while the quake stays at its original location. Choose **Quake** to return to the selected measurement after moving the slice. **Save slice** includes the event, cutoff, active measurement, source triangle indices, interpolation weights, both distances and the coordinates of the nearest point. Triangle indices count from zero in the retained south-to-north grid. The displayed range describes uncertainty in the model depth. It does not incorporate earthquake origin error or establish fault membership.
+
 ## AI and acceptance
 
 Local Qwen and ChatGPT-authenticated Astra receive a selected grid node, units, source hashes and limitations. The server rejects mixed contexts, invalid coordinates, changed grid hashes and cutoffs before the receipt. Historical Earth may display the static model for reference, with a later-reference label; its AI explanation is disabled and delayed answers are withheld at ineligible cutoffs.
