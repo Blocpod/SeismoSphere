@@ -91,6 +91,12 @@ The white line measures the shortest surface distance from the target center to 
 
 Each comparison uses the same source snapshot, forecast window, radius and magnitude limits. The full-hit percentage counts only complete sets with three definite assessments. Partial hits stay in the denominator. The assessment selector switches between original and latest results. Historical tests may have overlapping windows and do not establish prospective skill.
 
+### Replay a saved assessment
+
+In **Forecast ledger**, choose **Result history → Inspect resolved watch on Earth**. The globe frames the saved perimeter and any assigned event together. Teal indicates a hit, amber a partial hit and rose a miss. The inward light marks the result and has no physical meaning. **Frozen watch & evidence** lists the saved timestamps, identifiers and measurements. **Replay result** runs the transition again. Scientific and reduced-motion views refocus without the light effect.
+
+![A partial hit near the Philippines with its 400 km watch perimeter, assigned epicenter and 289.6 km separation visible above the phone controls](docs/images/retained-result-mobile.png)
+
 ### Look beneath a mapped fault
 
 Open **Faults**, check **Search only traces with a 3D projection**, and search for **Mount Diablo Thrust**. Select the trace, then **Inspect 3D projection**. Rotate the block to see the dip, drag the cut face through the terrain, or pick a nearby earthquake to measure its distance to the full model.

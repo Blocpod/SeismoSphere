@@ -1,5 +1,24 @@
 import {nearestOnSegment} from './fault-geometry.js';
 
+export function retainedInspector(f,review,esc){
+ const r=review.result,e=r.event;
+ const iso=t=>Number.isFinite(t)?new Date(t).toISOString():'Unavailable';
+ return `<div class="watch-inspection result-inspection" data-outcome="${esc(r.status)}">
+  <span class="eyebrow">${esc(r.status)} · ${esc(f.engine)} · RETAINED</span>
+  <h2>${esc(f.region)}</h2>
+  <p class="watch-window">${f.radiusKm} km radius · M${f.magnitude.min}–${f.magnitude.max}</p>
+  ${e?`<p>M${e.mag} · ${esc(e.place??e.id)}<br>${Number.isFinite(r.spatialErrorKm)?r.spatialErrorKm.toFixed(1)+' km from target center':'Distance unavailable'}</p>`:'<p>No event assigned in this assessment.</p>'}
+  <div class="result-actions"><button class="secondary" data-replay-result>Replay result</button><button class="secondary" data-resolution-history="${esc(f.id)}">Review history</button></div>
+  <p>${esc(r.reason??(e?'The assigned event meets this assessment’s criteria.':'See the saved review for details.'))}</p>
+  <details class="evidence"><summary>Frozen watch &amp; evidence</summary>
+   <p>${esc(f.id)} · ${iso(f.validFrom)} through ${iso(f.validUntil)}</p>
+   ${e?`<p>Retained event ${esc(e.id)} · ${iso(e.time)}</p>${outcomeMetricsHtml(f,r)}`:''}
+   <p class="muted">Review ${esc(review.id)} · received ${iso(review.createdAt)} · observation cutoff ${iso(review.observationCutoff)}</p>
+  </details>
+  <p class="watch-note">The rim marks the frozen radius. ${e?'The small ring marks the saved epicenter. ':''}The inward glow indicates a result. Background events and draft watches use the revised catalog.</p>
+ </div>`;
+}
+
 const coordinate=p=>p&&Number.isFinite(p.lat)&&Math.abs(p.lat)<=90&&Number.isFinite(p.lon)&&Math.abs(p.lon)<=180;
 // Derived inspection only: never alter the immutable scorer or its saved result.
 export function pathDistanceKm(path,event){

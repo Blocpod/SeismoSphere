@@ -1,5 +1,5 @@
 import {timelineBase,timeFrame,setupTimeNavigation} from './time-navigation.js';
-import {outcomeMetricsHtml} from './outcome-metrics.js';
+import {outcomeMetricsHtml,retainedInspector} from './outcome-metrics.js';
 import {renderMatchedWatches,comparisonInspector} from './matched-watches.js';
 import {setupAnalogueReplay,replaySearchStillCurrent} from './analogue-replay.js';
 import {setupModelComparison} from './model-comparison.js';
@@ -420,9 +420,13 @@ async function loadWorkspace(key){
   return false;
  }finally{loading=false;}
 }
-function showSelection(html){const panel=$('#selection'),origin=document.activeElement,originSelector=state.selectedEvent?`[data-event="${CSS.escape(state.selectedEvent.id)}"]`:state.selectedForecast?`[data-forecast="${CSS.escape(state.selectedForecast.id??state.selectedForecast.key??'')}"]`:null;panel.innerHTML=`<div class="selection-header"><span>EARTH INSPECTION</span><button class="close-selection icon-btn" aria-label="Close selection">×</button></div>${html}`;panel.hidden=false;panel.scrollTop=0;panel.setAttribute('aria-label','Selected earthquake or model watch');const close=()=>{panel.hidden=true;const target=origin?.isConnected&&origin!==document.body?origin:originSelector?document.querySelector(originSelector):null;(target?.getClientRects().length?target:earth?.renderer.domElement)?.focus();};panel.querySelector('.close-selection').onclick=close;panel.onkeydown=event=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();close();}};}
+function showSelection(html){const panel=$('#selection'),origin=document.activeElement,originSelector=state.selectedEvent?`[data-event="${CSS.escape(state.selectedEvent.id)}"]`:state.selectedForecast?`[data-forecast="${CSS.escape(state.selectedForecast.id??state.selectedForecast.key??'')}"]`:null;panel.innerHTML=`<div class="selection-header"><span>EARTH INSPECTION</span><button class="close-selection icon-btn" aria-label="Close selection">×</button></div>${html}`;panel.hidden=false;panel.scrollTop=0;panel.setAttribute('aria-label','Selected earthquake or model watch');
+const replay=panel.querySelector('[data-replay-result]');
+if(replay&&(earth.reduced||earth.scientific))replay.textContent='Refocus result';
+const close=()=>{panel.hidden=true;const target=origin?.isConnected&&origin!==document.body?origin:originSelector?document.querySelector(originSelector):null;(target?.getClientRects().length?target:earth?.renderer.domElement)?.focus();};panel.querySelector('.close-selection').onclick=close;panel.onkeydown=event=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();close();}};}
 let midpointA=null;
 $('#selection').addEventListener('click',async e=>{
+  if(e.target.closest('[data-replay-result]')){earth.replayAssessment();return;}
   if(e.target.id!=='midpoint-select')return;
   if(!midpointA){midpointA=state.selectedEvent;toast('First endpoint saved. Select another event, then choose Calculate midpoint.');$('#selection').hidden=true;return;}
   try{const r=await api('midpoint',{a:midpointA.id,b:state.selectedEvent.id,asOf:state.asOf,mode:state.mode});earth?.showMidpoint(r.a,r.b,r.midpoint);showSelection(`<span class="eyebrow">GEODESIC GEOMETRY · NOT A FORECAST</span><h2>Between two observations</h2><div class="numbers"><div><strong>${r.midpoint.lat.toFixed(2)}°</strong><small>LATITUDE</small></div><div><strong>${r.midpoint.lon.toFixed(2)}°</strong><small>LONGITUDE</small></div><div><strong>${Math.round(r.distanceKm)}</strong><small>ENDPOINT DISTANCE · KM</small></div></div><p class="muted">A: M${r.a.mag.toFixed(1)} · ${esc(r.a.place)}<br>B: M${r.b.mag.toFixed(1)} · ${esc(r.b.place)}</p><h3>Equal geodesic distance</h3><p class="muted">${Math.round(r.distanceKm/2)} km from each endpoint.<br><br>${esc(r.method)}</p>`);midpointA=null;}catch(err){toast(err.message,true);}
@@ -891,8 +895,8 @@ async function inspectMatched(group,set){
     $('#back-to-matches').onclick=()=>{clearSelection();openDialog('#ledger-dialog');$('#match-panel select')?.focus();};
     if(focus)$('.match-switch [aria-pressed=true]').focus({preventScroll:true});
    };
-   earth.showResolvedForecast(f,review,inspect);
    inspect();
+   earth.showResolvedForecast(f,review,inspect);
  };
  try{
   await showModelEarth(set[0].forecast.validUntil,'catalog-replay',()=>{
@@ -1107,8 +1111,8 @@ try{deviceRole=(await setupPhoneAccess(api)).session.role;}catch(e){console.warn
 resolutionHistory=setupResolutionHistory({api,getState:()=>state,toast,reloadLedger:loadLedger,canWrite:()=>deviceRole!=='viewer',showOnEarth:async(f,review)=>{
  setTimelinePlaying(false);state.search='';state.filter='all';$('#event-search').value='';filterUI();
  await showModelEarth(Math.min(review.observationCutoff,f.validUntil),'catalog-replay',()=>{
-  const inspect=()=>showSelection(`<span class="eyebrow">${esc(review.result.status)} · RETAINED ASSESSMENT</span><h2>${esc(f.region)}</h2><p>Frozen ${esc(f.engine)} watch ${esc(f.id)}<br>${f.radiusKm} km radius · M${f.magnitude.min}–${f.magnitude.max}<br>${esc(new Date(f.validFrom).toISOString())} through ${esc(new Date(f.validUntil).toISOString())}</p><p>${esc(review.result.reason??'The assigned event meets this saved assessment’s criteria.')}</p>${review.result.event?'<p>Retained event: '+esc(review.result.event.id)+' · M'+review.result.event.mag+'</p>':''}${outcomeMetricsHtml(f,review.result)}<p class="muted">Review ${esc(review.id)} · received ${esc(new Date(review.createdAt).toISOString())}. The colored outline is the frozen target; the event marker uses the retained review revision. Background catalog and draft watches are revised-catalog context at the frozen window end, not the saved outcome snapshot.</p>`);
-  earth.showResolvedForecast(f,review,inspect);inspect();
+  const inspect=()=>showSelection(retainedInspector(f,review,esc));
+  inspect();earth.showResolvedForecast(f,{...review,basis:'retained'},inspect);
  });$('#ledger-dialog').close();
 }});
 labelDialogs();

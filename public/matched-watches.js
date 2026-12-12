@@ -98,6 +98,6 @@ export function comparisonInspector(group,set,index,esc){
    <p class="match-distance">Center to epicenter · ${r.spatialErrorKm.toFixed(1)} km</p>
    <p>${r.spatialErrorKm>0.001?'The white line measures separation. ':''}The small ring marks the saved epicenter.</p>`:'<p>No assigned event in this assessment.</p>'}
   <p class="watch-note">${esc(f.id)} · Frozen target. Background events and draft watches use the revised catalog at the window end.</p>
-  <button class="secondary full" id="back-to-matches">Back to comparison</button>
+  <div class="result-actions"><button class="secondary" data-replay-result>Replay result</button><button class="secondary" id="back-to-matches">Back to comparison</button></div>
  </div>`;
 }

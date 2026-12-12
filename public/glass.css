@@ -422,6 +422,13 @@ dialog .dialog-heading{background:linear-gradient(135deg,#17344afa,#0b1e30fa);ba
 .volcano-label .focus-measure {color:#e6f3ff}
 .volcano-label .focus-label::after {content:"↗";position:absolute;right:9px;bottom:9px;color:#8de4f7}
 .watch-label .focus-kind {color:#ffce84}
+[data-outcome="HIT"] {--result-color:#72ddd0}
+[data-outcome="PARTIAL HIT"] {--result-color:#ffb85f}
+[data-outcome="MISS"] {--result-color:#ff8f9a}
+[data-outcome]:not([data-outcome=""]) .focus-label {border-color:var(--result-color,#b6c4d0);background:linear-gradient(135deg,#163142fa,#041421f5)}
+[data-outcome]:not([data-outcome=""]) .focus-kind,.result-inspection .eyebrow {color:var(--result-color,#b6c4d0)}
+.result-actions {display:flex;gap:7px;margin:10px 0}
+.result-actions .secondary {flex:1;min-height:44px;padding:6px;font-size:12px}
 .watch-label path {stroke:#ffca77}
 .watch-label circle {fill:#ffca77}
 .scene-inspector .flight-panel {background:linear-gradient(140deg,#143348fa,#071a2bfa);border:1px solid #91dcff4d;border-radius:18px}

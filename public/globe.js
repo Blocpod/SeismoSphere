@@ -1089,7 +1089,7 @@ export class Earth {
     geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
     geometry.setIndex(indices);
     const material=new THREE.ShaderMaterial({
-      uniforms:{tint:{value:new THREE.Color(tint??0xffac4c)},fade:{value:faded?.42:1},cinematic:{value:true},contextOpacity:{value:1},selected:{value:false},aligned:{value:!!axis}},
+      uniforms:{tint:{value:new THREE.Color(tint??0xffac4c)},fade:{value:faded?.42:1},cinematic:{value:true},contextOpacity:{value:1},selected:{value:false},aligned:{value:!!axis},settle:{value:-1}},
       transparent:true,side:THREE.DoubleSide,forceSinglePass:true,depthWrite:false,
       vertexShader:`
         varying vec2 coord;
@@ -1100,7 +1100,7 @@ export class Earth {
       fragmentShader:`
         varying vec2 coord;
         uniform vec3 tint;
-        uniform float fade,contextOpacity;
+        uniform float fade,contextOpacity,settle;
         uniform bool cinematic,selected,aligned;
         void main(){
           float r=coord.x,h=coord.y;
@@ -1123,6 +1123,14 @@ export class Earth {
               // Emphasize the stored perimeter without changing the model radius.
               opacity+=h>0.0?0.20*pow(h,2.0):0.28*exp(-18.0*abs(r-1.0))+0.32*exp(-15.0*r*r);
             }
+            // Only the light moves. The scored boundary and event stay fixed.
+            if(settle>=0.0 && h==0.0){
+              float sweep=1.0-smoothstep(0.0,0.86,settle);
+              float d=abs(r-sweep);
+              float gain=smoothstep(0.0,0.12,settle)*(1.0-smoothstep(0.8,1.0,settle));
+              rim+=gain*0.86*exp(-d/max(0.012,1.4*pixel.x));
+              opacity+=gain*0.38*exp(-10.0*d);
+            }
           }
           gl_FragColor=vec4(mix(tint,vec3(1.0),0.48*rim),contextOpacity*fade*min(1.0,opacity+rim));
           #include <colorspace_fragment>
@@ -1136,6 +1144,7 @@ export class Earth {
       volume.add(core);
     }
     volume.onBeforeRender=()=>{
+      material.uniforms.settle.value=this.resolvedWatch?.volume===volume&&!this.capturing&&!this.scientific&&!this.reduced?this.resolvedWatch.phase:-1;
       material.uniforms.cinematic.value=!this.scientific;
       material.uniforms.selected.value=this.highlightedWatch===f||this.sourceTarget===f||this.resolvedWatch?.forecast===f||this.previewing(f);
       material.uniforms.contextOpacity.value=this.watchOpacity(f);
@@ -1501,16 +1510,17 @@ export class Earth {
   }
   drawAssessment(f,event,color){
     const group=this.selectionGroup;
-    group.add(this.watchVolume(f,color,false));
+    const volume=this.watchVolume(f,color,false);
+    group.add(volume);
     // Sample the actual small circle. The wall and rim share a radius in km.
     const perimeter=Array.from({length:129},(_,i)=>position(dest(f.center,360*i/128,f.radiusKm),1.038));
     const rim=this.ribbon([perimeter],color,1);
     rim.userData.sourceHighlight=true;
     group.add(rim);
-    if(!event)return;
+    if(!event)return volume;
     const start=position(f.center),end=position(event);
     const angle=start.angleTo(end);
-    if(angle<1e-7)return;
+    if(angle<1e-7)return volume;
     // Great-circle ruler, with fixed endpoints. No directional flow.
     const ruler=Array.from({length:33},(_,i)=>start.clone().multiplyScalar(Math.sin(angle*(1-i/32)))
       .addScaledVector(end,Math.sin(angle*i/32)).normalize().multiplyScalar(1.026));
@@ -1521,13 +1531,32 @@ export class Earth {
     const halo=this.ribbon([locator],color,1);
     halo.renderOrder=4;
     group.add(line,halo,this.ring(f.center,18,0xffffff,1.026,1));
+    return volume;
+  }
+  replayAssessment(){
+    const view=this.resolvedWatch;
+    if(!view?.volume)return;
+    const {forecast:f,review:{result:{event}}}=view;
+    this.frameWatch(f,position(f.center),event?[position(event,1.026)]:[]);
+    view.started=null;
+    view.phase=this.reduced||this.scientific?-1:0;
+    this.needsFrame=true;
+  }
+  advanceAssessment(time){
+    const view=this.resolvedWatch;
+    if(!(view?.phase>=0))return;
+    if(this.reduced||this.scientific||this.spatialView?.active){view.phase=-1;return;}
+    if(this.targetCamera)return;
+    view.started??=time;
+    const phase=(time-view.started)/1400;
+    view.phase=phase>=1?-1:Math.max(0,phase);
   }
   showResolvedForecast(f,review,inspect){
     this.setXray(false);this.clear(this.selectionGroup);
     const color=review.result.status==='HIT'?0x72ddd0:review.result.status==='PARTIAL HIT'?0xffb85f:review.result.status==='MISS'?0xff8f9a:0xb6c4d0;
     const event=review.result.event;
-    if(review.basis)this.drawAssessment(f,event,color);
-    else this.selectionGroup.add(this.ring(f.center,f.radiusKm,color,1.045,1));
+    const volume=review.basis?this.drawAssessment(f,event,color):null;
+    if(!review.basis)this.selectionGroup.add(this.ring(f.center,f.radiusKm,color,1.045,1));
     this.drawForecastPath(this.selectionGroup,f.path??[],color,.8);
     if(event){
       const points=this.eventPoints([event],position(event,1.02).toArray(),true);
@@ -1538,10 +1567,10 @@ export class Earth {
       }else this.selectionGroup.add(points,this.ring(event,70,color,1.04,1));
     }
     this.selectionGroup.userData.reviewEvent={reviewId:review.id,forecastId:f.id,createdAt:review.createdAt,observationCutoff:review.observationCutoff,status:review.result.status,event:event??null,policy:'Frozen target and retained assessment event revision; background catalog and drafts are revised-catalog context, not the saved outcome snapshot.'};
-    this.resolvedWatch={forecast:f,review,inspect};
+    this.resolvedWatch={forecast:f,review,inspect,volume};
     if(review.basis){
       Object.assign(this.selectionGroup.userData.reviewEvent,{basis:review.basis,engine:f.engine,mode:f.mode,spatialErrorKm:review.result.spatialErrorKm});
-      this.focusWatch(f);
+      this.replayAssessment();
     }else this.focus(f.center,this.mobile?this.baseDistance:2.6);
     this.syncPresentation();
   }
@@ -1775,6 +1804,7 @@ export class Earth {
     this.onFieldStyle?.();
   }
   updateWatchDisplay(time){
+    if(this.resolvedWatch?.phase>=0)this.advanceAssessment(time);
     this.flowClock=time/3200%1;
     const context=this.points?.material?.uniforms?.contextAlpha;
     if(context)context.value=this.resolvedWatch?.review.basis&&this.selectionGroup.visible&&!this.scientific ? .28 : 1;
@@ -1815,7 +1845,7 @@ export class Earth {
   frameInterval(now){
     // Navigation, inspection and capture follow the display. Low-frequency
     // glows use wall time, so reducing their redraw rate never slows playback.
-    if(this.onRecordingFrame||this.targetCamera||this.deepFocus||this.controls.autoRotate||
+    if(this.onRecordingFrame||this.targetCamera||this.resolvedWatch?.phase>=0||this.deepFocus||this.controls.autoRotate||
        this.routeHighlights?.length||this.geology?.slabFade)return 0;
     if(!this.reduced&&!this.scientific){
       const points=this.points;

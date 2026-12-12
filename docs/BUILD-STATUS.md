@@ -6,6 +6,8 @@ The goal remains active. Do not describe this research build as the complete six
 
 ## Verified implementation
 
+Saved assessment replay uses the same geographic volume and great-circle ruler as matched comparisons. Edge at 1440 × 960 displayed a New Zealand hit and a Peru miss. WebKit at 390 × 844 displayed a Philippines partial hit. The label and perimeter cleared the inspector, and a miss produced no event marker. Browser checks covered replay, reopening the inspector and returning to result history. The 330 automated tests passed.
+
 USGS earthquake location errors are available in the local terrain inspector. The app verifies the selected revision and source bytes. Complete origin ellipsoids use the published dimensions and orientation. This covers event location uncertainty only. Independent fault surfaces, subsurface model uncertainty and forecast calibration remain separate work.
 
 In desktop Edge and phone-sized Windows WebKit, **Locate on Earth** centered Kilauea, retained its selection during a reload and reopened its USGS report from the globe label. Three elevated USGS markers animated. The older Smithsonian publication stayed static, including the dated Stromboli label. Reduced motion and a simulated read failure both suppressed the 3D animation. These checks used browser emulation for the phone layout.

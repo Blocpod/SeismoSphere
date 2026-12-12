@@ -992,6 +992,39 @@ test('comparison ruler crosses the dateline on the short arc without drawing a f
  assert.ok(group.children.every(c=>c.geometry.attributes.position.array.every(Number.isFinite)));
 });
 
+test('result lighting waits for framing, never shifts saved evidence and stays out of static views',()=>{
+ const selectionGroup=new THREE.Group(),forecast={center:{lat:0,lon:179},radiusKm:400};
+ const review={basis:'retained',result:{status:'HIT',event:{lat:0,lon:-179}}};
+ const original=structuredClone({forecast,review});
+ const earth=Object.assign(Object.create(Earth.prototype),{selectionGroup,frameWatch(f,axis,anchors){
+  assert.equal(f,forecast);
+  assert.equal(anchors.length,1);
+  assert.ok(anchors[0].x<-1.025);
+ }});
+ const volume=earth.drawAssessment(forecast,review.result.event,0x72ddd0);
+ const mesh=volume.geometry.attributes.position.array.slice();
+ earth.resolvedWatch={forecast,review,volume};
+ const sample=time=>{earth.advanceAssessment(time);volume.onBeforeRender();return volume.material.uniforms.settle.value;};
+ earth.targetCamera={};
+ earth.replayAssessment();
+ assert.equal(sample(1000),0);
+ earth.targetCamera=null;
+ assert.equal(sample(4000),0);
+ assert.equal(sample(4700),.5);
+ earth.capturing=true;
+ assert.equal(sample(4700),-1);
+ earth.capturing=false;
+ assert.equal(sample(5400),-1);
+ for(const setting of ['scientific','reduced']){
+  earth[setting]=true;
+  earth.replayAssessment();
+  assert.equal(sample(5500),-1);
+  earth[setting]=false;
+ }
+ assert.deepEqual(volume.geometry.attributes.position.array,mesh);
+ assert.deepEqual({forecast,review},original);
+});
+
 test('a resolved watch label retains the assessment, including a miss with no assigned event',async()=>{
  const annotationSource=readFileSync(new URL('../public/focus-annotation.js',import.meta.url),'utf8').replace("'three'",JSON.stringify(new URL('../public/vendor/three.module.js',import.meta.url).href));
  const {FocusAnnotation}=await import('data:text/javascript;base64,'+Buffer.from(annotationSource).toString('base64'));
