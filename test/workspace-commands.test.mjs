@@ -1,6 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {workspaceCommand,filterWatches} from '../public/workspace-commands.js';
+test('direct ledger navigation stays local while questions and compound requests stay in chat',()=>{
+ for(const text of ['Open forecast ledger','Please show the ledger.','View the forecast ledger'])
+  assert.deepEqual(workspaceCommand(text),{type:'action',action:'ledger'});
+ for(const text of ['Explain the forecast ledger','Do not open the ledger','Open the ledger and freeze this watch'])
+  assert.equal(workspaceCommand(text),null);
+});
 test('workspace commands are explicit, bounded and never interpret explanations or negation as controls',()=>{
  for(const action of ['scientific','cinematic','hemisphere','wedge'])assert.deepEqual(workspaceCommand('Use '+action+' view'),{type:'action',action});assert.equal(workspaceCommand('Explain scientific view'),null);assert.equal(workspaceCommand('Do not use scientific view'),null);assert.deepEqual(workspaceCommand('Show all earthquakes deeper than 300 km during the last 72 hours'),{type:'action',action:'deep'});
  assert.deepEqual(workspaceCommand('Remove plate labels.'),{type:'plateLabels',visible:false});assert.deepEqual(workspaceCommand('Please show plate labels'),{type:'plateLabels',visible:true});
