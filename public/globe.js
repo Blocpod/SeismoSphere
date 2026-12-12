@@ -23,8 +23,51 @@ export class Earth {
     this.surface=new THREE.Mesh(new THREE.SphereGeometry(1,192,128),this.surfaceMaterial);this.scene.add(this.surface);
     this.clouds=new THREE.Mesh(new THREE.SphereGeometry(1.008,96,64),new THREE.ShaderMaterial({uniforms:{cloudMap:{value:loader.load('/assets/earth-clouds.jpg')},sun:{value:this.sun.position.clone().normalize()},opacity:{value:.78}},vertexShader:'varying vec2 tex;varying vec3 n;void main(){tex=uv;n=normalize(mat3(modelMatrix)*normal);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',fragmentShader:'uniform sampler2D cloudMap;uniform vec3 sun;uniform float opacity;varying vec2 tex;varying vec3 n;void main(){float c=smoothstep(0.24,0.9,texture2D(cloudMap,tex).b);float light=0.32+0.68*max(0.0,dot(normalize(n),sun));gl_FragColor=vec4(vec3(0.78,0.89,1.0)*light,c*opacity);}',transparent:true,depthWrite:false}));this.scene.add(this.clouds);
     this.interior=new THREE.Group();this.scene.add(this.interior);for(const [radius,color,opacity] of [[.89,0x834526,.09],[.96,0x31737d,.08],[.99,0x7babc4,.05]]){const m=new THREE.Mesh(new THREE.SphereGeometry(radius,32,20),new THREE.MeshBasicMaterial({color,transparent:true,opacity,side:THREE.DoubleSide,depthWrite:false}));this.interior.add(m);}this.interior.visible=false;
-    this.atmosphere=new THREE.Mesh(new THREE.SphereGeometry(1.025,96,64),new THREE.ShaderMaterial({uniforms:{color:{value:new THREE.Color(0x2cafff)}},vertexShader:'varying vec3 vNormal; varying vec3 vPos; void main(){ vNormal=normalize(normalMatrix*normal); vec4 p=modelViewMatrix*vec4(position,1.0);vPos=p.xyz;gl_Position=projectionMatrix*p;}',fragmentShader:'uniform vec3 color;varying vec3 vNormal;varying vec3 vPos;void main(){float rim=pow(1.0-max(dot(normalize(vNormal),normalize(-vPos)),0.0),6.0);gl_FragColor=vec4(color,rim*0.88);}',transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.FrontSide}));this.scene.add(this.atmosphere);
-    const halo=new THREE.Mesh(new THREE.SphereGeometry(1.08,64,48),new THREE.ShaderMaterial({vertexShader:'varying vec3 n;varying vec3 p;void main(){n=normalize(normalMatrix*normal);p=(modelViewMatrix*vec4(position,1.0)).xyz;gl_Position=projectionMatrix*vec4(p,1.0);}',fragmentShader:'varying vec3 n;varying vec3 p;void main(){float v=pow(max(0.0,0.65+dot(normalize(n),normalize(-p))),5.0);gl_FragColor=vec4(0.06,0.42,1.0,v*0.32);}',side:THREE.BackSide,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}));this.scene.add(halo);this.halo=halo;
+    // Compute the limb from the camera ray so its glow tapers away from the surface.
+    const skyVertex=`
+      varying vec3 viewPoint;
+      varying vec3 viewCenter;
+      varying vec3 globeNormal;
+      varying float globeRadius;
+      void main(){
+        vec4 p=modelViewMatrix*vec4(position,1.0);
+        viewPoint=p.xyz;
+        viewCenter=modelViewMatrix[3].xyz;
+        globeRadius=length(modelViewMatrix[0].xyz);
+        globeNormal=normal;
+        gl_Position=projectionMatrix*p;
+      }`;
+    const skyHeader=`
+      uniform vec3 sunDirection;
+      varying vec3 viewPoint;
+      varying vec3 viewCenter;
+      varying vec3 globeNormal;
+      varying float globeRadius;
+      float daylight(){return smoothstep(-0.32,0.45,dot(normalize(globeNormal),sunDirection));}
+      float rayRadius(){return length(cross(viewCenter,normalize(viewPoint)))/globeRadius;}
+    `;
+    const skyUniforms={sunDirection:{value:this.sun.position.clone().normalize()}};
+    const atmosphereMaterial=new THREE.ShaderMaterial({
+      uniforms:skyUniforms,vertexShader:skyVertex,fragmentShader:skyHeader+`
+        void main(){
+          float rim=pow(clamp(rayRadius(),0.0,1.0),22.0);
+          float day=daylight();
+          gl_FragColor=vec4(mix(vec3(0.08,0.22,0.48),vec3(0.34,0.68,1.0),day),rim*mix(0.32,0.84,day));
+        }`,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending
+    });
+    this.atmosphere=new THREE.Mesh(new THREE.SphereGeometry(1.002,128,80),atmosphereMaterial);
+    const haloMaterial=new THREE.ShaderMaterial({
+      uniforms:skyUniforms,vertexShader:skyVertex,fragmentShader:skyHeader+`
+        void main(){
+          float altitude=rayRadius()-1.0;
+          if(altitude<0.0)discard;
+          float density=exp(-altitude*100.0)*(1.0-smoothstep(0.035,0.055,altitude));
+          float day=daylight();
+          gl_FragColor=vec4(mix(vec3(0.08,0.22,0.48),vec3(0.38,0.72,1.0),day),density*mix(0.32,0.9,day));
+        }`,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending
+    });
+    this.halo=new THREE.Mesh(new THREE.SphereGeometry(1.055,128,80),haloMaterial);
+    this.scene.add(this.atmosphere,this.halo);
     const stars=[];let seed=71;const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};for(let i=0;i<2200;i++){const v=new THREE.Vector3(rand()-.5,rand()-.5,rand()-.5).normalize().multiplyScalar(25+rand()*20);stars.push(...v.toArray());}const sg=new THREE.BufferGeometry();sg.setAttribute('position',new THREE.Float32BufferAttribute(stars,3));this.stars=new THREE.Points(sg,new THREE.PointsMaterial({size:.028,color:0x9abbd2,transparent:true,opacity:.62,sizeAttenuation:true}));this.scene.add(this.stars);
     this.grid=new THREE.Group();const gm=new THREE.LineBasicMaterial({color:0x5b9bb7,transparent:true,opacity:.06});for(let lat=-60;lat<=60;lat+=30){const pts=[];for(let lon=-180;lon<=180;lon+=2)pts.push(position({lat,lon},1.003));this.grid.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),gm));}for(let lon=-180;lon<180;lon+=30){const pts=[];for(let lat=-90;lat<=90;lat+=2)pts.push(position({lat,lon},1.003));this.grid.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),gm));}this.scene.add(this.grid);
     this.plates=new THREE.Group();this.eventGroup=new THREE.Group();this.forecastGroup=new THREE.Group();this.pathGroup=new THREE.Group();this.selectionGroup=new THREE.Group();this.scene.add(this.plates,this.eventGroup,this.forecastGroup,this.pathGroup,this.selectionGroup);this.glow=glowTexture();this.disc=markerTexture();this.loadPlates();
